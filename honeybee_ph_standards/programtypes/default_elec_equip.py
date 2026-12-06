@@ -265,7 +265,7 @@ ph_default_equip = {
         "PHI": {
             "comment": "default",
             "reference_quantity": 2,
-            "quantity": 0,
+            "quantity": 1,
             "in_conditioned_space": False,
             "reference_energy_norm": 2,
             "energy_demand": 100,
@@ -276,7 +276,7 @@ ph_default_equip = {
         "PHIUS": {
             "comment": "default",
             "reference_quantity": 2,
-            "quantity": 0,
+            "quantity": 1,
             "in_conditioned_space": False,
             "reference_energy_norm": 2,
             "energy_demand": 100,

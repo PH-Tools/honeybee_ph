@@ -188,6 +188,12 @@ def _test_defaults(_type):
     assert e.to_dict() == d
 
 
+def test_no_default_equipment_has_zero_quantity():
+    for equip_name, standards in ph_default_equip.items():
+        for standard, values in standards.items():
+            assert values["quantity"] >= 1, "{} {}".format(equip_name, standard)
+
+
 def test_dishwasher_default():
     _test_defaults(ph_equipment.PhDishwasher)
 
