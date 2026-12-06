@@ -16,7 +16,6 @@ Every diameter is the nominal pipe size in millimeters, as on the drawn pipe seg
 """
 
 import math
-import numbers
 
 try:
     from typing import Any, Dict, Optional, Type, Union
@@ -62,25 +61,7 @@ def _strict_bool(_value):
     raise ValueError("Error: expected a boolean. Got: {!r}".format(_value))
 
 
-def _exact_int(_value):
-    # type: (Any) -> Optional[int]
-    """Return a whole number as an int, or None if the value is not one.
-
-    Accepts integers, integral floats, and strings int() parses exactly ("3", "+0").
-    Bools, fractions, non-finite floats and other strings return None. Never rounds.
-    """
-    if isinstance(_value, bool):
-        return None
-    if isinstance(_value, numbers.Integral):
-        return int(_value)
-    if isinstance(_value, float):
-        if math.isnan(_value) or math.isinf(_value) or not _value.is_integer():
-            return None
-        return int(_value)
-    try:
-        return int(_value.strip())
-    except (AttributeError, TypeError, ValueError):
-        return None
+_exact_int = enumerables._exact_int
 
 
 def _enum(_enum_type, _value):
