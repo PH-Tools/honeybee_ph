@@ -395,7 +395,7 @@ class PhHotWaterSystem(object):
         else:
             # -- If neither obj's have their tap-point number set explicitly by the user
             # -- Set as None, which will return the length of the Branch Piping dict by default.
-            self._number_tap_points = None
+            new_obj._number_tap_points = None
 
         return new_obj
 

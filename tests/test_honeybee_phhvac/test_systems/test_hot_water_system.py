@@ -327,3 +327,15 @@ def test_scale_system_with_single_recirc_element():
     system2 = system1.scale(0.0254)
     assert system1.total_recirc_pipe_length == pytest.approx(144.0)
     assert system2.total_recirc_pipe_length == pytest.approx(3.6576)
+
+
+def test_add_without_explicit_tap_points_does_not_mutate_left_operand():
+    d = hws.PhHotWaterSystem().to_dict()
+    d["number_tap_points"] = 0
+    a = hws.PhHotWaterSystem.from_dict(d)
+    b = hws.PhHotWaterSystem()
+
+    c = a + b
+
+    assert a.to_dict()["number_tap_points"] == 0
+    assert c.to_dict()["number_tap_points"] is None
