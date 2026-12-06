@@ -164,6 +164,12 @@ def test_calculator_non_default_values_serialize_as_given():
         lambda: hwpm.PhHwPipingMethodCalculator(_all_pipes_insulated="no"),
         lambda: hwpm.PhHwPipingMethodIndividualPipes(float("nan")),
         lambda: hwpm.PhHwPipingMethodSimplifiedCalculator(_pipe_diameter_mm=float("inf")),
+        lambda: hwpm.PhHwPipingMethodCalculator(_fixture_effectiveness=2.9),
+        lambda: hwpm.PhHwPipingMethodCalculator(_units_or_floors=True),
+        lambda: hwpm.PhHwPipingMethodCalculator(_units_or_floors="0"),
+        lambda: hwpm.PhHwPipingMethodSimplifiedCalculator(_num_bathrooms=2.9),
+        lambda: hwpm.PhHwPipingMethodSimplifiedCalculator(_pipe_diameter_mm=-1),
+        lambda: hwpm.PhHwPipingMethodIndividualPipes(_length_m=-1),
     ],
 )
 def test_methods_reject_invalid_inputs(build):
@@ -177,3 +183,28 @@ def test_calculator_reads_string_false_as_false():
     )
 
     assert method.all_pipes_insulated is False
+
+
+def test_individual_pipes_and_simplified_calculator_serialize_as_given():
+    individual = hwpm.PhHwPipingMethodIndividualPipes(12.5, 19.05)
+    simplified = hwpm.PhHwPipingMethodSimplifiedCalculator("6-PEX", 12.7, 0)
+
+    assert individual.to_dict() == {
+        "type": "PhHwPipingMethodIndividualPipes",
+        "length_m": 12.5,
+        "pipe_diameter_mm": 19.05,
+    }
+    assert simplified.to_dict() == {
+        "type": "PhHwPipingMethodSimplifiedCalculator",
+        "pipe_material": "6-PEX",
+        "pipe_diameter_mm": 12.7,
+        "num_bathrooms": 0,
+    }
+
+
+def test_assignment_after_construction_is_validated():
+    method = hwpm.PhHwPipingMethodIndividualPipes()
+    with pytest.raises(ValueError):
+        method.length_m = float("nan")
+    with pytest.raises(ValueError):
+        hwpm.PhHwPipingMethodSimplifiedCalculator().num_bathrooms = 1.5

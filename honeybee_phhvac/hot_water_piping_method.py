@@ -49,11 +49,6 @@ def _finite_float(_value):
     return value
 
 
-def _finite_float_or_none(_value):
-    # type: (Any) -> Optional[float]
-    return None if _value is None else _finite_float(_value)
-
-
 def _strict_bool(_value):
     # type: (Any) -> bool
     """Return a bool from a bool, 0/1, or "true"/"false"; raise ValueError otherwise."""
@@ -82,14 +77,45 @@ def _exact_int(_value):
 
 def _enum(_enum_type, _value):
     # type: (Type[enumerables.CustomEnum], Union[str, int]) -> Any
-    """Build a CustomEnum, rejecting numeric codes outside 1..len(allowed).
+    """Build a CustomEnum from a name or a whole-number code in 1..len(allowed).
 
-    CustomEnum alone maps 0 and negative numbers to the end of its list.
+    CustomEnum alone maps 0 and negative numbers to the end of its list, and
+    truncates fractions and bools with int().
     """
-    number = _exact_int(_value)
+    try:
+        text = _value.strip()  # str / unicode: an enum name or a whole-number code
+    except AttributeError:
+        text = None
+
+    if text is None:
+        number = _exact_int(_value)  # None for fractions, bools and non-numbers
+        if number is None:
+            raise enumerables.ValueNotAllowedError(_value, _enum_type())
+    elif text.lstrip("-").isdigit():
+        number = int(text)
+    else:
+        number = None
     if number is not None and not 1 <= number <= len(_enum_type.allowed):
         raise enumerables.ValueNotAllowedError(_value, _enum_type())
     return _enum_type(_value)
+
+
+def _length(_value):
+    # type: (Any) -> float
+    """Return a finite, non-negative length."""
+    value = _finite_float(_value)
+    if value < 0:
+        raise ValueError("Error: expected a non-negative length. Got: {}".format(_value))
+    return value
+
+
+def _diameter(_value):
+    # type: (Any) -> float
+    """Return a finite, positive nominal diameter."""
+    value = _finite_float(_value)
+    if value <= 0:
+        raise ValueError("Error: expected a positive diameter. Got: {}".format(_value))
+    return value
 
 
 class UnknownPhHwPipingMethodError(Exception):
@@ -201,8 +227,30 @@ class PhHwPipingMethodIndividualPipes(_PhHwPipingMethodBase):
 
     def __init__(self, _length_m=None, _pipe_diameter_mm=None):
         # type: (Optional[float], Optional[float]) -> None
-        self.length_m = _finite_float_or_none(_length_m)
-        self.pipe_diameter_mm = _finite_float_or_none(_pipe_diameter_mm)
+        self.length_m = _length_m
+        self.pipe_diameter_mm = _pipe_diameter_mm
+
+    @property
+    def length_m(self):
+        # type: () -> Optional[float]
+        """The source-to-fixture pipe length (m), or None to derive it from the drawn piping."""
+        return self._length_m
+
+    @length_m.setter
+    def length_m(self, _value):
+        # type: (Optional[float]) -> None
+        self._length_m = None if _value is None else _length(_value)
+
+    @property
+    def pipe_diameter_mm(self):
+        # type: () -> Optional[float]
+        """The nominal pipe diameter (mm), or None to derive it from the drawn piping."""
+        return self._pipe_diameter_mm
+
+    @pipe_diameter_mm.setter
+    def pipe_diameter_mm(self, _value):
+        # type: (Optional[float]) -> None
+        self._pipe_diameter_mm = None if _value is None else _diameter(_value)
 
     @property
     def calc_method(self):
@@ -238,8 +286,33 @@ class PhHwPipingMethodSimplifiedCalculator(_PhHwPipingMethodBase):
     def __init__(self, _pipe_material=2, _pipe_diameter_mm=25.4, _num_bathrooms=1):
         # type: (Union[str, int], float, int) -> None
         self.pipe_material = _enum(PhHvacPipeMaterial, _pipe_material)
-        self.pipe_diameter_mm = _finite_float(_pipe_diameter_mm)
-        self.num_bathrooms = int(_num_bathrooms)
+        self.pipe_diameter_mm = _pipe_diameter_mm
+        self.num_bathrooms = _num_bathrooms
+
+    @property
+    def pipe_diameter_mm(self):
+        # type: () -> float
+        """The nominal pipe diameter (mm)."""
+        return self._pipe_diameter_mm
+
+    @pipe_diameter_mm.setter
+    def pipe_diameter_mm(self, _value):
+        # type: (float) -> None
+        self._pipe_diameter_mm = _diameter(_value)
+
+    @property
+    def num_bathrooms(self):
+        # type: () -> int
+        """The number of bathrooms (a non-negative whole number)."""
+        return self._num_bathrooms
+
+    @num_bathrooms.setter
+    def num_bathrooms(self, _value):
+        # type: (int) -> None
+        number = _exact_int(_value)
+        if number is None or number < 0:
+            raise ValueError("Error: num_bathrooms must be a non-negative whole number. Got: {!r}".format(_value))
+        self._num_bathrooms = number
 
     @property
     def calc_method(self):
