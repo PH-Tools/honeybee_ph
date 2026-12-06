@@ -2,12 +2,13 @@
 
 Master index of active planning work in honeybee-ph. Update the table when a unit of work is added, changes status, or is folded back into `context/`.
 
-_Last updated: 2026-10-24_
+_Last updated: 2026-12-05_
 
 ## Active / current work
 
 | Item | Kind | Status | Issue | Pointer |
 |------|------|--------|-------|---------|
+| Hot water piping calculation method | Feature (cross-repo, **primary**; companions [PHX#188](https://github.com/PH-Tools/PHX/issues/188), [honeybee_grasshopper_ph#106](https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/106)) | **Implemented on branch** `feat/hw-piping-method-135` — new `honeybee_phhvac/hot_water_piping_method.py`: `PhHwPipingMethodIndividualPipes` (1), `PhHwPipingMethodSimplifiedCalculator` (2), `PhHwPipingMethodCalculator` (`basis` `unit` 3 / `floor` 4), `PhHwPipingMethodBuilder.from_dict` / `from_calc_method`. `PhHotWaterSystem.piping_method` (default `None`; HBJSON key `piping_method` omitted when `None`). Enum fields written by value: `pipe_material` `"2-COPPER_L"`, `fixture_effectiveness` `"1-STANDARD_FLOW"`/`"2-LOW_FLOW"`/`"3-USER_DEFINED"`, `units_or_floors` `"1-PH_CASE"`/`"2-USER_DEFINED"` | [#135](https://github.com/PH-Tools/honeybee_ph/issues/135) | issue only |
 | Clothes-dryer type 7 (METr heat pump) | Feature (cross-repo; packet owned by PHX) | **Complete** (packet archived 2026-10-24) ([#136](https://github.com/PH-Tools/honeybee_ph/pull/136), 2026-10-24; releases as 1.33.68) — stage 3: `"7-HEAT PUMP DRYER"` appended to `PhClothesDryerType.allowed`, existing six unchanged; tests: type-7 round-trip, `"5-ELECTRIC EXHAUST AIR DRYER"` still loads as 5 | [PHX#160](https://github.com/PH-Tools/PHX/issues/160) | `PHX/planning/archive/dryer-type-metr.md` |
 | Decouple "Dwelling" from `Room.zone` | Refactor (cross-repo, **primary**) | **Released** in v1.33.30 — downstream install/PHX status remains in companion docs | [#112](https://github.com/PH-Tools/honeybee_ph/issues/112) | [`refactor/dwelling-zone-decoupling.md`](refactor/dwelling-zone-decoupling.md) → [decision 0002](../context/decisions/0002-dwelling-identity-not-room-zone.md) |
 | Mechanical cooling flag (`Verification!N30`) | Feature (cross-repo, **primary**; filed from PHX) | **Requested** — not started here; see the Cross-repo section below | [#110](https://github.com/PH-Tools/honeybee_ph/issues/110) | `PHX/planning/bug-fix/phpp-writer-input-gaps/06-verification-mechanical-cooling.md` |
