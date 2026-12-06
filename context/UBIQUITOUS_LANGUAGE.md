@@ -111,6 +111,7 @@ from how the modeler chose to split Rooms. See [decision 0002](decisions/0002-dw
 | **Cooling Params** | The per-mode cooling specification on a Heat Pump System: ventilation air, recirculation, dehumidification, or panel. | cooling system, cooling mode |
 | **Hot Water System** | The domestic hot water system: heaters, tanks, and the recirculation and branch piping. | DHW, SHW, service water |
 | **Pipe Trunk / Branch / Fixture** | The three-level hierarchy of hot water piping, each level composed of Pipe Segments. | main, riser, run |
+| **Piping Calculation Method** | How a Hot Water System's distribution losses are calculated: Simplified Individual Pipes (1), the simplified hot water piping calculator (2), or the hot water piping calculator on a unit (3) or floor (4) basis. One method object on the system (`piping_method`) holding only that method's inputs; `None` leaves the choice to the exporter. | calc method, piping method number, recirculation method |
 | **Renewable Device** | An on-site generation device, currently photovoltaic. | PV, solar, generator |
 | **Supportive Device** | An auxiliary electrical device (pumps and similar) whose energy is counted separately from appliances. | aux equipment, parasitic load |
 | **Setpoints** | The Building Segment's winter and summer indoor design temperatures. | thermostat, design temps |

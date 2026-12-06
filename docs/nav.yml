@@ -22,6 +22,7 @@ nav:
       - hot_water_devices: api/hvac/hot_water_devices.md
       - hot_water_system: api/hvac/hot_water_system.md
       - hot_water_piping: api/hvac/hot_water_piping.md
+      - hot_water_piping_method: api/hvac/hot_water_piping_method.md
       - ducting: api/hvac/ducting.md
       - renewable_devices: api/hvac/renewable_devices.md
       - supportive_device: api/hvac/supportive_device.md

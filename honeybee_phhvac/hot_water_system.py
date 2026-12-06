@@ -18,6 +18,7 @@ except ImportError as e:
 try:
     from honeybee_phhvac import hot_water_devices as hwd
     from honeybee_phhvac import hot_water_piping as hwp
+    from honeybee_phhvac import hot_water_piping_method as hwpm
 except ImportError as e:
     raise ImportError("Failed to import honeybee_phhvac", e)
 
@@ -39,6 +40,8 @@ class PhHotWaterSystem(object):
         tank_2 (Optional[PhHvacHotWaterTank]): Secondary hot water tank.
         tank_buffer (Optional[PhHvacHotWaterTank]): Buffer tank.
         tank_solar (Optional[PhHvacHotWaterTank]): Solar tank.
+        piping_method (Optional[_PhHwPipingMethodBase]): The hot water piping calculation
+            method. None leaves the choice to the exporter. Default: None.
     """
 
     def __init__(self):
@@ -56,6 +59,23 @@ class PhHotWaterSystem(object):
         self._recirc_piping = {}  # type: Dict[str, hwp.PhHvacPipeElement]
 
         self._number_tap_points = None  # type: Optional[int]
+        self._piping_method = None  # type: Optional[hwpm._PhHwPipingMethodBase]
+
+    @property
+    def piping_method(self):
+        # type: () -> Optional[hwpm._PhHwPipingMethodBase]
+        """The hot water piping calculation method object, or None."""
+        return self._piping_method
+
+    @piping_method.setter
+    def piping_method(self, _input):
+        # type: (Optional[hwpm._PhHwPipingMethodBase]) -> None
+        if _input is not None and not isinstance(_input, hwpm._PhHwPipingMethodBase):
+            raise TypeError(
+                "Error: piping_method must be a piping method object or None. Got: {}. "
+                "Use PhHwPipingMethodBuilder.from_calc_method() to build one from a number.".format(type(_input))
+            )
+        self._piping_method = _input
 
     @property
     def total_distribution_pipe_length(self):
@@ -246,6 +266,8 @@ class PhHotWaterSystem(object):
         d["number_tap_points"] = self._number_tap_points
         d["recirc_temp"] = self.recirc_temp
         d["recirc_hours"] = self.recirc_hours
+        if self.piping_method is not None:
+            d["piping_method"] = self.piping_method.to_dict()
 
         if _include_properties:
             d["total_distribution_pipe_length"] = self.total_distribution_pipe_length
@@ -286,6 +308,9 @@ class PhHotWaterSystem(object):
 
         new_system._number_tap_points = _input_dict["number_tap_points"]
 
+        if _input_dict.get("piping_method", None) is not None:
+            new_system.piping_method = hwpm.PhHwPipingMethodBuilder.from_dict(_input_dict["piping_method"])
+
         return new_system
 
     def apply_properties_from_dict(self, abridged_data):
@@ -316,6 +341,9 @@ class PhHotWaterSystem(object):
             new_obj.add_recirc_piping(v.duplicate(), _key=k)
 
         new_obj._number_tap_points = self._number_tap_points
+
+        if self.piping_method is not None:
+            new_obj.piping_method = self.piping_method.duplicate()
 
         return new_obj
 
@@ -414,6 +442,9 @@ class PhHotWaterSystem(object):
                 return False
 
         if self.number_tap_points != other.number_tap_points:
+            return False
+
+        if self.piping_method != other.piping_method:
             return False
 
         return True
