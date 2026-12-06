@@ -1,5 +1,7 @@
 import pytest
 
+from honeybee_ph_utils.enumerables import ValueNotAllowedError
+
 from honeybee_phhvac import hot_water_piping_method as hwpm
 from honeybee_phhvac import hot_water_system as hws
 
@@ -78,7 +80,7 @@ def test_builder_from_calc_method(number, cls, basis):
         assert method.basis == basis
 
 
-@pytest.mark.parametrize("number", [0, 5, None, "x"])
+@pytest.mark.parametrize("number", [0, 5, None, "x", 3.9, True])
 def test_builder_rejects_unknown_calc_method(number):
     with pytest.raises(hwpm.UnknownPhHwPipingMethodError):
         hwpm.PhHwPipingMethodBuilder.from_calc_method(number)
@@ -138,3 +140,40 @@ def test_system_rejects_non_method_piping_method():
     system = hws.PhHotWaterSystem()
     with pytest.raises(TypeError):
         system.piping_method = 3
+
+
+def test_calculator_non_default_values_serialize_as_given():
+    method = hwpm.PhHwPipingMethodCalculator("floor", 3, 0.1234, False, 1)
+
+    assert method.to_dict() == {
+        "type": "PhHwPipingMethodCalculator",
+        "basis": "floor",
+        "fixture_effectiveness": "3-USER_DEFINED",
+        "fixture_effectiveness_value": 0.1234,
+        "all_pipes_insulated": False,
+        "units_or_floors": "1-PH_CASE",
+    }
+
+
+@pytest.mark.parametrize(
+    "build",
+    [
+        lambda: hwpm.PhHwPipingMethodCalculator(_fixture_effectiveness=0),
+        lambda: hwpm.PhHwPipingMethodCalculator(_units_or_floors=-1),
+        lambda: hwpm.PhHwPipingMethodSimplifiedCalculator(_pipe_material=0),
+        lambda: hwpm.PhHwPipingMethodCalculator(_all_pipes_insulated="no"),
+        lambda: hwpm.PhHwPipingMethodIndividualPipes(float("nan")),
+        lambda: hwpm.PhHwPipingMethodSimplifiedCalculator(_pipe_diameter_mm=float("inf")),
+    ],
+)
+def test_methods_reject_invalid_inputs(build):
+    with pytest.raises((ValueError, ValueNotAllowedError)):
+        build()
+
+
+def test_calculator_reads_string_false_as_false():
+    method = hwpm.PhHwPipingMethodCalculator.from_dict(
+        {"type": "PhHwPipingMethodCalculator", "all_pipes_insulated": "false"}
+    )
+
+    assert method.all_pipes_insulated is False

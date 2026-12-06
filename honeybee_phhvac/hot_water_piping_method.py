@@ -15,8 +15,10 @@ number as a read-only ``calc_method``:
 Every diameter is the nominal pipe size in millimeters, as on the drawn pipe segments.
 """
 
+import math
+
 try:
-    from typing import Any, Dict, Optional, Union
+    from typing import Any, Dict, Optional, Type, Union
 except ImportError:
     pass  # IronPython 2.7
 
@@ -38,9 +40,56 @@ def _get(_input_dict, _key, _default):
     return _default if value is None else value
 
 
-def _float_or_none(_value):
+def _finite_float(_value):
+    # type: (Any) -> float
+    """Return the value as a float, raising ValueError if it is NaN or infinite."""
+    value = float(_value)
+    if math.isnan(value) or math.isinf(value):
+        raise ValueError("Error: expected a finite number. Got: {}".format(_value))
+    return value
+
+
+def _finite_float_or_none(_value):
     # type: (Any) -> Optional[float]
-    return None if _value is None else float(_value)
+    return None if _value is None else _finite_float(_value)
+
+
+def _strict_bool(_value):
+    # type: (Any) -> bool
+    """Return a bool from a bool, 0/1, or "true"/"false"; raise ValueError otherwise."""
+    if isinstance(_value, bool):
+        return _value
+    if str(_value).strip().lower() in ("true", "1"):
+        return True
+    if str(_value).strip().lower() in ("false", "0"):
+        return False
+    raise ValueError("Error: expected a boolean. Got: {!r}".format(_value))
+
+
+def _exact_int(_value):
+    # type: (Any) -> Optional[int]
+    """Return an integral number as an int, or None if the value is not one (bools excluded)."""
+    if isinstance(_value, bool):
+        return None
+    try:
+        number = float(_value)
+    except (TypeError, ValueError):
+        return None
+    if math.isnan(number) or math.isinf(number) or number != int(number):
+        return None
+    return int(number)
+
+
+def _enum(_enum_type, _value):
+    # type: (Type[enumerables.CustomEnum], Union[str, int]) -> Any
+    """Build a CustomEnum, rejecting numeric codes outside 1..len(allowed).
+
+    CustomEnum alone maps 0 and negative numbers to the end of its list.
+    """
+    number = _exact_int(_value)
+    if number is not None and not 1 <= number <= len(_enum_type.allowed):
+        raise enumerables.ValueNotAllowedError(_value, _enum_type())
+    return _enum_type(_value)
 
 
 class UnknownPhHwPipingMethodError(Exception):
@@ -152,8 +201,8 @@ class PhHwPipingMethodIndividualPipes(_PhHwPipingMethodBase):
 
     def __init__(self, _length_m=None, _pipe_diameter_mm=None):
         # type: (Optional[float], Optional[float]) -> None
-        self.length_m = _float_or_none(_length_m)
-        self.pipe_diameter_mm = _float_or_none(_pipe_diameter_mm)
+        self.length_m = _finite_float_or_none(_length_m)
+        self.pipe_diameter_mm = _finite_float_or_none(_pipe_diameter_mm)
 
     @property
     def calc_method(self):
@@ -188,8 +237,8 @@ class PhHwPipingMethodSimplifiedCalculator(_PhHwPipingMethodBase):
 
     def __init__(self, _pipe_material=2, _pipe_diameter_mm=25.4, _num_bathrooms=1):
         # type: (Union[str, int], float, int) -> None
-        self.pipe_material = PhHvacPipeMaterial(_pipe_material)
-        self.pipe_diameter_mm = float(_pipe_diameter_mm)
+        self.pipe_material = _enum(PhHvacPipeMaterial, _pipe_material)
+        self.pipe_diameter_mm = _finite_float(_pipe_diameter_mm)
         self.num_bathrooms = int(_num_bathrooms)
 
     @property
@@ -244,10 +293,10 @@ class PhHwPipingMethodCalculator(_PhHwPipingMethodBase):
     ):
         # type: (str, Union[str, int], float, bool, Union[str, int]) -> None
         self.basis = _basis
-        self.fixture_effectiveness = PhHwFixtureEffectiveness(_fixture_effectiveness)
+        self.fixture_effectiveness = _enum(PhHwFixtureEffectiveness, _fixture_effectiveness)
         self.fixture_effectiveness_value = _fixture_effectiveness_value
-        self.all_pipes_insulated = bool(_all_pipes_insulated)
-        self.units_or_floors = PhHwUnitsOrFloors(_units_or_floors)
+        self.all_pipes_insulated = _strict_bool(_all_pipes_insulated)
+        self.units_or_floors = _enum(PhHwUnitsOrFloors, _units_or_floors)
 
     @property
     def basis(self):
@@ -331,11 +380,7 @@ class PhHwPipingMethodBuilder(object):
     def from_calc_method(cls, _calc_method):
         # type: (int) -> _PhHwPipingMethodBase
         """Build a default method object for a WUFI-Passive method number (1-4)."""
-        try:
-            number = int(_calc_method)
-        except (TypeError, ValueError):
-            raise UnknownPhHwPipingMethodError([1, 2, 3, 4], _calc_method)
-
+        number = _exact_int(_calc_method)
         if number == 1:
             return PhHwPipingMethodIndividualPipes()
         elif number == 2:
