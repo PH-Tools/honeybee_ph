@@ -923,9 +923,11 @@ class PhHvacPipeTrunk(_base._PhHVACBase):
         the fixture pipes. The result will be a total hot-water transport length
         as if all the pipes were 'home-run' style. This value is used for the
         PHPP calculations and is not a true representation of the piping in the
-        model.
+        model. A branch with no fixture pipes adds nothing.
         """
-        return sum(self.length + branch.total_home_run_fixture_length for branch in self.branches)
+        return sum(
+            self.length * len(branch.fixtures) + branch.total_home_run_fixture_length for branch in self.branches
+        )
 
     def add_branch(self, _branch):
         # type: (PhHvacPipeBranch) -> None
