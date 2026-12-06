@@ -3,10 +3,34 @@
 
 """A simplified custom Enum class since IronPython doesn't have an enum."""
 
+import math
+import numbers
+
 try:
-    from typing import Any, Union
+    from typing import Any, Optional, Union
 except ImportError:
     pass  # IronPython
+
+
+def _exact_int(_value):
+    # type: (Any) -> Optional[int]
+    """Return a whole number as an int, or None if the value is not one.
+
+    Accepts integers, integral floats, and strings int() parses exactly ("3", "+0").
+    Bools, fractions, non-finite floats and other strings return None. Never rounds.
+    """
+    if isinstance(_value, bool):
+        return None
+    if isinstance(_value, numbers.Integral):
+        return int(_value)
+    if isinstance(_value, float):
+        if math.isnan(_value) or math.isinf(_value) or not _value.is_integer():
+            return None
+        return int(_value)
+    try:
+        return int(_value.strip())
+    except (AttributeError, TypeError, ValueError):
+        return None
 
 
 class ValueNotAllowedError(Exception):
@@ -83,16 +107,25 @@ class CustomEnum(object):
         """Allows the user to set the .value as one of the allowed values. If an
         integer is passed in, will attempt to find the corresponding value from the
         allowed-values list (1-based, ie: user-input '1' -> self.allowed.index(0) ).
+
+        Only whole numbers that land inside the list are accepted. Bools, fractions,
+        and numbers outside the list (including 0 and negatives with the default
+        offset) raise ValueNotAllowedError.
         """
 
         if str(_in).upper() in self.allowed_upper:
             self._value = str(_in).upper()
-        else:
-            try:
-                input = int(_in) + self.index_offset
-                self._value = self.allowed_upper[input]
-            except:
-                raise ValueNotAllowedError(_in, self)
+            return
+
+        number = _exact_int(_in)
+        if number is None:
+            raise ValueNotAllowedError(_in, self)
+
+        # -- Bounds-check: a negative index would silently read from the end of the list.
+        index = number + self.index_offset
+        if not 0 <= index < len(self.allowed_upper):
+            raise ValueNotAllowedError(_in, self)
+        self._value = self.allowed_upper[index]
 
     @property
     def number(self):
