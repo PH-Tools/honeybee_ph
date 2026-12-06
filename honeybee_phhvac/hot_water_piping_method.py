@@ -18,7 +18,7 @@ Every diameter is the nominal pipe size in millimeters, as on the drawn pipe seg
 import math
 
 try:
-    from typing import Any, Dict, Optional, Type, Union
+    from typing import Any, Dict, Optional, Union
 except ImportError:
     pass  # IronPython 2.7
 
@@ -62,21 +62,6 @@ def _strict_bool(_value):
 
 
 _exact_int = enumerables._exact_int
-
-
-def _enum(_enum_type, _value):
-    # type: (Type[enumerables.CustomEnum], Union[str, int]) -> Any
-    """Build a CustomEnum from a name or a whole-number code in 1..len(allowed)."""
-    number = _exact_int(_value)
-    if number is None:
-        if not hasattr(_value, "strip"):
-            # -- Not a whole number and not a string: a fraction, bool, None, ...
-            raise enumerables.ValueNotAllowedError(_value, _enum_type())
-        # -- A string that is not a whole number: CustomEnum matches it as a name or raises.
-        return _enum_type(_value)
-    if not 1 <= number <= len(_enum_type.allowed):
-        raise enumerables.ValueNotAllowedError(_value, _enum_type())
-    return _enum_type(number)
 
 
 def _length(_value):
@@ -264,7 +249,7 @@ class PhHwPipingMethodSimplifiedCalculator(_PhHwPipingMethodBase):
 
     def __init__(self, _pipe_material=2, _pipe_diameter_mm=25.4, _num_bathrooms=1):
         # type: (Union[str, int], float, int) -> None
-        self.pipe_material = _enum(PhHvacPipeMaterial, _pipe_material)
+        self.pipe_material = PhHvacPipeMaterial(_pipe_material)
         self.pipe_diameter_mm = _pipe_diameter_mm
         self.num_bathrooms = _num_bathrooms
 
@@ -345,10 +330,10 @@ class PhHwPipingMethodCalculator(_PhHwPipingMethodBase):
     ):
         # type: (str, Union[str, int], float, bool, Union[str, int]) -> None
         self.basis = _basis
-        self.fixture_effectiveness = _enum(PhHwFixtureEffectiveness, _fixture_effectiveness)
+        self.fixture_effectiveness = PhHwFixtureEffectiveness(_fixture_effectiveness)
         self.fixture_effectiveness_value = _fixture_effectiveness_value
         self.all_pipes_insulated = _strict_bool(_all_pipes_insulated)
-        self.units_or_floors = _enum(PhHwUnitsOrFloors, _units_or_floors)
+        self.units_or_floors = PhHwUnitsOrFloors(_units_or_floors)
 
     @property
     def basis(self):
