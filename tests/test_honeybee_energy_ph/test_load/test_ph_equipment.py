@@ -188,6 +188,12 @@ def _test_defaults(_type):
     assert e.to_dict() == d
 
 
+def test_no_default_equipment_has_zero_quantity():
+    for equip_name, standards in ph_default_equip.items():
+        for standard, values in standards.items():
+            assert values["quantity"] >= 1, "{} {}".format(equip_name, standard)
+
+
 def test_dishwasher_default():
     _test_defaults(ph_equipment.PhDishwasher)
 
@@ -230,6 +236,8 @@ def test_phius_lighting_exterior_default():
 
 def test_phius_lighting_garage_default():
     _test_defaults(ph_equipment.PhPhiusLightingGarage)
+    assert ph_equipment.PhPhiusLightingGarage.phi_default().quantity == 1
+    assert ph_equipment.PhPhiusLightingGarage.phius_default().quantity == 1
 
 
 def test_custom_annual_electric_default():
