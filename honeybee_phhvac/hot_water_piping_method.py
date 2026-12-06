@@ -66,11 +66,7 @@ _exact_int = enumerables._exact_int
 
 def _enum(_enum_type, _value):
     # type: (Type[enumerables.CustomEnum], Union[str, int]) -> Any
-    """Build a CustomEnum from a name or a whole-number code in 1..len(allowed).
-
-    CustomEnum alone maps 0 and negative numbers to the end of its list, and
-    truncates fractions and bools with int().
-    """
+    """Build a CustomEnum from a name or a whole-number code in 1..len(allowed)."""
     number = _exact_int(_value)
     if number is None:
         if not hasattr(_value, "strip"):
