@@ -209,6 +209,40 @@ def test_total_home_run_fixture_pipe_length():
     assert system.total_home_run_fixture_pipe_length == 0.0
 
 
+def _pipe_element(_length):
+    element = hwp.PhHvacPipeElement()
+    element.add_segment(hwp.PhHvacPipeSegment(LineSegment3D.from_sdl(Point3D(0, 0, 0), Vector3D(0, 0, 1), _length)))
+    return element
+
+
+def test_total_home_run_fixture_pipe_length_counts_trunk_once_per_fixture():
+    # 10 trunk, 5 branch, fixtures of 2 and 3: (10 + 5 + 2) + (10 + 5 + 3) = 35
+    branch = hwp.PhHvacPipeBranch()
+    branch.pipe_element = _pipe_element(5.0)
+    branch.add_fixture(_pipe_element(2.0))
+    branch.add_fixture(_pipe_element(3.0))
+
+    trunk = hwp.PhHvacPipeTrunk()
+    trunk.pipe_element = _pipe_element(10.0)
+    trunk.add_branch(branch)
+
+    system = hws.PhHotWaterSystem()
+    system.add_distribution_piping(trunk)
+    assert trunk.total_home_run_fixture_length == pytest.approx(35.0)
+    assert system.total_home_run_fixture_pipe_length == pytest.approx(35.0)
+
+
+def test_total_home_run_fixture_pipe_length_bare_branch_adds_nothing():
+    branch = hwp.PhHvacPipeBranch()
+    branch.pipe_element = _pipe_element(5.0)
+
+    trunk = hwp.PhHvacPipeTrunk()
+    trunk.pipe_element = _pipe_element(10.0)
+    trunk.add_branch(branch)
+
+    assert trunk.total_home_run_fixture_length == 0.0
+
+
 def test_recirc_piping_total_length():
     system = hws.PhHotWaterSystem()
     assert system.total_recirc_pipe_length == 0.0
