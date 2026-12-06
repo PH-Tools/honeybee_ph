@@ -34,12 +34,12 @@ Homepage = "https://github.com/PH-Tools/honeybee_ph"
 # -- Optional Dependencies ---
 [project.optional-dependencies]
 dev = [
-    "black==26.5.1",
+    "black==26.10.1",
     "coverage",
     "GH-IO-stubs",
     "GH-Util-stubs",
     "Grasshopper-stubs",
-    "isort==9.0.1",
+    "isort==9.0.2",
     "pytest",
     "pytest-cov",
     "Rhino-stubs",
