@@ -432,11 +432,11 @@ wheels = [
 
 [[package]]
 name = "ph-units"
-version = "1.5.33"
+version = "1.5.43"
 source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/44/40/e221f13afbf73ce71304a6fb9d38da27cba296e66aa955c432ac58904200/ph_units-1.5.33.tar.gz", hash = "sha256:d1737bf4d4ca8d1785927c94f0a95ebd3033192e387cfbd86f10fd47ab9608f5", size = 77896, upload-time = "2026-03-28T17:39:26.333Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/4f/43/7bea1be15d343ec5760f2f2eaaf77fc9b971993b130fc9ce595acbf25d61/ph_units-1.5.43.tar.gz", hash = "sha256:5eb9d040879b3a4b5d20dab5bf4ec0161b9183df4d170ae92855fb816adf98cf", size = 34255, upload-time = "2026-10-25T01:40:28.76Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/85/4a/dcb9eecaff963d4766587640d75538d320a368b85c9c23be12525c74b444/ph_units-1.5.33-py2.py3-none-any.whl", hash = "sha256:a10a4c760c78d8b86e8ee89fd37092b9e0a0caa42ba9278e82ffc5bcd732a4da", size = 32000, upload-time = "2026-03-28T17:39:24.851Z" },
+    { url = "https://files.pythonhosted.org/packages/17/05/b7672b9ef226a0f4d1974e7d456d4bec58b93c0c3f0f897fe6e4b56259db/ph_units-1.5.43-py3-none-any.whl", hash = "sha256:30583e161f9cf0d4a17c9bc3b5031e96ad2cecbfb4674f8f5f9b01cd4586d6f7", size = 32174, upload-time = "2026-10-25T01:40:27.543Z" },
 ]
 
 [[package]]
