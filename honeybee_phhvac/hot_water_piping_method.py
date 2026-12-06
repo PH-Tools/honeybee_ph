@@ -16,6 +16,7 @@ Every diameter is the nominal pipe size in millimeters, as on the drawn pipe seg
 """
 
 import math
+import numbers
 
 try:
     from typing import Any, Dict, Optional, Type, Union
@@ -63,16 +64,23 @@ def _strict_bool(_value):
 
 def _exact_int(_value):
     # type: (Any) -> Optional[int]
-    """Return an integral number as an int, or None if the value is not one (bools excluded)."""
+    """Return a whole number as an int, or None if the value is not one.
+
+    Accepts integers, integral floats, and strings int() parses exactly ("3", "+0").
+    Bools, fractions, non-finite floats and other strings return None. Never rounds.
+    """
     if isinstance(_value, bool):
         return None
+    if isinstance(_value, numbers.Integral):
+        return int(_value)
+    if isinstance(_value, float):
+        if math.isnan(_value) or math.isinf(_value) or not _value.is_integer():
+            return None
+        return int(_value)
     try:
-        number = float(_value)
-    except (TypeError, ValueError):
+        return int(_value.strip())
+    except (AttributeError, TypeError, ValueError):
         return None
-    if math.isnan(number) or math.isinf(number) or number != int(number):
-        return None
-    return int(number)
 
 
 def _enum(_enum_type, _value):
@@ -82,22 +90,16 @@ def _enum(_enum_type, _value):
     CustomEnum alone maps 0 and negative numbers to the end of its list, and
     truncates fractions and bools with int().
     """
-    try:
-        text = _value.strip()  # str / unicode: an enum name or a whole-number code
-    except AttributeError:
-        text = None
-
-    if text is None:
-        number = _exact_int(_value)  # None for fractions, bools and non-numbers
-        if number is None:
+    number = _exact_int(_value)
+    if number is None:
+        if not hasattr(_value, "strip"):
+            # -- Not a whole number and not a string: a fraction, bool, None, ...
             raise enumerables.ValueNotAllowedError(_value, _enum_type())
-    elif text.lstrip("-").isdigit():
-        number = int(text)
-    else:
-        number = None
-    if number is not None and not 1 <= number <= len(_enum_type.allowed):
+        # -- A string that is not a whole number: CustomEnum matches it as a name or raises.
+        return _enum_type(_value)
+    if not 1 <= number <= len(_enum_type.allowed):
         raise enumerables.ValueNotAllowedError(_value, _enum_type())
-    return _enum_type(_value)
+    return _enum_type(number)
 
 
 def _length(_value):

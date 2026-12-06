@@ -169,6 +169,9 @@ def test_calculator_non_default_values_serialize_as_given():
         lambda: hwpm.PhHwPipingMethodSimplifiedCalculator(_num_bathrooms=2.9),
         lambda: hwpm.PhHwPipingMethodSimplifiedCalculator(_pipe_diameter_mm=-1),
         lambda: hwpm.PhHwPipingMethodIndividualPipes(_length_m=-1),
+        lambda: hwpm.PhHwPipingMethodCalculator(_units_or_floors="+0"),
+        lambda: hwpm.PhHwPipingMethodCalculator(_fixture_effectiveness="--1"),
+        lambda: hwpm.PhHwPipingMethodSimplifiedCalculator(_num_bathrooms="1.00000000000000001"),
     ],
 )
 def test_methods_reject_invalid_inputs(build):
@@ -207,3 +210,27 @@ def test_assignment_after_construction_is_validated():
         method.length_m = float("nan")
     with pytest.raises(ValueError):
         hwpm.PhHwPipingMethodSimplifiedCalculator().num_bathrooms = 1.5
+
+
+@pytest.mark.parametrize(
+    "method",
+    [
+        hwpm.PhHwPipingMethodIndividualPipes(_pipe_diameter_mm=12.7),
+        hwpm.PhHwPipingMethodSimplifiedCalculator(_pipe_diameter_mm=12.7),
+    ],
+    ids=["individual", "simplified"],
+)
+@pytest.mark.parametrize("bad", [0, -1, float("nan"), float("inf")])
+def test_diameter_assignment_is_validated_and_keeps_previous_value(method, bad):
+    with pytest.raises(ValueError):
+        method.pipe_diameter_mm = bad
+
+    assert method.pipe_diameter_mm == 12.7
+
+
+def test_enum_accepts_whole_number_codes_and_names():
+    method = hwpm.PhHwPipingMethodCalculator(_fixture_effectiveness="3", _units_or_floors=1.0)
+
+    assert method.fixture_effectiveness.value == "3-USER_DEFINED"
+    assert method.units_or_floors.value == "1-PH_CASE"
+    assert hwpm.PhHwPipingMethodSimplifiedCalculator("6-pex").pipe_material.value == "6-PEX"
