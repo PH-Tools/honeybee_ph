@@ -1,7 +1,6 @@
 import pytest
 
 from honeybee_ph_utils.enumerables import ValueNotAllowedError
-
 from honeybee_phhvac import hot_water_piping_method as hwpm
 from honeybee_phhvac import hot_water_system as hws
 
