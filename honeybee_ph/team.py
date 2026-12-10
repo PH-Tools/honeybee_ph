@@ -158,8 +158,8 @@ class ProjectTeam(_base._Base):
         new_obj.identifier = _input_dict.get("identifier", "")
         new_obj.user_data = _input_dict.get("user_data", {})
         new_obj.display_name = _input_dict.get("display_name", "")
-        new_obj.customer = ProjectTeamMember.from_dict(_input_dict.get("customer", ProjectTeamMember()))
-        new_obj.building = ProjectTeamMember.from_dict(_input_dict.get("building", ProjectTeamMember()))
-        new_obj.owner = ProjectTeamMember.from_dict(_input_dict.get("owner", ProjectTeamMember()))
-        new_obj.designer = ProjectTeamMember.from_dict(_input_dict.get("designer", ProjectTeamMember()))
+        new_obj.customer = ProjectTeamMember.from_dict(_input_dict.get("customer", ProjectTeamMember().to_dict()))
+        new_obj.building = ProjectTeamMember.from_dict(_input_dict.get("building", ProjectTeamMember().to_dict()))
+        new_obj.owner = ProjectTeamMember.from_dict(_input_dict.get("owner", ProjectTeamMember().to_dict()))
+        new_obj.designer = ProjectTeamMember.from_dict(_input_dict.get("designer", ProjectTeamMember().to_dict()))
         return new_obj

@@ -1,0 +1,1310 @@
+{
+ "type": "Model",
+ "identifier": "Legacy_1_3_1",
+ "display_name": "Legacy_1_3_1",
+ "units": "Meters",
+ "properties": {
+  "type": "ModelProperties",
+  "energy": {
+   "type": "ModelEnergyProperties",
+   "global_construction_set": {
+    "type": "GlobalConstructionSet",
+    "wall_set": {
+     "type": "WallConstructionSetAbridged",
+     "exterior_construction": "Generic Exterior Wall",
+     "interior_construction": "Generic Interior Wall",
+     "ground_construction": "Generic Underground Wall"
+    },
+    "floor_set": {
+     "type": "FloorConstructionSetAbridged",
+     "exterior_construction": "Generic Exposed Floor",
+     "interior_construction": "Generic Interior Floor",
+     "ground_construction": "Generic Ground Slab"
+    },
+    "roof_ceiling_set": {
+     "type": "RoofCeilingConstructionSetAbridged",
+     "exterior_construction": "Generic Roof",
+     "interior_construction": "Generic Interior Ceiling",
+     "ground_construction": "Generic Underground Roof"
+    },
+    "aperture_set": {
+     "type": "ApertureConstructionSetAbridged",
+     "window_construction": "Generic Double Pane",
+     "interior_construction": "Generic Single Pane",
+     "skylight_construction": "Generic Double Pane",
+     "operable_construction": "Generic Double Pane"
+    },
+    "door_set": {
+     "type": "DoorConstructionSetAbridged",
+     "exterior_construction": "Generic Exterior Door",
+     "interior_construction": "Generic Interior Door",
+     "exterior_glass_construction": "Generic Double Pane",
+     "interior_glass_construction": "Generic Single Pane",
+     "overhead_construction": "Generic Exterior Door"
+    },
+    "shade_construction": "Generic Shade",
+    "air_boundary_construction": "Generic Air Boundary",
+    "constructions": [
+     {
+      "type": "OpaqueConstructionAbridged",
+      "identifier": "Generic Exterior Wall",
+      "materials": [
+       "Generic Brick",
+       "Generic LW Concrete",
+       "Generic 50mm Insulation",
+       "Generic Wall Air Gap",
+       "Generic Gypsum Board"
+      ]
+     },
+     {
+      "type": "WindowConstructionAbridged",
+      "identifier": "Generic Single Pane",
+      "materials": [
+       "Generic Clear Glass"
+      ],
+      "properties": {
+       "type": "WindowConstructionProperties",
+       "ph": {
+        "type": "WindowConstructionPhProperties",
+        "id_num": 0
+       }
+      }
+     },
+     {
+      "type": "OpaqueConstructionAbridged",
+      "identifier": "Generic Exposed Floor",
+      "materials": [
+       "Generic Painted Metal",
+       "Generic Ceiling Air Gap",
+       "Generic 50mm Insulation",
+       "Generic LW Concrete"
+      ]
+     },
+     {
+      "type": "OpaqueConstructionAbridged",
+      "identifier": "Generic Interior Floor",
+      "materials": [
+       "Generic Acoustic Tile",
+       "Generic Ceiling Air Gap",
+       "Generic LW Concrete"
+      ]
+     },
+     {
+      "type": "OpaqueConstructionAbridged",
+      "identifier": "Generic Interior Ceiling",
+      "materials": [
+       "Generic LW Concrete",
+       "Generic Ceiling Air Gap",
+       "Generic Acoustic Tile"
+      ]
+     },
+     {
+      "type": "AirBoundaryConstructionAbridged",
+      "identifier": "Generic Air Boundary",
+      "air_mixing_per_area": 0.1,
+      "air_mixing_schedule": "Always On"
+     },
+     {
+      "type": "OpaqueConstructionAbridged",
+      "identifier": "Generic Ground Slab",
+      "materials": [
+       "Generic 50mm Insulation",
+       "Generic HW Concrete"
+      ]
+     },
+     {
+      "type": "ShadeConstruction",
+      "identifier": "Generic Shade",
+      "solar_reflectance": 0.35,
+      "visible_reflectance": 0.35,
+      "is_specular": false
+     },
+     {
+      "type": "OpaqueConstructionAbridged",
+      "identifier": "Generic Interior Wall",
+      "materials": [
+       "Generic Gypsum Board",
+       "Generic Wall Air Gap",
+       "Generic Gypsum Board"
+      ]
+     },
+     {
+      "type": "OpaqueConstructionAbridged",
+      "identifier": "Generic Exterior Door",
+      "materials": [
+       "Generic Painted Metal",
+       "Generic 25mm Insulation",
+       "Generic Painted Metal"
+      ]
+     },
+     {
+      "type": "OpaqueConstructionAbridged",
+      "identifier": "Generic Roof",
+      "materials": [
+       "Generic Roof Membrane",
+       "Generic 50mm Insulation",
+       "Generic LW Concrete",
+       "Generic Ceiling Air Gap",
+       "Generic Acoustic Tile"
+      ]
+     },
+     {
+      "type": "WindowConstructionAbridged",
+      "identifier": "Generic Double Pane",
+      "materials": [
+       "Generic Low-e Glass",
+       "Generic Window Air Gap",
+       "Generic Clear Glass"
+      ],
+      "properties": {
+       "type": "WindowConstructionProperties",
+       "ph": {
+        "type": "WindowConstructionPhProperties",
+        "id_num": 0
+       }
+      }
+     },
+     {
+      "type": "OpaqueConstructionAbridged",
+      "identifier": "Generic Underground Roof",
+      "materials": [
+       "Generic 50mm Insulation",
+       "Generic HW Concrete",
+       "Generic Ceiling Air Gap",
+       "Generic Acoustic Tile"
+      ]
+     },
+     {
+      "type": "OpaqueConstructionAbridged",
+      "identifier": "Generic Underground Wall",
+      "materials": [
+       "Generic 50mm Insulation",
+       "Generic HW Concrete",
+       "Generic Wall Air Gap",
+       "Generic Gypsum Board"
+      ]
+     },
+     {
+      "type": "OpaqueConstructionAbridged",
+      "identifier": "Generic Interior Door",
+      "materials": [
+       "Generic 25mm Wood"
+      ]
+     }
+    ],
+    "materials": [
+     {
+      "type": "EnergyMaterial",
+      "identifier": "Generic Brick",
+      "roughness": "MediumRough",
+      "thickness": 0.1,
+      "conductivity": 0.9,
+      "density": 1920.0,
+      "specific_heat": 790.0,
+      "thermal_absorptance": 0.9,
+      "solar_absorptance": 0.65,
+      "visible_absorptance": 0.65
+     },
+     {
+      "type": "EnergyWindowMaterialGas",
+      "identifier": "Generic Window Air Gap",
+      "thickness": 0.0127,
+      "gas_type": "Air"
+     },
+     {
+      "type": "EnergyMaterial",
+      "identifier": "Generic Acoustic Tile",
+      "roughness": "MediumSmooth",
+      "thickness": 0.02,
+      "conductivity": 0.06,
+      "density": 368.0,
+      "specific_heat": 590.0,
+      "thermal_absorptance": 0.9,
+      "solar_absorptance": 0.2,
+      "visible_absorptance": 0.2
+     },
+     {
+      "type": "EnergyWindowMaterialGlazing",
+      "identifier": "Generic Clear Glass",
+      "thickness": 0.006,
+      "solar_transmittance": 0.77,
+      "solar_reflectance": 0.07,
+      "solar_reflectance_back": 0.07,
+      "visible_transmittance": 0.88,
+      "visible_reflectance": 0.08,
+      "visible_reflectance_back": 0.08,
+      "infrared_transmittance": 0.0,
+      "emissivity": 0.84,
+      "emissivity_back": 0.84,
+      "conductivity": 1.0,
+      "dirt_correction": 1.0,
+      "solar_diffusing": false
+     },
+     {
+      "type": "EnergyMaterial",
+      "identifier": "Generic HW Concrete",
+      "roughness": "MediumRough",
+      "thickness": 0.2,
+      "conductivity": 1.95,
+      "density": 2240.0,
+      "specific_heat": 900.0,
+      "thermal_absorptance": 0.9,
+      "solar_absorptance": 0.8,
+      "visible_absorptance": 0.8
+     },
+     {
+      "type": "EnergyMaterial",
+      "identifier": "Generic Roof Membrane",
+      "roughness": "MediumRough",
+      "thickness": 0.01,
+      "conductivity": 0.16,
+      "density": 1120.0,
+      "specific_heat": 1460.0,
+      "thermal_absorptance": 0.9,
+      "solar_absorptance": 0.65,
+      "visible_absorptance": 0.65
+     },
+     {
+      "type": "EnergyMaterial",
+      "identifier": "Generic 50mm Insulation",
+      "roughness": "MediumRough",
+      "thickness": 0.05,
+      "conductivity": 0.03,
+      "density": 43.0,
+      "specific_heat": 1210.0,
+      "thermal_absorptance": 0.9,
+      "solar_absorptance": 0.7,
+      "visible_absorptance": 0.7
+     },
+     {
+      "type": "EnergyMaterial",
+      "identifier": "Generic 25mm Wood",
+      "roughness": "MediumSmooth",
+      "thickness": 0.0254,
+      "conductivity": 0.15,
+      "density": 608.0,
+      "specific_heat": 1630.0,
+      "thermal_absorptance": 0.9,
+      "solar_absorptance": 0.5,
+      "visible_absorptance": 0.5
+     },
+     {
+      "type": "EnergyMaterial",
+      "identifier": "Generic Painted Metal",
+      "roughness": "Smooth",
+      "thickness": 0.0015,
+      "conductivity": 45.0,
+      "density": 7690.0,
+      "specific_heat": 410.0,
+      "thermal_absorptance": 0.9,
+      "solar_absorptance": 0.5,
+      "visible_absorptance": 0.5
+     },
+     {
+      "type": "EnergyWindowMaterialGlazing",
+      "identifier": "Generic Low-e Glass",
+      "thickness": 0.006,
+      "solar_transmittance": 0.45,
+      "solar_reflectance": 0.36,
+      "solar_reflectance_back": 0.36,
+      "visible_transmittance": 0.71,
+      "visible_reflectance": 0.21,
+      "visible_reflectance_back": 0.21,
+      "infrared_transmittance": 0.0,
+      "emissivity": 0.84,
+      "emissivity_back": 0.047,
+      "conductivity": 1.0,
+      "dirt_correction": 1.0,
+      "solar_diffusing": false
+     },
+     {
+      "type": "EnergyMaterial",
+      "identifier": "Generic 25mm Insulation",
+      "roughness": "MediumRough",
+      "thickness": 0.025,
+      "conductivity": 0.03,
+      "density": 43.0,
+      "specific_heat": 1210.0,
+      "thermal_absorptance": 0.9,
+      "solar_absorptance": 0.7,
+      "visible_absorptance": 0.7
+     },
+     {
+      "type": "EnergyMaterial",
+      "identifier": "Generic Wall Air Gap",
+      "roughness": "Smooth",
+      "thickness": 0.1,
+      "conductivity": 0.667,
+      "density": 1.28,
+      "specific_heat": 1000.0,
+      "thermal_absorptance": 0.9,
+      "solar_absorptance": 0.7,
+      "visible_absorptance": 0.7
+     },
+     {
+      "type": "EnergyMaterial",
+      "identifier": "Generic LW Concrete",
+      "roughness": "MediumRough",
+      "thickness": 0.1,
+      "conductivity": 0.53,
+      "density": 1280.0,
+      "specific_heat": 840.0,
+      "thermal_absorptance": 0.9,
+      "solar_absorptance": 0.8,
+      "visible_absorptance": 0.8
+     },
+     {
+      "type": "EnergyMaterial",
+      "identifier": "Generic Ceiling Air Gap",
+      "roughness": "Smooth",
+      "thickness": 0.1,
+      "conductivity": 0.556,
+      "density": 1.28,
+      "specific_heat": 1000.0,
+      "thermal_absorptance": 0.9,
+      "solar_absorptance": 0.7,
+      "visible_absorptance": 0.7
+     },
+     {
+      "type": "EnergyMaterial",
+      "identifier": "Generic Gypsum Board",
+      "roughness": "MediumSmooth",
+      "thickness": 0.0127,
+      "conductivity": 0.16,
+      "density": 800.0,
+      "specific_heat": 1090.0,
+      "thermal_absorptance": 0.9,
+      "solar_absorptance": 0.5,
+      "visible_absorptance": 0.5
+     }
+    ]
+   },
+   "construction_sets": [],
+   "constructions": [
+    {
+     "type": "OpaqueConstructionAbridged",
+     "identifier": "Wall",
+     "materials": [
+      "NoMass Ins",
+      "Conc"
+     ]
+    }
+   ],
+   "materials": [
+    {
+     "type": "EnergyMaterialNoMass",
+     "identifier": "NoMass Ins",
+     "r_value": 3.0,
+     "roughness": "MediumRough",
+     "thermal_absorptance": 0.9,
+     "solar_absorptance": 0.7,
+     "visible_absorptance": 0.7
+    },
+    {
+     "type": "EnergyMaterial",
+     "identifier": "Conc",
+     "roughness": "MediumRough",
+     "thickness": 0.2,
+     "conductivity": 1.7,
+     "density": 2300.0,
+     "specific_heat": 900.0,
+     "thermal_absorptance": 0.9,
+     "solar_absorptance": 0.7,
+     "visible_absorptance": 0.7
+    }
+   ],
+   "hvacs": [],
+   "shws": [],
+   "program_types": [],
+   "schedules": [],
+   "schedule_type_limits": [],
+   "ventilation_simulation_control": {
+    "type": "VentilationSimulationControl",
+    "vent_control_type": "SingleZone",
+    "reference_temperature": 20.0,
+    "reference_pressure": 101325.0,
+    "reference_humidity_ratio": 0.0,
+    "building_type": "LowRise",
+    "long_axis_angle": 0.0,
+    "aspect_ratio": 1.0
+   }
+  },
+  "ph": {
+   "type": "ModelPhPropertiesAbridged",
+   "id_num": 0,
+   "bldg_segments": [
+    {
+     "identifier": "30ebc6d9-b879-41b2-8cda-a5e5470472e8",
+     "name": "Unnamed_Bldg_Segment",
+     "num_floor_levels": 1,
+     "num_dwelling_units": 1,
+     "site": {
+      "location": {
+       "latitude": 40.6,
+       "longitude": -73.8,
+       "site_elevation": null,
+       "climate_zone": 1,
+       "hours_from_UTC": -4,
+       "display_name": "0c527aa3-ee15-46c0-a445-bda9beed0118",
+       "identifier": "0c527aa3-ee15-46c0-a445-bda9beed0118"
+      },
+      "climate": {
+       "display_name": "New York",
+       "identifier": "da23ae76-9858-47a1-bf12-71825a4d36cc",
+       "station_elevation": 0.0,
+       "summer_daily_temperature_swing": 8.0,
+       "average_wind_speed": 4.0,
+       "ground": {
+        "ground_thermal_conductivity": 2,
+        "ground_heat_capacity": 1000,
+        "ground_density": 2000,
+        "depth_groundwater": 3,
+        "flow_rate_groundwater": 0.05
+       },
+       "monthly_temps": {
+        "identifier": "d96f9ce6-c45a-4a67-b7be-f27c7184adf6",
+        "display_name": "d96f9ce6-c45a-4a67-b7be-f27c7184adf6",
+        "air_temps": {
+         "january": 0.0,
+         "february": 0.0,
+         "march": 0.0,
+         "april": 0.0,
+         "may": 0.0,
+         "june": 0.0,
+         "july": 0.0,
+         "august": 0.0,
+         "september": 0.0,
+         "october": 0.0,
+         "november": 0.0,
+         "december": 0.0
+        },
+        "dewpoints": {
+         "january": 0.0,
+         "february": 0.0,
+         "march": 0.0,
+         "april": 0.0,
+         "may": 0.0,
+         "june": 0.0,
+         "july": 0.0,
+         "august": 0.0,
+         "september": 0.0,
+         "october": 0.0,
+         "november": 0.0,
+         "december": 0.0
+        },
+        "sky_temps": {
+         "january": 0.0,
+         "february": 0.0,
+         "march": 0.0,
+         "april": 0.0,
+         "may": 0.0,
+         "june": 0.0,
+         "july": 0.0,
+         "august": 0.0,
+         "september": 0.0,
+         "october": 0.0,
+         "november": 0.0,
+         "december": 0.0
+        },
+        "ground_temps": {
+         "january": 0.0,
+         "february": 0.0,
+         "march": 0.0,
+         "april": 0.0,
+         "may": 0.0,
+         "june": 0.0,
+         "july": 0.0,
+         "august": 0.0,
+         "september": 0.0,
+         "october": 0.0,
+         "november": 0.0,
+         "december": 0.0
+        }
+       },
+       "monthly_radiation": {
+        "identifier": "f0d9f173-606c-4762-968d-2113fae3832f",
+        "display_name": "f0d9f173-606c-4762-968d-2113fae3832f",
+        "north": {
+         "january": 0.0,
+         "february": 0.0,
+         "march": 0.0,
+         "april": 0.0,
+         "may": 0.0,
+         "june": 0.0,
+         "july": 0.0,
+         "august": 0.0,
+         "september": 0.0,
+         "october": 0.0,
+         "november": 0.0,
+         "december": 0.0
+        },
+        "east": {
+         "january": 0.0,
+         "february": 0.0,
+         "march": 0.0,
+         "april": 0.0,
+         "may": 0.0,
+         "june": 0.0,
+         "july": 0.0,
+         "august": 0.0,
+         "september": 0.0,
+         "october": 0.0,
+         "november": 0.0,
+         "december": 0.0
+        },
+        "south": {
+         "january": 0.0,
+         "february": 0.0,
+         "march": 0.0,
+         "april": 0.0,
+         "may": 0.0,
+         "june": 0.0,
+         "july": 0.0,
+         "august": 0.0,
+         "september": 0.0,
+         "october": 0.0,
+         "november": 0.0,
+         "december": 0.0
+        },
+        "west": {
+         "january": 0.0,
+         "february": 0.0,
+         "march": 0.0,
+         "april": 0.0,
+         "may": 0.0,
+         "june": 0.0,
+         "july": 0.0,
+         "august": 0.0,
+         "september": 0.0,
+         "october": 0.0,
+         "november": 0.0,
+         "december": 0.0
+        },
+        "glob": {
+         "january": 0.0,
+         "february": 0.0,
+         "march": 0.0,
+         "april": 0.0,
+         "may": 0.0,
+         "june": 0.0,
+         "july": 0.0,
+         "august": 0.0,
+         "september": 0.0,
+         "october": 0.0,
+         "november": 0.0,
+         "december": 0.0
+        }
+       },
+       "peak_loads": {
+        "heat_load_1": {
+         "temp": 0.0,
+         "rad_north": 0.0,
+         "rad_east": 0.0,
+         "rad_south": 0.0,
+         "rad_west": 0.0,
+         "rad_global": 0.0,
+         "dewpoint": null,
+         "sky_temp": null,
+         "ground_temp": null,
+         "display_name": "00861d1c-6938-4cd3-be07-8bffce68ee6e",
+         "identifier": "00861d1c-6938-4cd3-be07-8bffce68ee6e"
+        },
+        "heat_load_2": {
+         "temp": 0.0,
+         "rad_north": 0.0,
+         "rad_east": 0.0,
+         "rad_south": 0.0,
+         "rad_west": 0.0,
+         "rad_global": 0.0,
+         "dewpoint": null,
+         "sky_temp": null,
+         "ground_temp": null,
+         "display_name": "fd7ab32c-7212-47a0-8b01-09df98f3bad5",
+         "identifier": "fd7ab32c-7212-47a0-8b01-09df98f3bad5"
+        },
+        "cooling_load_1": {
+         "temp": 0.0,
+         "rad_north": 0.0,
+         "rad_east": 0.0,
+         "rad_south": 0.0,
+         "rad_west": 0.0,
+         "rad_global": 0.0,
+         "dewpoint": null,
+         "sky_temp": null,
+         "ground_temp": null,
+         "display_name": "1b9efd04-b043-4612-a4a6-f3cfe428f8f8",
+         "identifier": "1b9efd04-b043-4612-a4a6-f3cfe428f8f8"
+        },
+        "cooling_load_2": {
+         "temp": 0.0,
+         "rad_north": 0.0,
+         "rad_east": 0.0,
+         "rad_south": 0.0,
+         "rad_west": 0.0,
+         "rad_global": 0.0,
+         "dewpoint": null,
+         "sky_temp": null,
+         "ground_temp": null,
+         "display_name": "958e349c-f234-4503-8eca-87b06f38ed49",
+         "identifier": "958e349c-f234-4503-8eca-87b06f38ed49"
+        },
+        "display_name": "f692c8b2-d669-448b-b400-2deef5ca9bc7",
+        "identifier": "f692c8b2-d669-448b-b400-2deef5ca9bc7"
+       }
+      },
+      "phpp_library_codes": {
+       "country_code": "US-United States of America",
+       "region_code": "New York",
+       "dataset_name": "US0055b-New York",
+       "display_name": "US0055b-New York",
+       "identifier": "4f31420c-0464-4500-9a4f-b5bd32f5733d"
+      },
+      "display_name": "fe387338-4508-4e03-b9c6-fc6e91e44e8e",
+      "identifier": "fe387338-4508-4e03-b9c6-fc6e91e44e8e"
+     },
+     "source_energy_factors": {
+      "factors": []
+     },
+     "co2e_factors": {
+      "factors": []
+     },
+     "phius_certification": {
+      "certification_criteria": 3,
+      "localization_selection_type": 2,
+      "building_category_type": {
+       "value": "1-RESIDENTIAL BUILDING"
+      },
+      "building_use_type": {
+       "value": "1-RESIDENTIAL"
+      },
+      "building_status": {
+       "value": "1-IN_PLANNING"
+      },
+      "building_type": {
+       "value": "1-NEW_CONSTRUCTION"
+      },
+      "PHIUS2021_heating_demand": 15.0,
+      "PHIUS2021_cooling_demand": 15.0,
+      "PHIUS2021_heating_load": 10.0,
+      "PHIUS2021_cooling_load": 10.0,
+      "int_gains_evap_per_person": 15,
+      "int_gains_flush_heat_loss": true,
+      "int_gains_num_toilets": 1,
+      "int_gains_toilet_room_util_pat": null,
+      "int_gains_use_school_defaults": false,
+      "int_gains_dhw_marginal_perf_ratio": null
+     },
+     "phi_certification": {
+      "_building_category_type": {
+       "value": "1-RESIDENTIAL BUILDING"
+      },
+      "_building_use_type": {
+       "value": "10-DWELLING"
+      },
+      "_ihg_type": {
+       "value": "2-STANDARD"
+      },
+      "_occupancy_type": {
+       "value": "1-STANDARD (ONLY FOR RESIDENTIAL BUILDINGS)"
+      },
+      "_certification_type": {
+       "value": "1-PASSIVE HOUSE"
+      },
+      "_certification_class": {
+       "value": "1-CLASSIC"
+      },
+      "_primary_energy_type": {
+       "value": "2-PER (RENEWABLE)"
+      },
+      "_enerphit_type": {
+       "value": "2-ENERGY DEMAND METHOD"
+      },
+      "_retrofit_type": {
+       "value": "1-NEW BUILDING"
+      }
+     },
+     "set_points": {
+      "winter": 20.0,
+      "summer": 25.0
+     },
+     "thermal_bridges": {}
+    }
+   ]
+  }
+ },
+ "rooms": [
+  {
+   "type": "Room",
+   "identifier": "R1",
+   "display_name": "R1",
+   "properties": {
+    "type": "RoomPropertiesAbridged",
+    "energy": {
+     "type": "RoomEnergyPropertiesAbridged"
+    },
+    "ph": {
+     "spaces": [
+      {
+       "quantity": 1,
+       "wufi_type": 99,
+       "name": "",
+       "number": "",
+       "volumes": [
+        {
+         "avg_ceiling_height": 2.5,
+         "floor": {
+          "floor_segments": [
+           {
+            "weighting_factor": 1.0,
+            "geometry": {
+             "type": "Face3D",
+             "boundary": [
+              [
+               0.0,
+               0.0,
+               0.0
+              ],
+              [
+               5.0,
+               0.0,
+               0.0
+              ],
+              [
+               5.0,
+               5.0,
+               0.0
+              ],
+              [
+               0.0,
+               5.0,
+               0.0
+              ]
+             ],
+             "plane": {
+              "type": "Plane",
+              "n": [
+               0.0,
+               0.0,
+               1.0
+              ],
+              "o": [
+               0.0,
+               0.0,
+               0.0
+              ],
+              "x": [
+               1.0,
+               0.0,
+               0.0
+              ]
+             }
+            }
+           }
+          ],
+          "geometry": null
+         },
+         "geometry": []
+        }
+       ],
+       "properties": {
+        "type": "SpaceProperties",
+        "energy": {
+         "type": "SpaceEnergyProperties",
+         "id_num": 0
+        },
+        "ph": {
+         "type": "SpacePhProperties",
+         "id_num": 0,
+         "_v_sup": null,
+         "_v_eta": null,
+         "_v_tran": null
+        }
+       }
+      }
+     ],
+     "type": "RoomPhPropertiesAbridged",
+     "ph_bldg_segment_id": "30ebc6d9-b879-41b2-8cda-a5e5470472e8"
+    }
+   },
+   "faces": [
+    {
+     "type": "Face",
+     "identifier": "R1_Bottom",
+     "display_name": "R1_Bottom",
+     "properties": {
+      "type": "FacePropertiesAbridged",
+      "energy": {
+       "type": "FaceEnergyPropertiesAbridged"
+      },
+      "ph": {
+       "type": "FacePhPropertiesAbridged",
+       "id_num": 0
+      }
+     },
+     "geometry": {
+      "type": "Face3D",
+      "boundary": [
+       [
+        5.0,
+        5.0,
+        0.0
+       ],
+       [
+        5.0,
+        0.0,
+        0.0
+       ],
+       [
+        0.0,
+        0.0,
+        0.0
+       ],
+       [
+        0.0,
+        5.0,
+        0.0
+       ]
+      ],
+      "plane": {
+       "type": "Plane",
+       "n": [
+        -0.0,
+        -0.0,
+        -1.0
+       ],
+       "o": [
+        0.0,
+        0.0,
+        0.0
+       ],
+       "x": [
+        1.0,
+        0.0,
+        0.0
+       ]
+      }
+     },
+     "face_type": "Floor",
+     "boundary_condition": {
+      "type": "Ground"
+     }
+    },
+    {
+     "type": "Face",
+     "identifier": "R1_Front",
+     "display_name": "R1_Front",
+     "properties": {
+      "type": "FacePropertiesAbridged",
+      "energy": {
+       "type": "FaceEnergyPropertiesAbridged",
+       "construction": "Wall"
+      },
+      "ph": {
+       "type": "FacePhPropertiesAbridged",
+       "id_num": 0
+      }
+     },
+     "geometry": {
+      "type": "Face3D",
+      "boundary": [
+       [
+        5.0,
+        5.0,
+        3.0
+       ],
+       [
+        5.0,
+        5.0,
+        0.0
+       ],
+       [
+        0.0,
+        5.0,
+        0.0
+       ],
+       [
+        0.0,
+        5.0,
+        3.0
+       ]
+      ],
+      "plane": {
+       "type": "Plane",
+       "n": [
+        0.0,
+        1.0,
+        0.0
+       ],
+       "o": [
+        5.0,
+        5.0,
+        0.0
+       ],
+       "x": [
+        1.0,
+        -0.0,
+        0.0
+       ]
+      }
+     },
+     "face_type": "Wall",
+     "boundary_condition": {
+      "type": "Outdoors",
+      "sun_exposure": true,
+      "wind_exposure": true,
+      "view_factor": {
+       "type": "Autocalculate"
+      }
+     },
+     "apertures": [
+      {
+       "type": "Aperture",
+       "identifier": "R1_Front_Glz0",
+       "display_name": "R1_Front_Glz0",
+       "properties": {
+        "type": "AperturePropertiesAbridged",
+        "energy": {
+         "type": "ApertureEnergyPropertiesAbridged"
+        },
+        "ph": {
+         "type": "AperturePhPropertiesAbridged",
+         "id_num": 0,
+         "inset_dist": 0.1,
+         "winter_shading_factor": 0.75,
+         "summer_shading_factor": 0.75,
+         "variant_type": "_unnamed_type_"
+        }
+       },
+       "geometry": {
+        "type": "Face3D",
+        "boundary": [
+         [
+          3.869306393762915,
+          5.0,
+          2.3215838362577492
+         ],
+         [
+          3.869306393762915,
+          5.0,
+          0.6784161637422509
+         ],
+         [
+          1.130693606237085,
+          5.0,
+          0.6784161637422509
+         ],
+         [
+          1.130693606237085,
+          5.0,
+          2.3215838362577492
+         ]
+        ],
+        "plane": {
+         "type": "Plane",
+         "n": [
+          0.0,
+          1.0,
+          0.0
+         ],
+         "o": [
+          3.869306393762915,
+          5.0,
+          0.6784161637422509
+         ],
+         "x": [
+          1.0,
+          -0.0,
+          0.0
+         ]
+        }
+       },
+       "is_operable": false,
+       "boundary_condition": {
+        "type": "Outdoors",
+        "sun_exposure": true,
+        "wind_exposure": true,
+        "view_factor": {
+         "type": "Autocalculate"
+        }
+       }
+      }
+     ]
+    },
+    {
+     "type": "Face",
+     "identifier": "R1_Right",
+     "display_name": "R1_Right",
+     "properties": {
+      "type": "FacePropertiesAbridged",
+      "energy": {
+       "type": "FaceEnergyPropertiesAbridged",
+       "construction": "Wall"
+      },
+      "ph": {
+       "type": "FacePhPropertiesAbridged",
+       "id_num": 0
+      }
+     },
+     "geometry": {
+      "type": "Face3D",
+      "boundary": [
+       [
+        5.0,
+        0.0,
+        3.0
+       ],
+       [
+        5.0,
+        0.0,
+        0.0
+       ],
+       [
+        5.0,
+        5.0,
+        0.0
+       ],
+       [
+        5.0,
+        5.0,
+        3.0
+       ]
+      ],
+      "plane": {
+       "type": "Plane",
+       "n": [
+        1.0,
+        0.0,
+        0.0
+       ],
+       "o": [
+        5.0,
+        5.0,
+        3.0
+       ],
+       "x": [
+        0.0,
+        -1.0,
+        0.0
+       ]
+      }
+     },
+     "face_type": "Wall",
+     "boundary_condition": {
+      "type": "Outdoors",
+      "sun_exposure": true,
+      "wind_exposure": true,
+      "view_factor": {
+       "type": "Autocalculate"
+      }
+     }
+    },
+    {
+     "type": "Face",
+     "identifier": "R1_Back",
+     "display_name": "R1_Back",
+     "properties": {
+      "type": "FacePropertiesAbridged",
+      "energy": {
+       "type": "FaceEnergyPropertiesAbridged",
+       "construction": "Wall"
+      },
+      "ph": {
+       "type": "FacePhPropertiesAbridged",
+       "id_num": 0
+      }
+     },
+     "geometry": {
+      "type": "Face3D",
+      "boundary": [
+       [
+        0.0,
+        0.0,
+        3.0
+       ],
+       [
+        0.0,
+        0.0,
+        0.0
+       ],
+       [
+        5.0,
+        0.0,
+        0.0
+       ],
+       [
+        5.0,
+        0.0,
+        3.0
+       ]
+      ],
+      "plane": {
+       "type": "Plane",
+       "n": [
+        0.0,
+        -1.0,
+        0.0
+       ],
+       "o": [
+        0.0,
+        0.0,
+        0.0
+       ],
+       "x": [
+        -1.0,
+        -0.0,
+        0.0
+       ]
+      }
+     },
+     "face_type": "Wall",
+     "boundary_condition": {
+      "type": "Outdoors",
+      "sun_exposure": true,
+      "wind_exposure": true,
+      "view_factor": {
+       "type": "Autocalculate"
+      }
+     }
+    },
+    {
+     "type": "Face",
+     "identifier": "R1_Left",
+     "display_name": "R1_Left",
+     "properties": {
+      "type": "FacePropertiesAbridged",
+      "energy": {
+       "type": "FaceEnergyPropertiesAbridged",
+       "construction": "Wall"
+      },
+      "ph": {
+       "type": "FacePhPropertiesAbridged",
+       "id_num": 0
+      }
+     },
+     "geometry": {
+      "type": "Face3D",
+      "boundary": [
+       [
+        0.0,
+        5.0,
+        3.0
+       ],
+       [
+        0.0,
+        5.0,
+        0.0
+       ],
+       [
+        0.0,
+        0.0,
+        0.0
+       ],
+       [
+        0.0,
+        0.0,
+        3.0
+       ]
+      ],
+      "plane": {
+       "type": "Plane",
+       "n": [
+        -1.0,
+        0.0,
+        0.0
+       ],
+       "o": [
+        0.0,
+        0.0,
+        0.0
+       ],
+       "x": [
+        0.0,
+        1.0,
+        0.0
+       ]
+      }
+     },
+     "face_type": "Wall",
+     "boundary_condition": {
+      "type": "Outdoors",
+      "sun_exposure": true,
+      "wind_exposure": true,
+      "view_factor": {
+       "type": "Autocalculate"
+      }
+     }
+    },
+    {
+     "type": "Face",
+     "identifier": "R1_Top",
+     "display_name": "R1_Top",
+     "properties": {
+      "type": "FacePropertiesAbridged",
+      "energy": {
+       "type": "FaceEnergyPropertiesAbridged"
+      },
+      "ph": {
+       "type": "FacePhPropertiesAbridged",
+       "id_num": 0
+      }
+     },
+     "geometry": {
+      "type": "Face3D",
+      "boundary": [
+       [
+        0.0,
+        5.0,
+        3.0
+       ],
+       [
+        0.0,
+        0.0,
+        3.0
+       ],
+       [
+        5.0,
+        0.0,
+        3.0
+       ],
+       [
+        5.0,
+        5.0,
+        3.0
+       ]
+      ],
+      "plane": {
+       "type": "Plane",
+       "n": [
+        0.0,
+        0.0,
+        1.0
+       ],
+       "o": [
+        0.0,
+        0.0,
+        3.0
+       ],
+       "x": [
+        1.0,
+        0.0,
+        0.0
+       ]
+      }
+     },
+     "face_type": "RoofCeiling",
+     "boundary_condition": {
+      "type": "Outdoors",
+      "sun_exposure": true,
+      "wind_exposure": true,
+      "view_factor": {
+       "type": "Autocalculate"
+      }
+     }
+    }
+   ]
+  }
+ ],
+ "tolerance": 0.01,
+ "angle_tolerance": 1.0,
+ "version": "1.51.2"
+}

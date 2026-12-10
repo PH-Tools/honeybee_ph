@@ -324,7 +324,11 @@ class _PHPPSettingsBase(object):
         # type: (Dict[str, int | str]) -> _PHPPSettingsBase
         new_obj = cls()
         for k in vars(new_obj).keys():
-            setattr(new_obj, k, _input_dict[k])
+            if k == "tfa_override":
+                # -- Added in v1.25.2: older HBJSON has no 'tfa_override' key
+                setattr(new_obj, k, _input_dict.get(k, None))
+            else:
+                setattr(new_obj, k, _input_dict[k])
         return new_obj
 
     def __copy__(self):
@@ -463,6 +467,9 @@ class PhiCertification(_base._Base):
     def from_dict(cls, _input_dict):
         # type: (Dict) -> PhiCertification
         new_obj = cls()
+        if "attributes" not in _input_dict and "phpp_version" not in _input_dict:
+            return cls._from_legacy_flat_dict(_input_dict)
+
         attr_dict = _input_dict["attributes"]
         new_obj.phpp_version = attr_dict["phpp_version"]  # sets top level phpp_version from .attributes phpp_version
         if new_obj.phpp_version == 10:  # reads rebuilt top level phpp_version
@@ -474,6 +481,22 @@ class PhiCertification(_base._Base):
         new_obj.user_data = _input_dict.get("user_data", {})
         new_obj.display_name = _input_dict.get("display_name", "")
 
+        return new_obj
+
+    @classmethod
+    def _from_legacy_flat_dict(cls, _input_dict):
+        # type: (Dict) -> PhiCertification
+        """Build a PHPP-9 certification from the flat dict written before v1.3.2.
+
+        Older HBJSON has no 'attributes' block: each setting is stored at the top
+        level as a private key holding a value dict, e.g. '_ihg_type': {'value': '2-STANDARD'}.
+        Only PHPP-9 existed then. Settings missing from the dict keep their defaults.
+        """
+        new_obj = cls(phpp_version=9)
+        for k in vars(new_obj.attributes).keys():
+            value_dict = _input_dict.get("_" + k, None)
+            if value_dict:
+                setattr(new_obj.attributes, k, value_dict["value"])
         return new_obj
 
     def __copy__(self):

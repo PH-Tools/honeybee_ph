@@ -131,3 +131,9 @@ def test_ProjectTeamMember_to_from_dict_roundtrip():
     team_dup = ProjectTeam.from_dict(team_dict)
     assert team_dup.to_dict() == team_dict
     assert "test" in team_dup.user_data
+
+
+def test_ProjectTeam_from_dict_without_members():
+    team = ProjectTeam.from_dict({})
+    assert team.to_dict() == ProjectTeam.from_dict(team.to_dict()).to_dict()
+    assert team.customer.name is None

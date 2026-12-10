@@ -201,3 +201,28 @@ def test_falsy_assignment_after_rejected_assignment_v10():
 
     phi_cert_attributes.building_use_type = None  # an un-connected GH input
     assert phi_cert.to_dict() == default_cert
+
+
+@pytest.mark.parametrize("phpp_version", [9, 10])
+def test_phpp_settings_from_dict_without_tfa_override(phpp_version):
+    # -- 'tfa_override' was added in v1.25.2; older HBJSON lacks it
+    d = phi.PhiCertification(phpp_version=phpp_version).to_dict()
+    del d["attributes"]["tfa_override"]
+    cert = phi.PhiCertification.from_dict(d)
+    assert cert.phpp_version == phpp_version
+    assert cert.attributes.tfa_override is None
+
+
+def test_phi_cert_from_legacy_flat_dict():
+    # -- Before v1.3.2 the settings were written flat, as private keys holding value dicts
+    legacy = {
+        "_building_category_type": {"value": "2-NON-RESIDENTIAL BUILDING"},
+        "_certification_type": {"value": "2-ENERPHIT"},
+        "_retrofit_type": {"value": "2-RETROFIT"},
+    }
+    cert = phi.PhiCertification.from_dict(legacy)
+    assert cert.phpp_version == 9
+    assert cert.attributes.building_category_type.value == "2-NON-RESIDENTIAL BUILDING"
+    assert cert.attributes.certification_type.value == "2-ENERPHIT"
+    assert cert.attributes.retrofit_type.value == "2-RETROFIT"
+    assert cert.attributes.certification_class.value == "1-CLASSIC"  # -- missing: default kept

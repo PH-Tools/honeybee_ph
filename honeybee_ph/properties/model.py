@@ -152,7 +152,7 @@ class ModelPhProperties(object):
         for seg in data["properties"]["ph"]["bldg_segments"]:
             bldg_segments_[seg["identifier"]] = BldgSegment.from_dict(seg)
 
-        team = ProjectTeam.from_dict(data["properties"]["ph"]["team"])
+        team = ProjectTeam.from_dict(data["properties"]["ph"].get("team", {}))
 
         return bldg_segments_, team
 
