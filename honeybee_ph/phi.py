@@ -432,6 +432,19 @@ class PhiCertification(_base._Base):
         attributes (Union[PHPPSettings9, PHPPSettings10]): Version-specific certification settings.
     """
 
+    # -- The PHPP-9 settings written flat (as '_<name>': {'value': ...}) before v1.3.2
+    _LEGACY_FLAT_KEYS = (
+        "building_category_type",
+        "building_use_type",
+        "ihg_type",
+        "occupancy_type",
+        "certification_type",
+        "certification_class",
+        "primary_energy_type",
+        "enerphit_type",
+        "retrofit_type",
+    )
+
     def __init__(self, phpp_version=9):
         # type: (int) -> None
         super(PhiCertification, self).__init__()
@@ -467,7 +480,10 @@ class PhiCertification(_base._Base):
     def from_dict(cls, _input_dict):
         # type: (Dict) -> PhiCertification
         new_obj = cls()
-        if "attributes" not in _input_dict and "phpp_version" not in _input_dict:
+        if not _input_dict:
+            # -- BldgSegment.from_dict passes {} when 'phi_certification' is absent
+            return new_obj
+        if "attributes" not in _input_dict and any(("_" + k) in _input_dict for k in cls._LEGACY_FLAT_KEYS):
             return cls._from_legacy_flat_dict(_input_dict)
 
         attr_dict = _input_dict["attributes"]
@@ -493,10 +509,9 @@ class PhiCertification(_base._Base):
         Only PHPP-9 existed then. Settings missing from the dict keep their defaults.
         """
         new_obj = cls(phpp_version=9)
-        for k in vars(new_obj.attributes).keys():
-            value_dict = _input_dict.get("_" + k, None)
-            if value_dict:
-                setattr(new_obj.attributes, k, value_dict["value"])
+        for k in cls._LEGACY_FLAT_KEYS:
+            if ("_" + k) in _input_dict:
+                setattr(new_obj.attributes, k, _input_dict["_" + k]["value"])
         return new_obj
 
     def __copy__(self):

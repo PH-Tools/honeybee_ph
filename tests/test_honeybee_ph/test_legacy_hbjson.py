@@ -23,6 +23,7 @@ def test_model_from_legacy_honeybee_ph_version_loads_and_round_trips(filename):
     assert len(room_ph.spaces) == 1
     assert room_ph.ph_bldg_segment.mech_room_temp == 20.0
     assert room_ph.ph_bldg_segment.phi_certification.phpp_version == 9
+    assert model.properties.ph.team.identifier  # -- no 'team' in the file: a default team, not a blank one
 
     # -- Re-exported in the current shape, it loads again unchanged
     d = model.to_dict()

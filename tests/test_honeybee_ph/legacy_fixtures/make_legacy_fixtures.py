@@ -22,26 +22,35 @@ import honeybee_energy_ph
 import honeybee_ph  # noqa
 from honeybee_ph import space
 
-room = Room.from_box("R1", 5, 5, 3)
-room.faces[1].apertures_by_ratio(0.3)
-nm = EnergyMaterialNoMass("NoMass Ins", 3.0)
-m = EnergyMaterial("Conc", 0.2, 1.7, 2300, 900)
-wall = OpaqueConstruction("Wall", [nm, m])
-for f in room.faces:
-    if f.type.name == "Wall":
-        f.properties.energy.construction = wall
 
-seg = space.SpaceFloorSegment()
-seg.geometry = Face3D([Point3D(0, 0, 0), Point3D(5, 0, 0), Point3D(5, 5, 0), Point3D(0, 5, 0)])
-flr = space.SpaceFloor()
-flr.add_floor_segment(seg)
-vol = space.SpaceVolume()
-vol.floor = flr
-sp = space.Space(room)
-sp.add_new_volumes([vol])
-room.properties.ph.add_new_space(sp)
+def main(out_path, version):
+    # type: (str, str) -> None
+    room = Room.from_box("R1", 5, 5, 3)
+    room.faces[1].apertures_by_ratio(0.3)
+    nm = EnergyMaterialNoMass("NoMass Ins", 3.0)
+    m = EnergyMaterial("Conc", 0.2, 1.7, 2300, 900)
+    wall = OpaqueConstruction("Wall", [nm, m])
+    for f in room.faces:
+        if f.type.name == "Wall":
+            f.properties.energy.construction = wall
 
-model = Model("Legacy_" + sys.argv[2].replace(".", "_"), [room])
-with open(sys.argv[1], "w") as f:
-    json.dump(model.to_dict(), f, indent=1)
-print("wrote", sys.argv[1])
+    seg = space.SpaceFloorSegment()
+    seg.geometry = Face3D([Point3D(0, 0, 0), Point3D(5, 0, 0), Point3D(5, 5, 0), Point3D(0, 5, 0)])
+    flr = space.SpaceFloor()
+    flr.add_floor_segment(seg)
+    vol = space.SpaceVolume()
+    vol.floor = flr
+    sp = space.Space(room)
+    sp.add_new_volumes([vol])
+    room.properties.ph.add_new_space(sp)
+
+    model = Model("Legacy_" + version.replace(".", "_"), [room])
+    with open(out_path, "w") as f:
+        json.dump(model.to_dict(), f, indent=1)
+    print("wrote", out_path)
+
+
+if __name__ == "__main__":
+    if len(sys.argv) != 3:
+        sys.exit("usage: make_legacy_fixtures.py <out.hbjson> <honeybee-ph version>")
+    main(sys.argv[1], sys.argv[2])

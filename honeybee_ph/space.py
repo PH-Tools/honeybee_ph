@@ -1070,7 +1070,7 @@ class Space(_base._Base):
         # type: (Dict[str, Any], Any) -> Space
         new_obj = cls(_host)
 
-        # -- 'identifier', 'display_name' and 'user_data' were added in v1.13.0: older HBJSON lacks them
+        # -- 'identifier' and 'user_data' were added in v1.13.0: older HBJSON lacks them
         new_obj.identifier = _input_dict.get("identifier", new_obj.identifier)
         new_obj.user_data = _input_dict.get("user_data", {})
 

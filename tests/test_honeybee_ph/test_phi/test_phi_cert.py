@@ -226,3 +226,10 @@ def test_phi_cert_from_legacy_flat_dict():
     assert cert.attributes.certification_type.value == "2-ENERPHIT"
     assert cert.attributes.retrofit_type.value == "2-RETROFIT"
     assert cert.attributes.certification_class.value == "1-CLASSIC"  # -- missing: default kept
+
+
+@pytest.mark.parametrize("bad", [{"certification_type": "2-ENERPHIT"}, {"_certification_type": {}}])
+def test_phi_cert_from_unrecognized_dict_raises(bad):
+    # -- Only a dict carrying the pre-v1.3.2 '_<setting>' keys takes the legacy path
+    with pytest.raises(KeyError):
+        phi.PhiCertification.from_dict(bad)
