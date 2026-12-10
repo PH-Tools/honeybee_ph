@@ -430,3 +430,56 @@ def test_rotate_xy_PhPipeTrunk_with_multiple_branches():
     trunk3 = trunk1.rotate_xy(180, Point3D(0, 0, 0))
 
     assert len(trunk3.branches) == 1
+
+
+# -- Legacy (pre-v1.28.0) segment shape
+
+
+@pytest.mark.parametrize(
+    "diameter_value, expected_mm",
+    [
+        ("1-3/8IN", 9.525),
+        ("2-1/2IN", 12.7),
+        ("3-5/8IN", 15.875),
+        ("4-3/4IN", 19.05),
+        ("5-1IN", 25.4),
+        ("6-1-1/4IN", 31.75),
+        ("7-1-1/2IN", 38.1),
+        ("8-2IN", 50.8),
+    ],
+)
+def test_legacy_diameter_value_to_mm(diameter_value, expected_mm):
+    assert hot_water_piping.PhHvacPipeSegment._legacy_diameter_mm(diameter_value) == pytest.approx(expected_mm)
+
+
+@pytest.mark.parametrize("thickness, expected_mm", [(0.0, 0.0), (0.0254, 25.4), ("1in", 25.4), ("25mm", 25.0)])
+def test_legacy_insulation_thickness_to_mm(thickness, expected_mm):
+    assert hot_water_piping.PhHvacPipeSegment._legacy_insulation_thickness_mm(thickness) == pytest.approx(expected_mm)
+
+
+@pytest.mark.parametrize(
+    "func, bad",
+    [
+        ("_legacy_diameter_mm", "9-3IN"),
+        ("_legacy_diameter_mm", "2-3IN"),
+        ("_legacy_diameter_mm", "8-garbage"),
+        ("_legacy_diameter_mm", "abc"),
+        ("_legacy_insulation_thickness_mm", "abc"),
+        ("_legacy_insulation_thickness_mm", "0,019"),
+        ("_legacy_insulation_thickness_mm", "nan"),
+        ("_legacy_insulation_thickness_mm", "1/2in"),
+        ("_legacy_insulation_thickness_mm", "1w"),
+        ("_legacy_insulation_thickness_mm", True),
+        ("_legacy_insulation_thickness_mm", None),
+    ],
+)
+def test_legacy_segment_values_fail_closed(func, bad):
+    with pytest.raises(ValueError):
+        getattr(hot_water_piping.PhHvacPipeSegment, func)(bad)
+
+
+def test_segment_from_dict_without_diameter_raises():
+    d = hot_water_piping.PhHvacPipeSegment(LineSegment3D(Point3D(), Point3D(1, 0, 0))).to_dict()
+    del d["diameter_mm"]
+    with pytest.raises(KeyError):
+        hot_water_piping.PhHvacPipeSegment.from_dict(d)
