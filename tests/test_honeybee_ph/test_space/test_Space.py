@@ -355,3 +355,20 @@ def test_Space_duplicate(floor_segment_geometry):
     assert new_sp.name == sp.name
     assert new_sp.number == sp.number
     assert new_sp.host == sp.host
+
+
+@pytest.mark.parametrize("space_class", [space.SpaceFloorSegment, space.SpaceFloor, space.SpaceVolume, space.Space])
+def test_space_classes_from_dict_without_base_attrs(space_class):
+    # -- 'identifier', 'display_name' and 'user_data' were added in v1.13.0; older HBJSON lacks them
+    d = space_class().to_dict()
+    for key in ("identifier", "display_name", "user_data"):
+        d.pop(key, None)
+
+    obj = space_class.from_dict(d, None) if space_class is space.Space else space_class.from_dict(d)
+    assert obj.identifier
+    assert obj.user_data == {}
+    # -- Re-exported, the generated identifier is written and survives a round trip
+    d2 = obj.to_dict()
+    assert d2["identifier"] == obj.identifier
+    obj2 = space_class.from_dict(d2, None) if space_class is space.Space else space_class.from_dict(d2)
+    assert obj2.to_dict() == d2

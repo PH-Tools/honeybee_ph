@@ -152,7 +152,9 @@ class ModelPhProperties(object):
         for seg in data["properties"]["ph"]["bldg_segments"]:
             bldg_segments_[seg["identifier"]] = BldgSegment.from_dict(seg)
 
-        team = ProjectTeam.from_dict(data["properties"]["ph"]["team"])
+        # -- 'team' was added in v1.14.0: older HBJSON lacks it
+        team_dict = data["properties"]["ph"].get("team", None)
+        team = ProjectTeam.from_dict(team_dict) if team_dict is not None else ProjectTeam()
 
         return bldg_segments_, team
 

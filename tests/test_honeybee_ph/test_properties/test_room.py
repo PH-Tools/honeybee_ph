@@ -155,3 +155,11 @@ def test_both_specific_heat_attributes_together():
 
 
 # TODO: Test with spaces, scale, ...
+
+
+def test_room_prop_from_dict_without_ph_foundations():
+    # -- 'ph_foundations' was added in v1.10.0; older HBJSON lacks it
+    d = room.RoomPhProperties(_host=None).to_dict()["ph"]
+    del d["ph_foundations"]
+    obj = room.RoomPhProperties.from_dict(d, None)
+    assert obj.ph_foundations == []

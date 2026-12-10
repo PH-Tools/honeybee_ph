@@ -324,7 +324,11 @@ class _PHPPSettingsBase(object):
         # type: (Dict[str, int | str]) -> _PHPPSettingsBase
         new_obj = cls()
         for k in vars(new_obj).keys():
-            setattr(new_obj, k, _input_dict[k])
+            if k == "tfa_override":
+                # -- Added in v1.25.2: older HBJSON has no 'tfa_override' key
+                setattr(new_obj, k, _input_dict.get(k, None))
+            else:
+                setattr(new_obj, k, _input_dict[k])
         return new_obj
 
     def __copy__(self):
@@ -428,6 +432,19 @@ class PhiCertification(_base._Base):
         attributes (Union[PHPPSettings9, PHPPSettings10]): Version-specific certification settings.
     """
 
+    # -- The PHPP-9 settings written flat (as '_<name>': {'value': ...}) before v1.3.2
+    _LEGACY_FLAT_KEYS = (
+        "building_category_type",
+        "building_use_type",
+        "ihg_type",
+        "occupancy_type",
+        "certification_type",
+        "certification_class",
+        "primary_energy_type",
+        "enerphit_type",
+        "retrofit_type",
+    )
+
     def __init__(self, phpp_version=9):
         # type: (int) -> None
         super(PhiCertification, self).__init__()
@@ -463,6 +480,12 @@ class PhiCertification(_base._Base):
     def from_dict(cls, _input_dict):
         # type: (Dict) -> PhiCertification
         new_obj = cls()
+        if not _input_dict:
+            # -- BldgSegment.from_dict passes {} when 'phi_certification' is absent
+            return new_obj
+        if "attributes" not in _input_dict and any(("_" + k) in _input_dict for k in cls._LEGACY_FLAT_KEYS):
+            return cls._from_legacy_flat_dict(_input_dict)
+
         attr_dict = _input_dict["attributes"]
         new_obj.phpp_version = attr_dict["phpp_version"]  # sets top level phpp_version from .attributes phpp_version
         if new_obj.phpp_version == 10:  # reads rebuilt top level phpp_version
@@ -474,6 +497,21 @@ class PhiCertification(_base._Base):
         new_obj.user_data = _input_dict.get("user_data", {})
         new_obj.display_name = _input_dict.get("display_name", "")
 
+        return new_obj
+
+    @classmethod
+    def _from_legacy_flat_dict(cls, _input_dict):
+        # type: (Dict) -> PhiCertification
+        """Build a PHPP-9 certification from the flat dict written before v1.3.2.
+
+        Older HBJSON has no 'attributes' block: each setting is stored at the top
+        level as a private key holding a value dict, e.g. '_ihg_type': {'value': '2-STANDARD'}.
+        Only PHPP-9 existed then. Settings missing from the dict keep their defaults.
+        """
+        new_obj = cls(phpp_version=9)
+        for k in cls._LEGACY_FLAT_KEYS:
+            if ("_" + k) in _input_dict:
+                setattr(new_obj.attributes, k, _input_dict["_" + k]["value"])
         return new_obj
 
     def __copy__(self):

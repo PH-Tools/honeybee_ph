@@ -178,7 +178,7 @@ class RoomPhProperties(object):
         for sp in (space.Space.from_dict(d, host) for d in _input_dict.get("spaces", [])):
             new_prop.add_new_space(sp)
 
-        for f_dict in _input_dict["ph_foundations"]:
+        for f_dict in _input_dict.get("ph_foundations", []):
             new_prop.add_foundation(PhFoundationFactory.from_dict(f_dict))
 
         migrate_legacy_equipment_collections([host])
@@ -220,7 +220,8 @@ class RoomPhProperties(object):
         for space_dict in space_dicts:
             self.add_new_space(space.Space.from_dict(space_dict, self.host))
 
-        for f_dict in room_prop_dict["ph_foundations"]:
+        # -- 'ph_foundations' was added in v1.10.0: older HBJSON lacks it
+        for f_dict in room_prop_dict.get("ph_foundations", []):
             self.add_foundation(PhFoundationFactory.from_dict(f_dict))
 
         return None

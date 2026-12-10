@@ -431,7 +431,7 @@ class BldgSegment(_base._Base):
         obj.phius_certification = phius.PhiusCertification.from_dict(_dict.get("phius_certification", {}))
         obj.phi_certification = phi.PhiCertification.from_dict(_dict.get("phi_certification", {}))
         obj.set_points = SetPoints.from_dict(_dict.get("set_points", {}))
-        obj.mech_room_temp = _dict["mech_room_temp"]
+        obj.mech_room_temp = _dict.get("mech_room_temp", obj.mech_room_temp)
         obj.non_combustible_materials = _dict.get("non_combustible_materials", False)
         for tb_dict in _dict.get("thermal_bridges", {}).values():
             tb_obj = PhThermalBridge.from_dict(tb_dict)

@@ -429,3 +429,10 @@ def test_set_wind_exposure_type_duplicate():
     seg2 = seg1.duplicate()
     assert seg2.wind_exposure_type.number == 2
     assert seg2.wind_exposure_type == seg1.wind_exposure_type
+
+
+def test_bldg_segment_from_dict_without_mech_room_temp():
+    # -- 'mech_room_temp' was added in v1.9.0; older HBJSON lacks it
+    d = BldgSegment().to_dict()
+    del d["mech_room_temp"]
+    assert BldgSegment.from_dict(d).mech_room_temp == 20.0
