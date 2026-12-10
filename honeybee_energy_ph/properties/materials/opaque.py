@@ -521,7 +521,7 @@ class EnergyMaterialNoMassPhProperties(object):
         new_prop.id_num = _input_dict["id_num"]
         new_prop._ph_color = PhColor.from_dict(_input_dict.get("ph_color", None))
         new_prop.user_data = _input_dict.get("user_data", {})
-        new_prop.divisions = _input_dict["divisions"]
+        new_prop.divisions = _input_dict.get("divisions", None)
         return new_prop
 
     def apply_properties_from_dict(self, abridged_data):
@@ -591,7 +591,7 @@ class EnergyMaterialVegetationPhProperties(object):
         new_prop.id_num = _input_dict["id_num"]
         new_prop._ph_color = PhColor.from_dict(_input_dict.get("ph_color", None))
         new_prop.user_data = _input_dict.get("user_data", {})
-        new_prop.divisions = _input_dict["divisions"]
+        new_prop.divisions = _input_dict.get("divisions", None)
         return new_prop
 
     def apply_properties_from_dict(self, abridged_data):
