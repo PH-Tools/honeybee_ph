@@ -198,3 +198,16 @@ def test_hw_builder_PhHvacHotWaterHeaterHeatPump_Monthly():
     s2 = hot_water_devices.PhHvacHotWaterHeaterBuilder.from_dict(d1)
     assert s1.to_dict() == s2.to_dict()
     assert type(s1) == type(s2)
+
+
+def test_builder_maps_legacy_heat_pump_heater_to_inside():
+    # -- Before v1.28.10 the class was 'PhHvacHotWaterHeaterHeatPump' with 'annual_system_perf_ratio'
+    d = hot_water_devices.PhHvacHotWaterHeaterHeatPump_Inside().to_dict()
+    d["heater_type"] = "PhHvacHotWaterHeaterHeatPump"
+    d["annual_system_perf_ratio"] = d.pop("total_system_perf_ratio")
+    d["annual_COP"], d["annual_system_perf_ratio"] = 2.5, 0.4
+
+    heater = hot_water_devices.PhHvacHotWaterHeaterBuilder.from_dict(d)
+    assert isinstance(heater, hot_water_devices.PhHvacHotWaterHeaterHeatPump_Inside)
+    assert heater.annual_COP == 2.5
+    assert heater.total_system_perf_ratio == 0.4

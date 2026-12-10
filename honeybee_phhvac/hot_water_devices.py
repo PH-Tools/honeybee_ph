@@ -513,7 +513,11 @@ class PhHvacHotWaterHeaterHeatPump_Inside(PhHvacHotWaterHeater):
         new_obj.percent_coverage = _input_dict["percent_coverage"]
         new_obj.in_conditioned_space = _input_dict["in_conditioned_space"]
         new_obj.annual_COP = _input_dict["annual_COP"]
-        new_obj.total_system_perf_ratio = _input_dict["total_system_perf_ratio"]
+        if "total_system_perf_ratio" in _input_dict:
+            new_obj.total_system_perf_ratio = _input_dict["total_system_perf_ratio"]
+        else:
+            # -- Written before v1.28.10 as 'PhHvacHotWaterHeaterHeatPump'
+            new_obj.total_system_perf_ratio = _input_dict["annual_system_perf_ratio"]
         new_obj.annual_energy_factor = _input_dict["annual_energy_factor"]
         return new_obj
 
@@ -538,6 +542,12 @@ class PhHvacHotWaterHeaterBuilder(object):
         "PhHvacHotWaterHeaterHeatPump_Inside": PhHvacHotWaterHeaterHeatPump_Inside,
     }
 
+    # -- Heater types renamed in v1.28.10: the old single heat-pump class became '_Inside'
+    # -- (same attributes, and PHX mapped both to the same PHX device).
+    legacy_heater_types = {
+        "PhHvacHotWaterHeaterHeatPump": "PhHvacHotWaterHeaterHeatPump_Inside",
+    }
+
     @classmethod
     def from_dict(cls, _input_dict):
         # type: (dict) -> PhHvacHotWaterHeater
@@ -545,6 +555,7 @@ class PhHvacHotWaterHeaterBuilder(object):
         heater_type = _input_dict.get("heater_type")
         if heater_type is None:
             raise UnknownPhHvacHotWaterHeaterTypeError(cls.heaters.keys(), heater_type)
+        heater_type = cls.legacy_heater_types.get(heater_type, heater_type)
 
         heater_class = cls.heaters[heater_type]
         new_heater = heater_class.from_dict(_input_dict)

@@ -27,6 +27,12 @@ try:
 except ImportError as e:
     raise ImportError("Failed to import honeybee_ph_utils", e)
 
+try:
+    from ph_units.converter import convert
+    from ph_units.parser import parse_input
+except ImportError as e:
+    raise ImportError("Failed to import ph_units", e)
+
 
 # -- Piping  Enums ------------------------------------------------------------
 
@@ -213,18 +219,55 @@ class PhHvacPipeSegment(_base._PhHVACBase):
 
         return d
 
+    # -- Nominal diameter (inches) by the index of the 'diameter_value' enum written before v1.28.0
+    _LEGACY_NOMINAL_DIAMETER_IN = {1: 0.375, 2: 0.5, 3: 0.625, 4: 0.75, 5: 1.0, 6: 1.25, 7: 1.5, 8: 2.0}
+
+    @classmethod
+    def _legacy_diameter_mm(cls, _diameter_value):
+        # type: (str) -> float
+        """Return the nominal diameter (mm) for a pre-v1.28.0 'diameter_value', e.g. '2-1/2in' -> 12.7."""
+        index = int(str(_diameter_value).split("-")[0])
+        if index not in cls._LEGACY_NOMINAL_DIAMETER_IN:
+            raise ValueError("Unknown legacy pipe 'diameter_value': {!r}".format(_diameter_value))
+        return cls._LEGACY_NOMINAL_DIAMETER_IN[index] * 25.4
+
+    @staticmethod
+    def _legacy_insulation_thickness_mm(_thickness):
+        # type: (Union[float, str]) -> float
+        """Return the insulation thickness (mm) for a pre-v1.28.0 value.
+
+        A number is meters. A string with a unit (e.g. '1in', raw Grasshopper input) is converted.
+        """
+        try:
+            return float(_thickness) * 1000.0
+        except ValueError:
+            value, unit = parse_input(_thickness)
+            if value in ("", None):
+                raise ValueError("Unknown legacy pipe insulation thickness: {!r}".format(_thickness))
+            return convert(value, unit or "M", "MM")
+
     @classmethod
     def from_dict(cls, _input_dict):
         # type: (Dict) -> PhHvacPipeSegment
         new_obj = cls(_geom=LineSegment3D.from_dict(_input_dict["geometry"]))
-        new_obj.diameter_mm = _input_dict["diameter_mm"]
+        if "diameter_value" in _input_dict:
+            # -- Written before v1.28.0: nominal-diameter enum, thickness in meters, 'water_temp'.
+            # -- The thickness key was 'insulation_thickness_m' in v1.25.x, 'insulation_thickness' after.
+            new_obj.diameter_mm = cls._legacy_diameter_mm(_input_dict["diameter_value"])
+            thickness_key = (
+                "insulation_thickness_m" if "insulation_thickness_m" in _input_dict else "insulation_thickness"
+            )
+            new_obj.insulation_thickness_mm = cls._legacy_insulation_thickness_mm(_input_dict[thickness_key])
+            new_obj.water_temp_c = _input_dict["water_temp"]
+        else:
+            new_obj.diameter_mm = _input_dict["diameter_mm"]
+            new_obj.insulation_thickness_mm = _input_dict["insulation_thickness_mm"]
+            new_obj.water_temp_c = _input_dict["water_temp_c"]
         new_obj.material = PhHvacPipeMaterial(_input_dict["material_value"])
-        new_obj.insulation_thickness_mm = _input_dict["insulation_thickness_mm"]
         new_obj.insulation_conductivity = _input_dict["insulation_conductivity"]
         new_obj.insulation_reflective = _input_dict["insulation_reflective"]
         new_obj.insulation_quality = PhHvacPipeInsulationQuality(_input_dict.get("insulation_quality") or "2-MODERATE")
         new_obj.daily_period = _input_dict["daily_period"]
-        new_obj.water_temp_c = _input_dict["water_temp_c"]
         new_obj.identifier = _input_dict["identifier"]
         new_obj.display_name = _input_dict["display_name"]
         new_obj.user_data = _input_dict["user_data"]
