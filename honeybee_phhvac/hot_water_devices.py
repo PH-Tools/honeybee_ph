@@ -513,11 +513,11 @@ class PhHvacHotWaterHeaterHeatPump_Inside(PhHvacHotWaterHeater):
         new_obj.percent_coverage = _input_dict["percent_coverage"]
         new_obj.in_conditioned_space = _input_dict["in_conditioned_space"]
         new_obj.annual_COP = _input_dict["annual_COP"]
-        if "total_system_perf_ratio" in _input_dict:
-            new_obj.total_system_perf_ratio = _input_dict["total_system_perf_ratio"]
-        else:
-            # -- Written before v1.28.10 as 'PhHvacHotWaterHeaterHeatPump'
+        if _input_dict.get("heater_type") == "PhHvacHotWaterHeaterHeatPump":
+            # -- Written before v1.28.10, when the ratio was 'annual_system_perf_ratio'
             new_obj.total_system_perf_ratio = _input_dict["annual_system_perf_ratio"]
+        else:
+            new_obj.total_system_perf_ratio = _input_dict["total_system_perf_ratio"]
         new_obj.annual_energy_factor = _input_dict["annual_energy_factor"]
         return new_obj
 

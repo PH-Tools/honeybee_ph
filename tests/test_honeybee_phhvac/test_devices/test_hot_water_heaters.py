@@ -1,3 +1,5 @@
+import pytest
+
 from honeybee_phhvac import hot_water_devices
 
 
@@ -211,3 +213,12 @@ def test_builder_maps_legacy_heat_pump_heater_to_inside():
     assert isinstance(heater, hot_water_devices.PhHvacHotWaterHeaterHeatPump_Inside)
     assert heater.annual_COP == 2.5
     assert heater.total_system_perf_ratio == 0.4
+
+
+def test_inside_heater_without_total_system_perf_ratio_raises():
+    # -- The legacy ratio key is read only for the legacy heater type
+    d = hot_water_devices.PhHvacHotWaterHeaterHeatPump_Inside().to_dict()
+    del d["total_system_perf_ratio"]
+    d["annual_system_perf_ratio"] = 0.4
+    with pytest.raises(KeyError):
+        hot_water_devices.PhHvacHotWaterHeaterBuilder.from_dict(d)

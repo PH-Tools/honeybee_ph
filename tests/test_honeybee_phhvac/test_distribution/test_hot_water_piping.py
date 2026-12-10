@@ -459,7 +459,19 @@ def test_legacy_insulation_thickness_to_mm(thickness, expected_mm):
 
 @pytest.mark.parametrize(
     "func, bad",
-    [("_legacy_diameter_mm", "9-3IN"), ("_legacy_diameter_mm", "abc"), ("_legacy_insulation_thickness_mm", "abc")],
+    [
+        ("_legacy_diameter_mm", "9-3IN"),
+        ("_legacy_diameter_mm", "2-3IN"),
+        ("_legacy_diameter_mm", "8-garbage"),
+        ("_legacy_diameter_mm", "abc"),
+        ("_legacy_insulation_thickness_mm", "abc"),
+        ("_legacy_insulation_thickness_mm", "0,019"),
+        ("_legacy_insulation_thickness_mm", "nan"),
+        ("_legacy_insulation_thickness_mm", "1/2in"),
+        ("_legacy_insulation_thickness_mm", "1w"),
+        ("_legacy_insulation_thickness_mm", True),
+        ("_legacy_insulation_thickness_mm", None),
+    ],
 )
 def test_legacy_segment_values_fail_closed(func, bad):
     with pytest.raises(ValueError):

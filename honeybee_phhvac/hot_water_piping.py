@@ -4,7 +4,7 @@
 """Honeybee-PH-HVAC: Hot Water Piping."""
 
 from copy import copy
-from math import radians
+from math import isinf, isnan, radians
 
 try:
     from typing import Any, Dict, List, Optional, Union
@@ -219,17 +219,26 @@ class PhHvacPipeSegment(_base._PhHVACBase):
 
         return d
 
-    # -- Nominal diameter (inches) by the index of the 'diameter_value' enum written before v1.28.0
-    _LEGACY_NOMINAL_DIAMETER_IN = {1: 0.375, 2: 0.5, 3: 0.625, 4: 0.75, 5: 1.0, 6: 1.25, 7: 1.5, 8: 2.0}
+    # -- Nominal diameter (inches) for each 'diameter_value' enum value written before v1.28.0
+    _LEGACY_NOMINAL_DIAMETER_IN = {
+        "1-3/8IN": 0.375,
+        "2-1/2IN": 0.5,
+        "3-5/8IN": 0.625,
+        "4-3/4IN": 0.75,
+        "5-1IN": 1.0,
+        "6-1-1/4IN": 1.25,
+        "7-1-1/2IN": 1.5,
+        "8-2IN": 2.0,
+    }
 
     @classmethod
     def _legacy_diameter_mm(cls, _diameter_value):
         # type: (str) -> float
-        """Return the nominal diameter (mm) for a pre-v1.28.0 'diameter_value', e.g. '2-1/2in' -> 12.7."""
-        index = int(str(_diameter_value).split("-")[0])
-        if index not in cls._LEGACY_NOMINAL_DIAMETER_IN:
+        """Return the nominal diameter (mm) for a pre-v1.28.0 'diameter_value', e.g. '2-1/2IN' -> 12.7."""
+        key = str(_diameter_value).strip().upper()
+        if key not in cls._LEGACY_NOMINAL_DIAMETER_IN:
             raise ValueError("Unknown legacy pipe 'diameter_value': {!r}".format(_diameter_value))
-        return cls._LEGACY_NOMINAL_DIAMETER_IN[index] * 25.4
+        return cls._LEGACY_NOMINAL_DIAMETER_IN[key] * 25.4
 
     @staticmethod
     def _legacy_insulation_thickness_mm(_thickness):
@@ -237,14 +246,24 @@ class PhHvacPipeSegment(_base._PhHVACBase):
         """Return the insulation thickness (mm) for a pre-v1.28.0 value.
 
         A number is meters. A string with a unit (e.g. '1in', raw Grasshopper input) is converted.
+        Anything else (None, a bool, a comma decimal, an unknown unit, a non-finite value) raises ValueError.
         """
+        msg = "Unknown legacy pipe insulation thickness: {!r}".format(_thickness)
+        if _thickness is None or isinstance(_thickness, bool):
+            raise ValueError(msg)
         try:
-            return float(_thickness) * 1000.0
+            thickness_mm = float(_thickness) * 1000.0
         except ValueError:
-            value, unit = parse_input(_thickness)
-            if value in ("", None):
-                raise ValueError("Unknown legacy pipe insulation thickness: {!r}".format(_thickness))
-            return convert(value, unit or "M", "MM")
+            if "," in str(_thickness):
+                raise ValueError(msg)
+            try:
+                value, unit = parse_input(_thickness)
+                thickness_mm = None if value in ("", None) else convert(value, unit or "M", "MM")
+            except Exception:
+                raise ValueError(msg)
+        if thickness_mm is None or isnan(thickness_mm) or isinf(thickness_mm):
+            raise ValueError(msg)
+        return thickness_mm
 
     @classmethod
     def from_dict(cls, _input_dict):
