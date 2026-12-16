@@ -24,7 +24,7 @@ def test_phius_cert_serialization_customized():
 
     # -- Customize / reset the attrs
     phius_cert.certification_program = 3
-    phius_cert.localization_selection_type = 2
+    phius_cert.localization_selection_type = 1
 
     phius_cert.PHIUS2021_heating_demand = 446.7
     phius_cert.PHIUS2021_cooling_demand = 123.4
@@ -50,6 +50,8 @@ def test_phius_cert_serialization_customized():
 
     assert "test_key" in new_obj.user_data
     assert new_obj.to_dict() == d
+    assert new_obj.localization_selection_type == 1
+    assert new_obj.duplicate().localization_selection_type == 1
 
 
 def test_certification_program_numbers():
