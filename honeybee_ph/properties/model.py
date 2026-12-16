@@ -220,3 +220,9 @@ class ModelPhProperties(object):
 
         for aperture, ap_dict in zip(apertures, ap_ph_dicts):
             aperture.properties.ph.apply_properties_from_dict(ap_dict)
+
+        # -- A Door in HBJSON from before Doors had .ph properties has no dict: it keeps the defaults.
+        for door, dr_dict in zip(self.host.doors, dr_ph_dicts):
+            if not dr_dict:
+                continue
+            door.properties.ph.apply_properties_from_dict(dr_dict)

@@ -19,7 +19,7 @@ say which word wins in this repo.
 
 | Term | Definition | Aliases to avoid |
 | ---- | ---------- | ---------------- |
-| **Host** | The base Honeybee or Honeybee-Energy object (`Model`, `Room`, `Face`, `Aperture`, `Shade`, a load, a construction) that a PH property set hangs off. | parent, owner, container |
+| **Host** | The base Honeybee or Honeybee-Energy object (`Model`, `Room`, `Face`, `Aperture`, `Door`, `Shade`, a load, a construction) that a PH property set hangs off. | parent, owner, container |
 | **Property Set** | The PH data object reached at `.properties.ph` or `.properties.phhvac` on a host, which owns that host's `to_dict()` / `from_dict()`. | props, extension, plugin data |
 | **Extension** | The registration performed by an `_extend_*.py` module on import, which makes a property set exist on its host type. | patch, monkey-patch, hook |
 | **HBJSON** | The serialized Honeybee model file, and the only interchange format this repo produces or consumes. | JSON, model file, export |

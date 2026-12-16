@@ -3,9 +3,17 @@
 
 """This is called during __init__ and extends the base honeybee class Properties with a new ._ph slot"""
 
-from honeybee.properties import ApertureProperties, FaceProperties, ModelProperties, RoomProperties, ShadeProperties
+from honeybee.properties import (
+    ApertureProperties,
+    DoorProperties,
+    FaceProperties,
+    ModelProperties,
+    RoomProperties,
+    ShadeProperties,
+)
 
 from .properties.aperture import AperturePhProperties
+from .properties.door import DoorPhProperties
 from .properties.face import FacePhProperties
 from .properties.model import ModelPhProperties
 from .properties.room import RoomPhProperties
@@ -19,6 +27,7 @@ setattr(ModelProperties, "_ph", None)
 setattr(RoomProperties, "_ph", None)
 setattr(FaceProperties, "_ph", None)
 setattr(ApertureProperties, "_ph", None)
+setattr(DoorProperties, "_ph", None)
 setattr(SpaceProperties, "_ph", None)
 setattr(ShadeProperties, "_ph", None)
 
@@ -50,6 +59,12 @@ def aperture_ph_properties(self):
     return self._ph
 
 
+def door_ph_properties(self):
+    if self._ph is None:
+        self._ph = DoorPhProperties(self.host)
+    return self._ph
+
+
 def space_ph_properties(self):
     if self._ph is None:
         self._ph = SpacePhProperties(self.host)
@@ -68,5 +83,6 @@ setattr(ModelProperties, "ph", property(model_ph_properties))
 setattr(RoomProperties, "ph", property(room_ph_properties))
 setattr(FaceProperties, "ph", property(face_ph_properties))
 setattr(ApertureProperties, "ph", property(aperture_ph_properties))
+setattr(DoorProperties, "ph", property(door_ph_properties))
 setattr(SpaceProperties, "ph", property(space_ph_properties))
 setattr(ShadeProperties, "ph", property(shade_ph_properties))
