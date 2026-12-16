@@ -147,6 +147,33 @@ def test_dict_roundtrip_PhHvacHotWaterHeaterHeatPump_Monthly():
     assert s3.to_dict() == d2
 
 
+def test_dict_roundtrip_PhHvacHotWaterHeaterUserDefined():
+    s1 = hot_water_devices.PhHvacHotWaterHeaterUserDefined()
+    assert s1.performance_ratio is None
+    assert s1.source_energy_factor is None
+    assert s1.co2e_factor is None
+
+    s1.display_name = "Tankless"
+    s1.percent_coverage = 0.75
+    s1.in_conditioned_space = False
+    s1.user_data["test_key"] = "test_value"
+    s1.performance_ratio = 1.25
+    s1.source_energy_factor = 1.8
+    s1.co2e_factor = 680.0
+    d = s1.to_dict()
+
+    s2 = hot_water_devices.PhHvacHotWaterHeaterUserDefined.from_dict(d)
+    assert s2.performance_ratio == 1.25
+    assert s2.source_energy_factor == 1.8
+    assert s2.co2e_factor == 680.0
+    assert s2.percent_coverage == 0.75
+    assert s2.in_conditioned_space is False
+    assert s2.to_dict() == d
+
+    s2.user_data["other_key"] = "other_value"
+    assert "other_key" not in s1.user_data
+
+
 # -----------------------------------------------------------------------------
 
 
@@ -196,6 +223,14 @@ def test_hw_builder_PhHvacHotWaterHeaterHeatPump_Annual():
 
 def test_hw_builder_PhHvacHotWaterHeaterHeatPump_Monthly():
     s1 = hot_water_devices.PhHvacHotWaterHeaterHeatPump_Monthly()
+    d1 = s1.to_dict()
+    s2 = hot_water_devices.PhHvacHotWaterHeaterBuilder.from_dict(d1)
+    assert s1.to_dict() == s2.to_dict()
+    assert type(s1) == type(s2)
+
+
+def test_hw_builder_PhHvacHotWaterHeaterUserDefined():
+    s1 = hot_water_devices.PhHvacHotWaterHeaterUserDefined()
     d1 = s1.to_dict()
     s2 = hot_water_devices.PhHvacHotWaterHeaterBuilder.from_dict(d1)
     assert s1.to_dict() == s2.to_dict()

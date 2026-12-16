@@ -522,6 +522,51 @@ class PhHvacHotWaterHeaterHeatPump_Inside(PhHvacHotWaterHeater):
         return new_obj
 
 
+class PhHvacHotWaterHeaterUserDefined(PhHvacHotWaterHeater):
+    """A hot water heater given by its performance ratio and its fuel's factors.
+
+    For a heater that no other type describes, such as a tankless heater or a tank rated by EF or
+    UEF. The values are the ones the target program asks for: a rating is converted to a
+    performance ratio before it is set here. None means "not given".
+
+    Attributes:
+        performance_ratio (Optional[float]): Energy input / heat output. 1 / efficiency or 1 / EF.
+        source_energy_factor (Optional[float]): Source Energy Factor of the fuel (kWh/kWh).
+        co2e_factor (Optional[float]): CO2e Factor of the fuel (g/kWh).
+    """
+
+    def __init__(self):
+        super(PhHvacHotWaterHeaterUserDefined, self).__init__()
+        self.performance_ratio = None  # type: (float | None)
+        self.source_energy_factor = None  # type: (float | None)
+        self.co2e_factor = None  # type: (float | None)
+
+    def to_dict(self, _include_properties=False):
+        # type: (bool) -> Dict[str, Any]
+        d = super(PhHvacHotWaterHeaterUserDefined, self).to_dict()
+        d["heater_type"] = self.__class__.__name__
+        d["percent_coverage"] = self.percent_coverage
+        d["in_conditioned_space"] = self.in_conditioned_space
+        d["performance_ratio"] = self.performance_ratio
+        d["source_energy_factor"] = self.source_energy_factor
+        d["co2e_factor"] = self.co2e_factor
+        return d
+
+    @classmethod
+    def from_dict(cls, _input_dict):
+        # type: (Dict[str, Any]) -> PhHvacHotWaterHeaterUserDefined
+        new_obj = cls()
+        new_obj.identifier = _input_dict["identifier"]
+        new_obj.display_name = _input_dict["display_name"]
+        new_obj.user_data = _input_dict.get("user_data", {})
+        new_obj.percent_coverage = _input_dict["percent_coverage"]
+        new_obj.in_conditioned_space = _input_dict["in_conditioned_space"]
+        new_obj.performance_ratio = _input_dict["performance_ratio"]
+        new_obj.source_energy_factor = _input_dict["source_energy_factor"]
+        new_obj.co2e_factor = _input_dict["co2e_factor"]
+        return new_obj
+
+
 # -- Heater Builder -----------------------------------------------------------
 
 
@@ -540,6 +585,7 @@ class PhHvacHotWaterHeaterBuilder(object):
         "PhHvacHotWaterHeaterHeatPump_Annual": PhHvacHotWaterHeaterHeatPump_Annual,
         "PhHvacHotWaterHeaterHeatPump_Monthly": PhHvacHotWaterHeaterHeatPump_Monthly,
         "PhHvacHotWaterHeaterHeatPump_Inside": PhHvacHotWaterHeaterHeatPump_Inside,
+        "PhHvacHotWaterHeaterUserDefined": PhHvacHotWaterHeaterUserDefined,
     }
 
     # -- Heater types renamed in v1.28.10: the old single heat-pump class became '_Inside'
