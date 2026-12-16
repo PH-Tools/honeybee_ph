@@ -155,11 +155,13 @@ class PhiusCertification(_base._Base):
     """Phius certification configuration and performance targets for a building.
 
     Attributes:
-        localization_selection_type (int): Localization selection type identifier.
-        PHIUS2021_heating_demand (float): PHIUS 2021 heating demand target (kBtu/ft2/yr).
-        PHIUS2021_cooling_demand (float): PHIUS 2021 cooling demand target (kBtu/ft2/yr).
-        PHIUS2021_heating_load (float): PHIUS 2021 heating load target (Btu/h/ft2).
-        PHIUS2021_cooling_load (float): PHIUS 2021 cooling load target (Btu/h/ft2).
+        localization_selection_type (int): Where the space conditioning limits come from.
+            1 = "Calculate from climate data" in METr, 2 = user defined (the
+            PHIUS2021_* values below). Default: 2.
+        PHIUS2021_heating_demand (float): PHIUS 2021 heating demand target (kWh/m2/yr).
+        PHIUS2021_cooling_demand (float): PHIUS 2021 cooling demand target (kWh/m2/yr).
+        PHIUS2021_heating_load (float): PHIUS 2021 heating load target (W/m2).
+        PHIUS2021_cooling_load (float): PHIUS 2021 cooling load target (W/m2).
         int_gains_evap_per_person (int): Evaporative internal gains per person (W/person).
         int_gains_flush_heat_loss (bool): Whether to account for flush heat loss.
         int_gains_num_toilets (int): Number of toilets in the building.
