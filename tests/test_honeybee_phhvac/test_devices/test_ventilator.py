@@ -127,3 +127,43 @@ def test_zero_subsoil_heat_exchange_efficiency_is_serialized():
     o2 = ventilation.Ventilator.from_dict(d1)
     assert o2.subsoil_heat_exchange_efficiency == 0.0
     assert o2.preheated_intake_temperature_c is None
+
+
+# -----------------------------------------------------------------------------
+# -- Summer bypass
+
+
+def test_ventilator_has_summer_bypass_by_default():
+    o1 = ventilation.Ventilator()
+
+    assert o1.has_summer_bypass is True
+    assert o1.to_dict()["has_summer_bypass"] is True
+
+
+def test_ventilator_without_summer_bypass_dict_roundtrip():
+    o1 = ventilation.Ventilator()
+    o1.has_summer_bypass = False
+
+    d1 = o1.to_dict()
+    o2 = ventilation.Ventilator.from_dict(d1)
+
+    assert d1["has_summer_bypass"] is False
+    assert o2.has_summer_bypass is False
+    assert o2.to_dict() == d1
+
+
+def test_ventilator_from_dict_written_before_has_summer_bypass():
+    d1 = ventilation.Ventilator().to_dict()
+    d1.pop("has_summer_bypass", None)
+
+    o1 = ventilation.Ventilator.from_dict(d1)
+
+    assert o1.has_summer_bypass is True
+
+
+def test_ventilator_without_summer_bypass_duplicate():
+    o1 = ventilation.Ventilator()
+    o1.has_summer_bypass = False
+
+    assert o1.duplicate().has_summer_bypass is False
+    assert copy(o1).has_summer_bypass is False
