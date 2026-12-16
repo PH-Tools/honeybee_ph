@@ -35,13 +35,15 @@ except ImportError as e:
 
 
 class PhVentilationSummerBypassMode(enumerables.CustomEnum):
-    """Summer bypass control mode for the ventilation system heat exchanger.
+    """Summer heat-recovery mode for the ventilation system.
+
+    Whether the unit has a summer bypass is a separate input: 'Ventilator.has_summer_bypass'.
 
     Values:
-        1-None: No bypass.
-        2-Temperature Controlled: Bypass activated by temperature difference.
-        3-Enthalpy Controlled: Bypass activated by enthalpy difference.
-        4-Always: Bypass always active in summer.
+        1-None: No summer heat recovery.
+        2-Temperature Controlled: Heat recovery with temperature-controlled bypass.
+        3-Enthalpy Controlled: Heat recovery with enthalpy-controlled bypass.
+        4-Always: Heat recovery always on in summer.
     """
 
     allowed = ["1-None", "2-Temperature Controlled", "3-Enthalpy Controlled", "4-Always"]
@@ -104,12 +106,12 @@ class PhSummerVentilationExtractSystemControl(enumerables.CustomEnum):
 class SummerVentilation(_base._Base):
     """Summer ventilation settings for a building segment.
 
-    Controls bypass mode, daytime/nighttime extract ventilation, and
+    Controls heat-recovery mode, daytime/nighttime extract ventilation, and
     window ventilation parameters used in overheating calculations.
 
     Attributes:
         ventilation_system_ach (Optional[float]): Ventilation system air change rate.
-        summer_bypass_mode (PhVentilationSummerBypassMode): HRV bypass control mode.
+        summer_bypass_mode (PhVentilationSummerBypassMode): Summer heat-recovery mode.
             Default: "4-Always".
         daytime_extract_system_ach (float): Daytime extract system ACH.
         daytime_extract_system_fan_power_wh_m3 (float): Daytime extract fan specific
