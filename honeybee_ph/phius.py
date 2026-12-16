@@ -38,6 +38,8 @@ class PhiusBuildingCertificationProgram(enumerables.CustomEnum):
         6-PHIUS 2018 ZERO: PHIUS 2018 ZERO standard.
         7-PHIUS 2021 CORE: PHIUS 2021 CORE standard.
         8-PHIUS 2021 ZERO: PHIUS 2021 ZERO standard.
+        9-PHIUS 2024 CORE: PHIUS 2024 CORE standard.
+        10-PHIUS 2024 ZERO: PHIUS 2024 ZERO standard.
     """
 
     allowed = [
@@ -49,6 +51,8 @@ class PhiusBuildingCertificationProgram(enumerables.CustomEnum):
         "6-PHIUS 2018 ZERO",
         "7-PHIUS 2021 CORE",
         "8-PHIUS 2021 ZERO",
+        "9-PHIUS 2024 CORE",
+        "10-PHIUS 2024 ZERO",
     ]
 
     def __init__(self, _value=1):

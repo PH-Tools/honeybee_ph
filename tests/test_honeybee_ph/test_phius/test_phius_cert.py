@@ -1,3 +1,4 @@
+import pytest
 from ladybug_geometry.geometry3d.plane import Plane
 from ladybug_geometry.geometry3d.pointvector import Point3D, Vector3D
 
@@ -49,6 +50,49 @@ def test_phius_cert_serialization_customized():
 
     assert "test_key" in new_obj.user_data
     assert new_obj.to_dict() == d
+
+
+def test_certification_program_numbers():
+    program = phius.PhiusBuildingCertificationProgram()
+    numbers = {name: phius.PhiusBuildingCertificationProgram(name).number for name in program.allowed_upper}
+
+    assert numbers == {
+        "1-DEFAULT": 1,
+        "2-PHIUS 2015": 2,
+        "3-PHIUS 2018": 3,
+        "4-ITALIAN": 4,
+        "5-PHIUS 2018 CORE": 5,
+        "6-PHIUS 2018 ZERO": 6,
+        "7-PHIUS 2021 CORE": 7,
+        "8-PHIUS 2021 ZERO": 8,
+        "9-PHIUS 2024 CORE": 9,
+        "10-PHIUS 2024 ZERO": 10,
+    }
+
+
+def test_default_certification_program_is_phius_2021_core():
+    assert phius.PhiusCertification().certification_program.number == 7
+
+
+@pytest.mark.parametrize(
+    "user_input, value, number",
+    [
+        (9, "9-PHIUS 2024 CORE", 9),
+        ("9-Phius 2024 CORE", "9-PHIUS 2024 CORE", 9),
+        (10, "10-PHIUS 2024 ZERO", 10),
+        ("10", "10-PHIUS 2024 ZERO", 10),
+        ("10-Phius 2024 ZERO", "10-PHIUS 2024 ZERO", 10),
+    ],
+)
+def test_phius_2024_certification_program_round_trip(user_input, value, number):
+    phius_cert = phius.PhiusCertification()
+    phius_cert.certification_program = user_input
+    d = phius_cert.to_dict()
+    new_obj = phius.PhiusCertification.from_dict(d)
+
+    assert d["certification_program"] == {"value": value}
+    assert new_obj.certification_program.number == number
+    assert new_obj.duplicate().certification_program.number == number
 
 
 def test_move_phius_cert():
