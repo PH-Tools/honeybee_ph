@@ -110,6 +110,7 @@ from how the modeler chose to split Rooms. See [decision 0002](decisions/0002-dw
 | **Heat Pump System** | A PH heat pump, specified either annual, rated-monthly, or combined, with its own cooling parameter sets. | ASHP, minisplit, HP |
 | **Cooling Params** | The per-mode cooling specification on a Heat Pump System: ventilation air, recirculation, dehumidification, or panel. | cooling system, cooling mode |
 | **Hot Water System** | The domestic hot water system: heaters, tanks, and the recirculation and branch piping. | DHW, SHW, service water |
+| **Performance Ratio** | Energy input divided by heat output of a user-defined Hot Water System heater (`PhHvacHotWaterHeaterUserDefined.performance_ratio`): 1 / efficiency, or 1 / EF. | efficiency, COP, EF |
 | **Pipe Trunk / Branch / Fixture** | The three-level hierarchy of hot water piping, each level composed of Pipe Segments. | main, riser, run |
 | **Piping Calculation Method** | How a Hot Water System's distribution losses are calculated: Simplified Individual Pipes (1), the simplified hot water piping calculator (2), or the hot water piping calculator on a unit (3) or floor (4) basis. One method object on the system (`piping_method`) holding only that method's inputs; `None` leaves the choice to the exporter. | calc method, piping method number, recirculation method |
 | **Renewable Device** | An on-site generation device, currently photovoltaic. | PV, solar, generator |
