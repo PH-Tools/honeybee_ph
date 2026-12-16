@@ -7,7 +7,7 @@ import sys
 from copy import copy
 
 try:
-    from typing import Any, Dict
+    from typing import Any, Dict, Optional
 except ImportError:
     pass  # IronPython 2.7
 
@@ -183,8 +183,17 @@ class PhPhotovoltaicDevice(PhRenewableEnergyDevice):
 
     Attributes:
         photovoltaic_renewable_energy (float): Annual PV renewable energy production (kWh/yr).
-        array_size (float): Total PV array area (m2).
+        array_size (float): Total PV array capacity (kW).
         utilization_factor (float): Fraction of generated energy that is utilized (0.0-1.0).
+        location_type (Optional[int]): Where the array is, by METr's option number: 1 on-site,
+            2 off-site. None (the default) leaves the choice to the exporter.
+        onsite_utilization_type (Optional[int]): How the utilization of an on-site array is found,
+            by METr's option number: 1 user defined, 2 PV utilization calculator. None (the
+            default) leaves the choice to the exporter.
+        offsite_utilization_type (Optional[int]): The kind of off-site array, by METr's option
+            number: 1 directly owned off-site, 2 community, 3 virtual power purchase agreement,
+            4 renewable energy certificates (RECs). None (the default) leaves the choice to the
+            exporter.
     """
 
     def __init__(self):
@@ -192,6 +201,9 @@ class PhPhotovoltaicDevice(PhRenewableEnergyDevice):
         self.photovoltaic_renewable_energy = 0.0
         self.array_size = 0.0
         self.utilization_factor = 1.0
+        self.location_type = None  # type: Optional[int]
+        self.onsite_utilization_type = None  # type: Optional[int]
+        self.offsite_utilization_type = None  # type: Optional[int]
 
     def to_dict(self):
         # type: () -> Dict[str, Any]
@@ -199,6 +211,9 @@ class PhPhotovoltaicDevice(PhRenewableEnergyDevice):
         d["photovoltaic_renewable_energy"] = self.photovoltaic_renewable_energy
         d["array_size"] = self.array_size
         d["utilization_factor"] = self.utilization_factor
+        d["location_type"] = self.location_type
+        d["onsite_utilization_type"] = self.onsite_utilization_type
+        d["offsite_utilization_type"] = self.offsite_utilization_type
         return d
 
     @classmethod
@@ -211,6 +226,9 @@ class PhPhotovoltaicDevice(PhRenewableEnergyDevice):
         new_obj.photovoltaic_renewable_energy = _input_dict["photovoltaic_renewable_energy"]
         new_obj.array_size = _input_dict["array_size"]
         new_obj.utilization_factor = _input_dict["utilization_factor"]
+        new_obj.location_type = _input_dict.get("location_type", None)
+        new_obj.onsite_utilization_type = _input_dict.get("onsite_utilization_type", None)
+        new_obj.offsite_utilization_type = _input_dict.get("offsite_utilization_type", None)
 
         return new_obj
 
@@ -228,6 +246,9 @@ class PhPhotovoltaicDevice(PhRenewableEnergyDevice):
         obj.photovoltaic_renewable_energy = self.photovoltaic_renewable_energy
         obj.array_size = self.array_size
         obj.utilization_factor = self.utilization_factor
+        obj.location_type = self.location_type
+        obj.onsite_utilization_type = self.onsite_utilization_type
+        obj.offsite_utilization_type = self.offsite_utilization_type
         obj.percent_coverage = self.percent_coverage
         return obj
 

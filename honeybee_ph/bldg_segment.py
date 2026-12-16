@@ -321,7 +321,7 @@ class BldgSegment(_base._Base):
     models may have several.
 
     Attributes:
-        num_floor_levels (int): Number of above-grade floor levels. Default: 1.
+        num_floor_levels (int): Total number of full-height floors. Default: 1.
         num_dwelling_units (int): Number of dwelling units. Default: 1.
         site (Site): Climate and location data for this segment.
         source_energy_factors (FactorCollection): Source energy conversion factors.
