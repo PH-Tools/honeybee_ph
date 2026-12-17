@@ -436,3 +436,21 @@ def test_bldg_segment_from_dict_without_mech_room_temp():
     d = BldgSegment().to_dict()
     del d["mech_room_temp"]
     assert BldgSegment.from_dict(d).mech_room_temp == 20.0
+
+
+def test_bldg_segment_average_occupants_default_is_none():
+    assert BldgSegment().average_occupants is None
+
+
+def test_bldg_segment_average_occupants_round_trip_and_duplicate():
+    seg = BldgSegment()
+    seg.average_occupants = 6.7
+    assert BldgSegment.from_dict(seg.to_dict()).average_occupants == 6.7
+    assert seg.duplicate().average_occupants == 6.7
+
+
+def test_bldg_segment_from_dict_without_average_occupants():
+    # -- 'average_occupants' was added in v1.33.89; older HBJSON lacks it
+    d = BldgSegment().to_dict()
+    del d["average_occupants"]
+    assert BldgSegment.from_dict(d).average_occupants is None
