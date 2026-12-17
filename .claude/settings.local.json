@@ -14,7 +14,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/fsdeploy-hook.sh",
+            "command": "\"$HOME\"/.claude/ph-tools-fsdeploy.sh",
             "timeout": 10,
             "statusMessage": "Deploying to targets..."
           }

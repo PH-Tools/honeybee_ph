@@ -2,14 +2,16 @@
 
 Every tracked file in this repository is public. This check catches the three kinds of private
 detail a machine can recognise without a list of names: a home folder ('/Users/<name>',
-'/home/<name>', 'C:\\Users\\<name>'), a path into a personal Dropbox, and an email address
-that is not on the allow list below. It cannot recognise a client or project name; that is the
+'/home/<name>', 'C:\\Users\\<name>'), a path into a personal Dropbox folder, and an email
+address that is not on the allow list below. It cannot recognise a client or project name; that is the
 reviewer's job (REVIEW.md) and, on the maintainer's machine, a local warning hook.
 
-    python .github/scripts/check_public_files.py            # every tracked file (CI)
-    python .github/scripts/check_public_files.py --staged   # the staged version of staged files
+    python .github/scripts/check_public_files.py            # every file in the index (CI)
+    python .github/scripts/check_public_files.py --staged   # only the staged files (pre-commit)
 
-Binary files are skipped. Standard library only, Python 3.9 or newer, so the git hook can run it
+Both modes read the content git stores (the index), not the working copy, so the hook checks
+exactly what will be committed and a symlink is checked as the path it stores. Binary files are
+skipped. Standard library only, Python 3.9 or newer, so the git hook can run it
 on any python3.
 """
 
@@ -25,8 +27,8 @@ HOME_PATH = re.compile(
     r"(?i)(?:/Users/|/home/|[a-z]:(?:\\\\|\\|/)+Users(?:\\\\|\\|/)+)"
     r"(?!(?:example|username|user|you|runner|me|name|shared)(?![\w.-]))[a-z0-9_][\w.-]*"
 )
-# -- A path into a Dropbox folder, from any machine ('~/Dropbox/...', '\\Mac\Home\Dropbox\...').
-DROPBOX_PATH = re.compile(r"(?i)\bDropbox(?:\\\\|\\|/)+[\w{(]")
+# -- A path into a Dropbox folder from any machine: the folder name, a separator, then anything.
+DROPBOX_PATH = re.compile(r"(?i)\bDropbox(?:\\\\|\\|/)+(?:\S|$)")
 EMAIL = re.compile(r"(?<![\w.%+-])[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}\b")
 
 # -- Addresses that may appear: the project's own contact, bots, and documentation examples.
@@ -38,7 +40,7 @@ Finding = Tuple[str, int, str, str]
 
 def _email_allowed(address: str) -> bool:
     address = address.lower()
-    return address in ALLOWED_EMAILS or address.endswith(ALLOWED_EMAIL_DOMAINS)
+    return address in ALLOWED_EMAILS or address.rsplit("@", 1)[1] in ALLOWED_EMAIL_DOMAINS
 
 
 def scan_text(path: str, text: str) -> List[Finding]:
@@ -55,29 +57,43 @@ def scan_text(path: str, text: str) -> List[Finding]:
     return findings
 
 
-def _git(*args: str) -> bytes:
-    return subprocess.run(["git", *args], capture_output=True, check=True).stdout
+def _git(*args: str, stdin: Optional[bytes] = None) -> bytes:
+    return subprocess.run(["git", *args], input=stdin, capture_output=True, check=True).stdout
 
 
-def _files(staged: bool) -> Iterator[Tuple[str, bytes]]:
-    if staged:
-        names = _git("diff", "--cached", "--name-only", "-z", "--diff-filter=ACMR").split(b"\0")
-    else:
-        names = _git("ls-files", "-z").split(b"\0")
-    for raw in names:
-        if not raw:
+def _index_entries(staged: bool) -> List[Tuple[str, str]]:
+    """(blob id, path) for each file in the index; with `staged`, only those staged for commit."""
+    entries = []
+    for record in _git("ls-files", "--stage", "-z").split(b"\0"):
+        if not record:
             continue
-        name = raw.decode("utf-8", "replace")
-        try:
-            data = _git("show", ":" + name) if staged else open(raw, "rb").read()
-        except (OSError, subprocess.CalledProcessError):
-            continue  # -- a deleted or unreadable path holds nothing to publish
-        yield name, data
+        info, path = record.split(b"\t", 1)
+        mode, blob, _ = info.split()
+        if mode != b"160000":  # -- a submodule has no blob here
+            entries.append((blob.decode(), path.decode("utf-8", "replace")))
+    if staged:
+        names = set(
+            _git("diff", "--cached", "--name-only", "-z", "--diff-filter=ACMRT").decode("utf-8", "replace").split("\0")
+        )
+        entries = [entry for entry in entries if entry[1] in names]
+    return entries
+
+
+def _blobs(blob_ids: Sequence[str]) -> Iterator[bytes]:
+    """The content of each blob, in order, from one `git cat-file --batch` call."""
+    out = _git("cat-file", "--batch", stdin="".join(b + "\n" for b in blob_ids).encode())
+    position = 0
+    for _ in blob_ids:
+        header_end = out.index(b"\n", position)
+        size = int(out[position:header_end].split()[2])
+        yield out[header_end + 1 : header_end + 1 + size]
+        position = header_end + 1 + size + 1
 
 
 def scan(staged: bool) -> List[Finding]:
+    entries = _index_entries(staged)
     findings: List[Finding] = []
-    for name, data in _files(staged):
+    for (_, name), data in zip(entries, _blobs([blob for blob, _ in entries])):
         findings.extend(scan_text(name, name))  # -- the path itself is public too
         if b"\0" in data[:8000]:
             continue

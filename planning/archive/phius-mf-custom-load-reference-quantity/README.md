@@ -41,11 +41,8 @@ Two independent sources agree.
 sets `reference_quantity: 5` for `PhCustomAnnualMEL`, `PhCustomAnnualLighting` and
 `PhCustomAnnualElectric`, under **both** the `PHI` and `PHIUS` keys (lines ~287–357).
 
-**The certifier.** On that project, Phius signed off both entries in the
-Design Certification feedback form with the same wording:
-
-> Row 313, PHIUS+ MELS / Reference Quantity: "Ok, set to 'User defined' at 1."
-> Row 319, PHIUS+ Int. Lighting / Reference Quantity: "Ok, set to 'User defined' at 1."
+**The certifier.** In a design-certification review, Phius accepted "User defined" as
+the reference quantity for both the MEL and the interior lighting entries.
 
 The hand-edited model that carried those reviewed values writes
 `<ReferenceQuantity choice="User defined">5</ReferenceQuantity>` on all six devices.
