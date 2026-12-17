@@ -37,8 +37,6 @@ except ImportError as e:
 class PhVentilationSummerBypassMode(enumerables.CustomEnum):
     """Summer heat-recovery mode for the ventilation system.
 
-    Whether the unit has a summer bypass is a separate input: 'Ventilator.has_summer_bypass'.
-
     Values:
         1-None: No summer heat recovery.
         2-Temperature Controlled: Heat recovery with temperature-controlled bypass.
