@@ -104,22 +104,26 @@ class ProjectTeam(_base._Base):
     """The collection of team members associated with a Passive House project.
 
     Holds references to the customer, building contact, owner, and designer.
-    Each role is represented by a ProjectTeamMember instance.
+    Each role is represented by a ProjectTeamMember instance. It also holds the
+    project data that goes with them: the project's name, the year of construction
+    and whether the owner is the client.
 
     Attributes:
+        project_name (Optional[str]): The project's name, as METr shows it. Default: None.
         customer (ProjectTeamMember): The customer or client contact.
         building (ProjectTeamMember): The building contact.
         owner (ProjectTeamMember): The building owner.
         designer (ProjectTeamMember): The project designer or architect.
-        project_date (str): The project date string. Default: "".
+        project_date (str): The project date string. Not written to HBJSON. Default: "".
         owner_is_client (bool): True if the owner is also the client. Default: False.
-        year_constructed (int): Year the building was constructed. Default: 0.
-        image (Optional[Any]): Project image data. Default: None.
+        year_constructed (int): Year the building was constructed; 0 when not known. Default: 0.
+        image (Optional[Any]): Project image data. Not written to HBJSON. Default: None.
     """
 
     def __init__(self):
         # type: () -> None
         super(ProjectTeam, self).__init__()
+        self.project_name = None  # type: Optional[str]
         self.customer = ProjectTeamMember()
         self.building = ProjectTeamMember()
         self.owner = ProjectTeamMember()
@@ -137,6 +141,9 @@ class ProjectTeam(_base._Base):
         new_obj.building = self.building.duplicate()
         new_obj.owner = self.owner.duplicate()
         new_obj.designer = self.designer.duplicate()
+        new_obj.project_name = self.project_name
+        new_obj.owner_is_client = self.owner_is_client
+        new_obj.year_constructed = self.year_constructed
         return new_obj
 
     def to_dict(self):
@@ -145,10 +152,13 @@ class ProjectTeam(_base._Base):
         d["identifier"] = self.identifier
         d["user_data"] = self.user_data
         d["display_name"] = self.display_name
+        d["project_name"] = self.project_name
         d["customer"] = self.customer.to_dict()
         d["building"] = self.building.to_dict()
         d["owner"] = self.owner.to_dict()
         d["designer"] = self.designer.to_dict()
+        d["owner_is_client"] = self.owner_is_client
+        d["year_constructed"] = self.year_constructed
         return d
 
     @classmethod
@@ -162,4 +172,7 @@ class ProjectTeam(_base._Base):
         new_obj.building = ProjectTeamMember.from_dict(_input_dict.get("building", ProjectTeamMember().to_dict()))
         new_obj.owner = ProjectTeamMember.from_dict(_input_dict.get("owner", ProjectTeamMember().to_dict()))
         new_obj.designer = ProjectTeamMember.from_dict(_input_dict.get("designer", ProjectTeamMember().to_dict()))
+        new_obj.project_name = _input_dict.get("project_name", None)
+        new_obj.owner_is_client = _input_dict.get("owner_is_client", False)
+        new_obj.year_constructed = _input_dict.get("year_constructed", 0)
         return new_obj
