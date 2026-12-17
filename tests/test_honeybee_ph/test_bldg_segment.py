@@ -438,19 +438,12 @@ def test_bldg_segment_from_dict_without_mech_room_temp():
     assert BldgSegment.from_dict(d).mech_room_temp == 20.0
 
 
-def test_bldg_segment_average_occupants_default_is_none():
-    assert BldgSegment().average_occupants is None
-
-
-def test_bldg_segment_average_occupants_round_trip_and_duplicate():
-    seg = BldgSegment()
-    seg.average_occupants = 6.7
-    assert BldgSegment.from_dict(seg.to_dict()).average_occupants == 6.7
-    assert seg.duplicate().average_occupants == 6.7
-
-
-def test_bldg_segment_from_dict_without_average_occupants():
-    # -- 'average_occupants' was added in v1.33.89; older HBJSON lacks it
-    d = BldgSegment().to_dict()
-    del d["average_occupants"]
-    assert BldgSegment.from_dict(d).average_occupants is None
+def test_bldg_segment_from_dict_ignores_legacy_average_occupants():
+    # -- 'average_occupants' was briefly emitted in v1.33.89 and reverted in v1.33.90
+    for legacy_value in (6.7, None):
+        d = BldgSegment().to_dict()
+        assert "average_occupants" not in d
+        d["average_occupants"] = legacy_value
+        seg = BldgSegment.from_dict(d)
+        assert not hasattr(seg, "average_occupants")
+        assert "average_occupants" not in seg.to_dict()
