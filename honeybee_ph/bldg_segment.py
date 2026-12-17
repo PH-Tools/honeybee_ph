@@ -7,7 +7,7 @@ import warnings
 from copy import copy
 
 try:
-    from typing import Any, Dict, Optional, Union
+    from typing import Any, Dict, Union
 except ImportError:
     pass  # Python2.7
 
@@ -323,11 +323,6 @@ class BldgSegment(_base._Base):
     Attributes:
         num_floor_levels (int): Total number of full-height floors. Default: 1.
         num_dwelling_units (int): Number of dwelling units. Default: 1.
-        average_occupants (Optional[float]): The whole-building average number of
-            occupants over 24 hours, for a non-residential case (Phius 2024
-            Certification Guidebook 1.4.4.9, Occupant Quantity). It is not the design
-            occupancy of the Rooms' People loads. None leaves the occupant quantity to
-            the Rooms' PH People `number_people`. Default: None.
         site (Site): Climate and location data for this segment.
         source_energy_factors (FactorCollection): Source energy conversion factors.
         co2e_factors (FactorCollection): CO2-equivalent emission factors.
@@ -349,7 +344,6 @@ class BldgSegment(_base._Base):
         self.display_name = "Unnamed_Bldg_Segment"
         self.num_floor_levels = 1
         self.num_dwelling_units = 1
-        self.average_occupants = None  # type: Optional[float]
         self.site = site.Site()
         self.source_energy_factors = factors.FactorCollection("Source_Energy")
         self.co2e_factors = factors.FactorCollection("CO2")
@@ -408,7 +402,6 @@ class BldgSegment(_base._Base):
         d["name"] = self.display_name
         d["num_floor_levels"] = self.num_floor_levels
         d["num_dwelling_units"] = self.num_dwelling_units
-        d["average_occupants"] = self.average_occupants
         d["site"] = self.site.to_dict()
         d["source_energy_factors"] = self.source_energy_factors.to_dict()
         d["co2e_factors"] = self.co2e_factors.to_dict()
@@ -434,7 +427,6 @@ class BldgSegment(_base._Base):
         obj.display_name = _dict.get("name", "")
         obj.num_floor_levels = _dict.get("num_floor_levels")
         obj.num_dwelling_units = _dict.get("num_dwelling_units")
-        obj.average_occupants = _dict.get("average_occupants", None)
         obj.site = site.Site.from_dict(_dict.get("site", {}))
         obj.source_energy_factors = factors.FactorCollection.from_dict(_dict.get("source_energy_factors", {}))
         obj.co2e_factors = factors.FactorCollection.from_dict(_dict.get("co2e_factors", {}))
@@ -461,7 +453,6 @@ class BldgSegment(_base._Base):
         new_obj.set_base_attrs_from_source(self)
         new_obj.num_floor_levels = self.num_floor_levels
         new_obj.num_dwelling_units = self.num_dwelling_units
-        new_obj.average_occupants = self.average_occupants
         new_obj.site = self.site.duplicate()
         new_obj.source_energy_factors = self.source_energy_factors.duplicate()
         new_obj.co2e_factors = self.co2e_factors.duplicate()
