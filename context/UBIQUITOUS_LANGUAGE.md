@@ -116,8 +116,7 @@ from how the modeler chose to split Rooms. See [decision 0002](decisions/0002-dw
 | **Renewable Device** | An on-site or off-site generation device, currently photovoltaic. | PV, solar, generator |
 | **Supportive Device** | An auxiliary electrical device (pumps and similar) whose energy is counted separately from appliances. | aux equipment, parasitic load |
 | **Setpoints** | The Building Segment's winter and summer indoor design temperatures. | thermostat, design temps |
-| **Summer Bypass** | Whether a Ventilator has a bypass around its heat exchanger for summer use (`Ventilator.has_summer_bypass`). A property of the equipment. | bypass mode, HRV bypass |
-| **Summer Bypass Mode** | The Building Segment's summer heat-recovery mode (`summer_ventilation.summer_bypass_mode`): none, temperature-controlled, enthalpy-controlled, or always. Independent of whether the Ventilator has a Summer Bypass. | summer bypass, HRV bypass |
+| **Summer Bypass Mode** | The Building Segment's summer heat-recovery mode (`summer_ventilation.summer_bypass_mode`): none, temperature-controlled, enthalpy-controlled, or always. | summer bypass, HRV bypass |
 
 ---
 

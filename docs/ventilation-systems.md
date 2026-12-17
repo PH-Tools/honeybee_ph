@@ -47,7 +47,6 @@ unit.electric_efficiency = 0.35
 unit.frost_protection_reqd = True
 unit.temperature_below_defrost_used = -5.0
 unit.in_conditioned_space = True
-unit.has_summer_bypass = False  # the selected unit has no summer bypass
 unit.subsoil_heat_exchange_efficiency = None
 unit.preheated_intake_temperature_c = None
 
