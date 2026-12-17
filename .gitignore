@@ -20,3 +20,6 @@ build/
 docs/api_docs/_build/
 docs/api_docs/honeybee_*.rst
 docs/api_docs/modules.rst
+
+# Client files, real project models and personal notes; never committed (see _private/MANIFEST.md)
+_private/

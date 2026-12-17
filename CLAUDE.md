@@ -37,7 +37,14 @@ Full context index: `context/README.md`.
 2. **Serialization must be backward-compatible.** New fields get a default in `__init__`, are written in `to_dict()`, read with `_input_dict.get("key", default)` in `from_dict()`, and copied in `duplicate()`. Old HBJSON must still load. Apply the **hbjson-serialization-contract** skill.
 3. **Use the repo's own vocabulary.** Names, docstrings, and prose follow `context/UBIQUITOUS_LANGUAGE.md` — it settles the collisions that keep recurring (HB Room vs PH Space, Zone, Ventilator vs Ventilation System, Construction vs Assembly, `None` vs `0` for absence). Introducing a new domain term means adding it there.
 4. **Docs are an autodoc spoke.** When you add/change a class, module, method, or function, update `docs/nav.yml` and keep docstrings in the `ph-docs` format (`docs/.instructions.md`). Never restructure `docs/`.
-5. **Verify before closeout.** Run `python3 -m coverage run && python3 -m coverage report`; the repository-wide coverage floor is 75% (`fail_under = 75`). Tests mirror the package layout under `tests/`.
+5. **Every tracked file is public.** No client or project names, project numbers, street addresses,
+   owners, personal home or Dropbox paths, personal email addresses, or results that describe a real
+   project, in code, tests, fixtures, docs, planning, commits, PRs or issues. Name a case by what it is
+   ("a 10-story multifamily project"). Fixtures are synthetic, or real models with every identifying field
+   blanked. Real files go in the gitignored `_private/` folder, listed in its `MANIFEST.md`; tests that need
+   them skip when it is absent. CI runs `.github/scripts/check_public_files.py`; install the hook once
+   with `git config core.hooksPath .githooks`. Detail: `CONTRIBUTING.md`, "Public repository".
+6. **Verify before closeout.** Run `python3 -m coverage run && python3 -m coverage report`; the repository-wide coverage floor is 75% (`fail_under = 75`). Tests mirror the package layout under `tests/`.
 
 ## Ecosystem / downstream consumers
 

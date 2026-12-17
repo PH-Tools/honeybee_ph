@@ -1,0 +1,19 @@
+#!/bin/sh
+# The repository's pre-commit hook. Install once per clone: git config core.hooksPath .githooks
+# Every tracked file is public (CONTRIBUTING.md, "Public repository"). This hook runs the same
+# check as CI on the staged files. On a maintainer machine that has it, a local script first
+# warns when the change may name a client project; it never blocks. Do not bypass it with --no-verify.
+PATH="$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"
+export PATH
+cd "$(git rev-parse --show-toplevel)" || exit 1
+command -v python3 >/dev/null 2>&1 || { echo "pre-commit: python3 is not on PATH. Nothing was committed."; exit 1; }
+# -- Warning only; skipped silently where the script does not exist.
+local_check="$HOME/.claude/scripts/check_project_names.py"
+if [ -f "$local_check" ]; then
+  python3 "$local_check" || true
+fi
+python3 .github/scripts/check_public_files.py --staged || {
+  echo "pre-commit: nothing was committed."
+  exit 1
+}
+exit 0

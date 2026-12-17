@@ -19,11 +19,11 @@ reads `Room.zone` as an **EnergyPlus thermal-zone grouping instruction**
 write a `Space` inside the shared Zone). Rooms sharing a `zone` value are merged into
 one E+ Zone — one air node, one HVAC system.
 
-Observed on project 2613 Ayers (hbjson 2.1.2 / EnergyPlus 25.1.0): six Rooms tagged as
+Observed on a single-family project (hbjson 2.1.2 / EnergyPlus 25.1.0): six Rooms tagged as
 one dwelling produced **1 `Zone` + 6 `Space` objects**, and **1**
 `ZoneHVAC:IdealLoadsAirSystem` where the model authored six — five were silently
 dropped in translation. `HB Validate Model` reported the model invalid. The same
-definition under hbjson 1.58.6 / E+ 23.2.0 (project 2514) produced six Zones correctly.
+definition under hbjson 1.58.6 / E+ 23.2.0 (on another project) produced six Zones correctly.
 
 So tagging Rooms as one *dwelling* silently merged them into one *thermal zone*: a
 physics change to the energy model that nobody requested, and a passive-survivability
@@ -55,7 +55,7 @@ both `honeybee_grasshopper_ph` and `PHX`.
 
 1. **`PhDwellings` was already the real carrier.** `HBPH - Set Dwelling` has always
    built a `PhDwellings` object and attached it to every Room's People load. The
-   `Room.zone` write was redundant — and, on 2613, its *only* surviving effect, since
+   `Room.zone` write was redundant — and, on that project, its *only* surviving effect, since
    the REVIVE program assignment replaced the People object entirely.
 2. **PHX never read `Room.zone`.** Verified: zero references across the repo. PHPP,
    WUFI XML, METr, and PPP are all blind to it, so nothing downstream depended on the

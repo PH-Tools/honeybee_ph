@@ -14,7 +14,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "/Users/em/Dropbox/bldgtyp-00/00_PH_Tools/honeybee_ph/.claude/fsdeploy-hook.sh",
+            "command": "\"$HOME\"/.claude/ph-tools-fsdeploy.sh",
             "timeout": 10,
             "statusMessage": "Deploying to targets..."
           }
