@@ -137,3 +137,35 @@ def test_ProjectTeam_from_dict_without_members():
     team = ProjectTeam.from_dict({})
     assert team.to_dict() == ProjectTeam.from_dict(team.to_dict()).to_dict()
     assert team.customer.name is None
+
+
+def _team_with_project_data():
+    team = ProjectTeam()
+    team.project_name = "Example Project"
+    team.year_constructed = 1931
+    team.owner_is_client = True
+    return team
+
+
+def test_ProjectTeam_project_data_to_from_dict_roundtrip():
+    team = ProjectTeam.from_dict(_team_with_project_data().to_dict())
+    assert team.project_name == "Example Project"
+    assert team.year_constructed == 1931
+    assert team.owner_is_client is True
+
+
+def test_ProjectTeam_project_data_duplicate():
+    team = _team_with_project_data().duplicate()
+    assert team.project_name == "Example Project"
+    assert team.year_constructed == 1931
+    assert team.owner_is_client is True
+
+
+def test_ProjectTeam_from_legacy_dict_without_project_data():
+    legacy = ProjectTeam().to_dict()
+    for key in ("project_name", "year_constructed", "owner_is_client"):
+        del legacy[key]
+    team = ProjectTeam.from_dict(legacy)
+    assert team.project_name is None
+    assert team.year_constructed == 0
+    assert team.owner_is_client is False
