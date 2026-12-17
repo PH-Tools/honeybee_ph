@@ -245,29 +245,29 @@ sdist = { url = "https://files.pythonhosted.org/packages/3c/89/9874796c160182d4b
 
 [[package]]
 name = "honeybee-core"
-version = "1.64.91"
+version = "1.64.92"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "honeybee-schema" },
     { name = "ladybug-core" },
     { name = "ladybug-geometry-polyskel" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/84/f2/49b9239e54bdbbe60e9c703b591276ce718c237efa7359dbe873a4f48a17/honeybee_core-1.64.91.tar.gz", hash = "sha256:37e5cec1379ec1bc3e6863be3f1c73cd911a477d1d509b47c9600082485bd02c", size = 181318, upload-time = "2026-12-01T20:57:31.36Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/a4/46/93153fd4e08f598077c64dce492163f8580bb6781a9fd1166946c332db87/honeybee_core-1.64.92.tar.gz", hash = "sha256:2f9ddb00fe287fbc510be660138873daa1b1ba601fe6efc389c7d6f1b37ba928", size = 181304, upload-time = "2026-12-10T21:05:12.146Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/73/c8/9f22ebb6f1cc356b200cff51556958c4ca70b3c52731731b20a3fff19d9f/honeybee_core-1.64.91-py3-none-any.whl", hash = "sha256:e068d114dd262c71d7929513588f599d197ecfc4afb0cb959d02486215e27b8e", size = 198443, upload-time = "2026-12-01T20:57:29.743Z" },
+    { url = "https://files.pythonhosted.org/packages/18/68/d8bf055c157f9b966631c5d461a7767159d4053045c9db86d6a8b17eeb74/honeybee_core-1.64.92-py3-none-any.whl", hash = "sha256:2a1b6e2b203e30ba37d6c7743302f0107446e91c15a756ea2abed6dcd307aa87", size = 198443, upload-time = "2026-12-10T21:05:10.179Z" },
 ]
 
 [[package]]
 name = "honeybee-energy"
-version = "1.128.13"
+version = "1.128.15"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "honeybee-core" },
     { name = "honeybee-standards" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/fa/de/fcd56b19c8fa057eaf148fcdba13009ff80426eaf0ded8e8f587a7a6f8e7/honeybee_energy-1.128.13.tar.gz", hash = "sha256:9644f570d45156a63b122355b505003ff37bcd9fd6ff2e4045ab8cb9632e686c", size = 482515, upload-time = "2026-12-03T17:43:50.553Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/7b/7d/21b66c8cd154ee587576e6ac4526e5c48c6c0dd1f01570ee23733e502a71/honeybee_energy-1.128.15.tar.gz", hash = "sha256:38f09b566cd096df6ae69503a6ffe6bdc5dbb3cef95e44230ca183e6241ca135", size = 482555, upload-time = "2026-12-10T21:18:12.411Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/a7/08/32c7e1881f5a906ef278b9f3cfe4b05c565b96c88789ecc7166d2f106c29/honeybee_energy-1.128.13-py3-none-any.whl", hash = "sha256:39258585a38b01c3935f06e853ed0353b53014086c3cdeda68f8d2391e104ed0", size = 616408, upload-time = "2026-12-03T17:43:48.523Z" },
+    { url = "https://files.pythonhosted.org/packages/91/05/bd952de55ead415e46743372218514b5985eeff29c7bf3848e3fa59d3741/honeybee_energy-1.128.15-py3-none-any.whl", hash = "sha256:6c81953f870430f69e62daaa1a0cc849e2a2f5b414d9d04d01a6217f5c8fead7", size = 616548, upload-time = "2026-12-10T21:18:10.286Z" },
 ]
 
 [[package]]
@@ -390,36 +390,36 @@ wheels = [
 
 [[package]]
 name = "ladybug-core"
-version = "0.45.5"
+version = "0.45.6"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "click" },
     { name = "ladybug-geometry" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/d7/e2/22d1bb6dcf1e79dab6b8c99cd607a7b0ad3a9f34b41b86a62315b4f98c1f/ladybug_core-0.45.5.tar.gz", hash = "sha256:7db61f856bcbb3d2783179274dafb3d90fa70cc913fef1664165fa98556e9a6c", size = 252948, upload-time = "2026-11-28T18:10:53.431Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/c5/cc/e7b7024891ad77293b117f81fc0fc823e8756efae4e3b41f5aec9ce96885/ladybug_core-0.45.6.tar.gz", hash = "sha256:2bf4144b35b5adf6f722c7d85e36e4d14bafb4ca68203fc08f39f8e2e00301a2", size = 253154, upload-time = "2026-12-10T20:51:22.443Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/21/73/63de158955871bf7e02bd6228e57735cf2fbb4754ba95cbbac3ce804a6ac/ladybug_core-0.45.5-py3-none-any.whl", hash = "sha256:8f30c9a8a39fed0a12e5b608991d1ba2e7a9be71afb9bd7b662570c9678e5ea6", size = 282762, upload-time = "2026-11-28T18:10:51.784Z" },
+    { url = "https://files.pythonhosted.org/packages/d3/9c/9bc2dfb63f0f13d886eda02b37c4a203fe196e3b75dd8ea9989127a81dcd/ladybug_core-0.45.6-py3-none-any.whl", hash = "sha256:60ee8164a8a21257b3f125b31a70c626cf77fe54b3471e1330bc329e2ce560ea", size = 282948, upload-time = "2026-12-10T20:51:20.883Z" },
 ]
 
 [[package]]
 name = "ladybug-geometry"
-version = "1.35.11"
+version = "1.35.12"
 source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/9f/17/cc620351cd6f01134977dbedcc157f19bb8d9daaf383ea478e4c805c72d7/ladybug_geometry-1.35.11.tar.gz", hash = "sha256:95566e552872a87e8db1ebad5e2659e1bf58d653de902f2f530f1f248aade6df", size = 630802, upload-time = "2026-11-28T17:58:25.099Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/95/74/b0ae7da5e27a9f39622f2446acb7085040d986d611daa9d459b0e02c456c/ladybug_geometry-1.35.12.tar.gz", hash = "sha256:71b6fcbe810af4bcb009a9b16bc2697dfdddcfe3df1d58ce2e95316067c5740c", size = 638513, upload-time = "2026-12-10T20:38:47.462Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/b4/cf/927c661b2ec68e074102378340b4ec1506e98482062de81541873b463e01/ladybug_geometry-1.35.11-py3-none-any.whl", hash = "sha256:804f4b34bc32f97da207ba9a01fd1b5d41d628c53d691a3108253f609b3483f8", size = 207376, upload-time = "2026-11-28T17:58:23.231Z" },
+    { url = "https://files.pythonhosted.org/packages/3d/d8/f00b5d88ba7ce134963d5d1aac827711c95f88c699553eda9d1a3c84ddd5/ladybug_geometry-1.35.12-py3-none-any.whl", hash = "sha256:df3d351356d5ab454269bf212ed6c43d2ce9b4c68cd1a6ce39c0b8aa5463f93b", size = 215043, upload-time = "2026-12-10T20:38:46.324Z" },
 ]
 
 [[package]]
 name = "ladybug-geometry-polyskel"
-version = "1.7.59"
+version = "1.7.60"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "ladybug-geometry" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/61/c4/ffb372436292d91e0618d48a5852242a4513822823161a24c76dbd525f54/ladybug_geometry_polyskel-1.7.59.tar.gz", hash = "sha256:112ce0e883ffab9cedeae02dc04402067b7e10b5db223757f5640447aa89d7fc", size = 55555, upload-time = "2026-11-28T18:11:09.904Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/d5/4b/d70ee93b3994606f4261d59bf76803a17ecaf5849b4ec4a844fb93c0f7d3/ladybug_geometry_polyskel-1.7.60.tar.gz", hash = "sha256:6c8f1b366b6a5b8d9eb51eb87898295cb0568e9b2c18557bf8f71fdd4a5f226f", size = 55612, upload-time = "2026-12-10T20:52:25.611Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/c9/c1/84f188b0ae8321342fc65e10b0aadd8c1d82d9f3c8d7c9c1caf0832f344c/ladybug_geometry_polyskel-1.7.59-py3-none-any.whl", hash = "sha256:e15f01b80ca98bb6d1247618999578385210d9f3978832180752b702e64499b7", size = 38768, upload-time = "2026-11-28T18:11:08.744Z" },
+    { url = "https://files.pythonhosted.org/packages/8d/5a/4b81ae338e0fd91b8e76a1b6e9a914f8f5bda908c3ca2ae4f433e4b1d22f/ladybug_geometry_polyskel-1.7.60-py3-none-any.whl", hash = "sha256:2367a7defc72a28ccaf1981e38db81b93c8a01438aa891bbdb080f95c7b54323", size = 38768, upload-time = "2026-12-10T20:52:24.243Z" },
 ]
 
 [[package]]
