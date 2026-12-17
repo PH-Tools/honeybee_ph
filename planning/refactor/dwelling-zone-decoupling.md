@@ -55,7 +55,7 @@ onto one tested helper here removes both the duplication and the overload.
 
 ### The behavior change that exposed it
 
-| | 2514 MESH (working) | 2613 Ayers (broken) |
+| | Project A (working) | Project B (broken) |
 |---|---|---|
 | hbjson schema | 1.58.6 | 2.1.2 |
 | EnergyPlus | 23.2.0 | 25.1.0 |
@@ -71,7 +71,7 @@ if room.identifier == room.zone:   # write the zone definition
 …else the Room is written as a `Space` inside the shared Zone. Older versions ignored
 `Room.zone` entirely.
 
-### Downstream damage observed on 2613
+### Downstream damage observed on project B
 
 - `in.idf`: **1** `Zone` object, **6** `Space` objects.
 - `in.idf`: **1** `ZoneHVAC:IdealLoadsAirSystem` — the model authored six (one per Room,
@@ -212,7 +212,7 @@ point — it is where the packages are *installed*, not the interpreter that imp
 ### 4.3 Install step
 
 The Rhino runtime imports from
-`/Users/em/ladybug_tools/python/lib/python3.10/site-packages/`, which holds **real installed
+`~/ladybug_tools/python/lib/python3.10/site-packages/`, which holds **real installed
 copies** (currently `honeybee_ph-1.33.28.dist-info`), not symlinks to this repo. Editing here
 has no effect in Grasshopper until the package is installed/synced and Rhino is restarted.
 Budget for that step before any GH-side verification.

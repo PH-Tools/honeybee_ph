@@ -37,7 +37,7 @@ and prove behavior parity before retiring duplicate orchestration.
 - Primary PR #89 merged at `e456ca5`; release workflow 31818498356 succeeded
   and published `honeybee-ph==1.33.36` from tag/commit `3371ab2`.
 - The release was installed and API-checked in the GH repo `.venv` and
-  `/Users/em/ladybug_tools/python`. Rhino was not running, so no restart was
+  `~/ladybug_tools/python`. Rhino was not running, so no restart was
   required before the non-GUI checks.
 - GH PR #61 merged at `9d2ae2a`; release workflow 31819524996 succeeded and
   published `honeybee_grasshopper_ph` v1.28.1 from `062402f`.

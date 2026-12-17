@@ -7,7 +7,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "REPO_ROOT=$(git rev-parse --show-toplevel) && /Users/em/.claude/ph-tools-fsdeploy.sh --sync-repo \"$REPO_ROOT\"",
+            "command": "REPO_ROOT=$(git rev-parse --show-toplevel) && \"$HOME\"/.claude/ph-tools-fsdeploy.sh --sync-repo \"$REPO_ROOT\"",
             "timeout": 30,
             "statusMessage": "Syncing honeybee-ph edits to installed development targets..."
           }
@@ -19,7 +19,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "REPO_ROOT=$(git rev-parse --show-toplevel) && /Users/em/.claude/ph-tools-fsdeploy.sh --sync-repo \"$REPO_ROOT\" && printf '%s\\n' '{\"continue\":true,\"suppressOutput\":true}'",
+            "command": "REPO_ROOT=$(git rev-parse --show-toplevel) && \"$HOME\"/.claude/ph-tools-fsdeploy.sh --sync-repo \"$REPO_ROOT\" && printf '%s\\n' '{\"continue\":true,\"suppressOutput\":true}'",
             "timeout": 30,
             "statusMessage": "Syncing honeybee-ph to installed development targets..."
           }
