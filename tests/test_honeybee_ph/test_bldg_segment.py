@@ -440,9 +440,10 @@ def test_bldg_segment_from_dict_without_mech_room_temp():
 
 def test_bldg_segment_from_dict_ignores_legacy_average_occupants():
     # -- 'average_occupants' was briefly emitted in v1.33.89 and reverted in v1.33.90
-    d = BldgSegment().to_dict()
-    assert "average_occupants" not in d
-    d["average_occupants"] = 6.7
-    seg = BldgSegment.from_dict(d)
-    assert not hasattr(seg, "average_occupants")
-    assert "average_occupants" not in seg.to_dict()
+    for legacy_value in (6.7, None):
+        d = BldgSegment().to_dict()
+        assert "average_occupants" not in d
+        d["average_occupants"] = legacy_value
+        seg = BldgSegment.from_dict(d)
+        assert not hasattr(seg, "average_occupants")
+        assert "average_occupants" not in seg.to_dict()
