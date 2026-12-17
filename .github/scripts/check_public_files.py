@@ -25,11 +25,15 @@ from typing import Iterator, List, Optional, Sequence, Tuple
 # -- '/home/user' are not names, and '/home/runner' is the CI machine.
 HOME_PATH = re.compile(
     r"(?i)(?:/Users/|/home/|[a-z]:(?:\\\\|\\|/)+Users(?:\\\\|\\|/)+)"
-    r"(?!(?:example|username|user|you|runner|me|name|shared)(?![\w.-]))[a-z0-9_][\w.-]*"
+    r"(?!(?:example|username|user|you|runner|me|name|shared)(?![\w.-]))\w[\w.-]*"
 )
-# -- A path into a Dropbox folder from any machine: the folder name, a separator, then anything.
-DROPBOX_PATH = re.compile(r"(?i)\bDropbox(?:\\\\|\\|/)+(?:\S|$)")
-EMAIL = re.compile(r"(?<![\w.%+-])[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}\b")
+# -- A path into a Dropbox folder from any machine: the folder name (with a team or account suffix,
+# -- as in 'Dropbox (Team)' or 'Dropbox-Personal'), a separator, then anything.
+DROPBOX_PATH = re.compile(r"(?i)\bDropbox(?:\s*\([^)\n]*\)|-[\w-]+)?(?:\\\\|\\|/)+(?:\S|$)")
+# -- The domain may be followed by Markdown emphasis (an underscore) but not by more domain characters.
+EMAIL = re.compile(
+    r"(?<![A-Za-z0-9.%+-])[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}(?![A-Za-z0-9-])"
+)
 
 # -- Addresses that may appear: the project's own contact, bots, and documentation examples.
 ALLOWED_EMAILS = {"phtools@bldgtyp.com", "noreply@anthropic.com"}
@@ -39,7 +43,7 @@ Finding = Tuple[str, int, str, str]
 
 
 def _email_allowed(address: str) -> bool:
-    address = address.lower()
+    address = address.lower().strip("_")
     return address in ALLOWED_EMAILS or address.rsplit("@", 1)[1] in ALLOWED_EMAIL_DOMAINS
 
 
