@@ -578,3 +578,66 @@ def test_model_hbjson_round_trip_owns_complete_site_graph():
     left_site.climate.monthly_temps.air_temps.january = -5.0
     assert right_site.climate.monthly_temps.air_temps.january == 1
     assert original_site.climate.monthly_temps.air_temps.january == 1
+
+
+SITE_BASE_ATTR_CLASSES = (
+    site.Climate_MonthlyValueSet,
+    site.Climate_MonthlyTempCollection,
+    site.Climate_MonthlyRadiationCollection,
+    site.Climate_PeakLoadValueSet,
+    site.Climate_PeakLoadCollection,
+    site.Climate_Ground,
+    site.ClimateProvenance,
+    site.Climate,
+    site.Location,
+    site.PHPPCodes,
+    site.Site,
+)
+
+
+@pytest.mark.parametrize("cls", SITE_BASE_ATTR_CLASSES)
+@pytest.mark.parametrize(
+    "base_patch",
+    [
+        {},
+        {"identifier": None, "display_name": None, "user_data": None},
+    ],
+)
+def test_site_classes_from_dict_missing_or_none_base_attrs_preserve_defaults(cls, base_patch):
+    source_dict = cls().to_dict()
+    source_dict.pop("identifier", None)
+    source_dict.pop("display_name", None)
+    source_dict.pop("user_data", None)
+    source_dict.update(base_patch)
+
+    restored = cls.from_dict(source_dict)
+
+    assert restored.identifier
+    assert restored.identifier != "None"
+    assert restored.user_data == {}
+    if cls is site.Climate:
+        assert restored.display_name == "New York"
+    else:
+        assert restored.display_name == restored.identifier
+
+
+@pytest.mark.parametrize("cls", SITE_BASE_ATTR_CLASSES)
+def test_site_classes_from_dict_empty_display_name_and_user_data_isolation(cls):
+    source_dict = cls().to_dict()
+    source_dict["identifier"] = "explicit-site-id"
+    source_dict["display_name"] = None
+    source_dict["user_data"] = {"k": "v"}
+
+    restored = cls.from_dict(source_dict)
+    source_dict["user_data"]["k"] = "mutated"
+
+    assert restored.identifier == "explicit-site-id"
+    assert restored.user_data == {"k": "v"}
+    if cls is site.Climate:
+        assert restored.display_name == "New York"
+    else:
+        assert restored.display_name == "explicit-site-id"
+
+    source_dict["display_name"] = ""
+    restored_empty = cls.from_dict(source_dict)
+    assert restored_empty.display_name == ""

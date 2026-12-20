@@ -114,3 +114,28 @@ def test_FactorCollection_duplicate_isolates_factors_and_user_data() -> None:
     assert f1.value == 2.8
     assert f1.user_data == {}
     assert fc.user_data == {"origin": "original"}
+
+
+@pytest.mark.parametrize("cls", [factors.Factor, factors.FactorCollection])
+def test_factor_classes_from_dict_handle_none_empty_and_isolated_base_attrs(cls) -> None:
+    source_dict = cls().to_dict()
+    source_dict["identifier"] = None
+    source_dict["display_name"] = None
+    source_dict["user_data"] = None
+
+    restored_none = cls.from_dict(source_dict)
+    assert restored_none.identifier
+    assert restored_none.identifier != "None"
+    assert restored_none.display_name == restored_none.identifier
+    assert restored_none.user_data == {}
+
+    source_dict["identifier"] = "explicit-factor-id"
+    source_dict["display_name"] = ""
+    source_dict["user_data"] = {"k": "v"}
+
+    restored = cls.from_dict(source_dict)
+    source_dict["user_data"]["k"] = "mutated"
+
+    assert restored.identifier == "explicit-factor-id"
+    assert restored.display_name == ""
+    assert restored.user_data == {"k": "v"}

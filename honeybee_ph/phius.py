@@ -318,12 +318,7 @@ class PhiusCertification(_base._Base):
         obj.int_gains_use_school_defaults = _dict.get("int_gains_use_school_defaults")
         obj.int_gains_dhw_marginal_perf_ratio = _dict.get("int_gains_dhw_marginal_perf_ratio")
 
-        identifier = _dict.get("identifier")
-        if identifier is not None:
-            obj.identifier = identifier
-        obj.user_data = copy(_dict.get("user_data") or {})
-        display_name = _dict.get("display_name")
-        obj.display_name = display_name if display_name is not None else obj.identifier
+        obj.set_base_attrs_from_dict(_dict)
 
         obj.icfa_override = _dict.get("icfa_override")
 

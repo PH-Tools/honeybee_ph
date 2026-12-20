@@ -28,8 +28,9 @@ field on a model class.
 
 Model classes round-trip through HBJSON, the ecosystem interchange format, so
 deserialization must tolerate files written by older versions. This repo also
-provides the `base_attrs_from_dict` helper and the `_Base` attribute convention
-that `duplicate()` must preserve.
+provides `_Base.set_base_attrs_from_dict` (for `honeybee_ph._base._Base`
+subclasses) and `base_attrs_from_dict` (for HVAC/equipment classes), along with
+the `_Base` attribute convention that `duplicate()` must preserve.
 
 ## 3. The `_extend_*` / `properties` pattern
 

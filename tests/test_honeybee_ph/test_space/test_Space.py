@@ -513,3 +513,44 @@ def test_model_duplicate_and_from_dict_isolate_space_hierarchy_user_data():
     assert vol_dict["user_data"] == {"vol_key": "orig_vol"}
     assert flr_dict["user_data"] == {"flr_key": "orig_flr"}
     assert seg_dict["user_data"] == {"seg_key": "orig_seg"}
+
+
+@pytest.mark.parametrize("space_class", [space.SpaceFloorSegment, space.SpaceFloor, space.SpaceVolume, space.Space])
+@pytest.mark.parametrize(
+    "base_patch",
+    [
+        {},
+        {"identifier": None, "display_name": None, "user_data": None},
+    ],
+)
+def test_space_classes_from_dict_missing_or_none_base_attrs_preserve_defaults(space_class, base_patch):
+    source_dict = space_class().to_dict()
+    source_dict.pop("identifier", None)
+    source_dict.pop("display_name", None)
+    source_dict.pop("user_data", None)
+    source_dict.update(base_patch)
+
+    restored = (
+        space_class.from_dict(source_dict, None) if space_class is space.Space else space_class.from_dict(source_dict)
+    )
+
+    assert restored.identifier
+    assert restored.identifier != "None"
+    assert restored.user_data == {}
+    if space_class is not space.Space:
+        assert restored.display_name == restored.identifier
+
+
+@pytest.mark.parametrize("space_class", [space.SpaceFloorSegment, space.SpaceFloor, space.SpaceVolume])
+def test_space_subclasses_from_dict_track_identifier_and_keep_empty_display_name(space_class):
+    source_dict = space_class().to_dict()
+    source_dict["identifier"] = "explicit-space-id"
+    source_dict["display_name"] = None
+
+    restored = space_class.from_dict(source_dict)
+    assert restored.identifier == "explicit-space-id"
+    assert restored.display_name == "explicit-space-id"
+
+    source_dict["display_name"] = ""
+    restored_empty = space_class.from_dict(source_dict)
+    assert restored_empty.display_name == ""

@@ -320,3 +320,76 @@ def test_concrete_foundation_from_dict_missing_user_data_defaults_to_isolated_em
     f1.user_data["k"] = 1
 
     assert f2.user_data == {}
+
+
+@pytest.mark.parametrize(
+    "cls",
+    [
+        foundations.PhFoundation,
+        foundations.PhHeatedBasement,
+        foundations.PhUnheatedBasement,
+        foundations.PhSlabOnGrade,
+        foundations.PhVentedCrawlspace,
+    ],
+)
+@pytest.mark.parametrize(
+    "base_patch",
+    [
+        {},
+        {"identifier": None, "display_name": None, "user_data": None},
+    ],
+)
+def test_foundation_classes_from_dict_missing_or_none_base_attrs_preserve_defaults(cls, base_patch):
+    source_dict = cls().to_dict()
+    source_dict.pop("identifier", None)
+    source_dict.pop("display_name", None)
+    source_dict.pop("user_data", None)
+    source_dict.update(base_patch)
+
+    restored = cls.from_dict(source_dict)
+
+    assert restored.identifier
+    assert restored.identifier != "None"
+    assert restored.display_name == restored.identifier
+    assert restored.user_data == {}
+
+
+@pytest.mark.parametrize(
+    "cls",
+    [
+        foundations.PhFoundation,
+        foundations.PhHeatedBasement,
+        foundations.PhUnheatedBasement,
+        foundations.PhSlabOnGrade,
+        foundations.PhVentedCrawlspace,
+    ],
+)
+def test_foundation_classes_from_dict_track_identifier_and_keep_empty_display_name(cls):
+    source_dict = cls().to_dict()
+    source_dict["identifier"] = "explicit-foundation-id"
+    source_dict["display_name"] = None
+
+    restored = cls.from_dict(source_dict)
+    assert restored.identifier == "explicit-foundation-id"
+    assert restored.display_name == "explicit-foundation-id"
+
+    source_dict["display_name"] = ""
+    restored_empty = cls.from_dict(source_dict)
+    assert restored_empty.display_name == ""
+
+
+def test_foundation_base_attrs_from_dict_legacy_helper_handles_none_and_user_data_copy():
+    f = foundations.PhHeatedBasement()
+    source_user_data = {"k": "v"}
+    f.base_attrs_from_dict(f, {"identifier": None, "display_name": None, "user_data": source_user_data})
+    source_user_data["k"] = "mutated"
+
+    assert f.identifier
+    assert f.identifier != "None"
+    assert f.display_name == f.identifier
+    assert f.user_data == {"k": "v"}
+
+    # -- Partial update omitting user_data preserves existing foundation metadata
+    f.base_attrs_from_dict(f, {"floor_slab_area_m2": 123.0})
+    assert f.floor_slab_area_m2 == 123.0
+    assert f.user_data == {"k": "v"}

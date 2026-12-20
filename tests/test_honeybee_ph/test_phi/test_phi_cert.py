@@ -229,6 +229,33 @@ def test_phi_cert_from_legacy_flat_dict():
     assert cert.attributes.certification_class.value == "1-CLASSIC"  # -- missing: default kept
 
 
+def test_phi_cert_from_legacy_flat_dict_restores_and_isolates_base_attrs():
+    legacy = {
+        "_certification_type": {"value": "2-ENERPHIT"},
+        "identifier": "legacy-phi-id",
+        "display_name": "",
+        "user_data": {"origin": "legacy"},
+    }
+    cert = phi.PhiCertification.from_dict(legacy)
+    legacy["user_data"]["origin"] = "mutated"
+
+    assert cert.identifier == "legacy-phi-id"
+    assert cert.display_name == ""
+    assert cert.user_data == {"origin": "legacy"}
+
+    legacy_nulls = {
+        "_certification_type": {"value": "2-ENERPHIT"},
+        "identifier": None,
+        "display_name": None,
+        "user_data": None,
+    }
+    cert_nulls = phi.PhiCertification.from_dict(legacy_nulls)
+    assert cert_nulls.identifier
+    assert cert_nulls.identifier != "None"
+    assert cert_nulls.display_name == cert_nulls.identifier
+    assert cert_nulls.user_data == {}
+
+
 @pytest.mark.parametrize("bad", [{"certification_type": "2-ENERPHIT"}, {"_certification_type": {}}])
 def test_phi_cert_from_unrecognized_dict_raises(bad):
     # -- Only a dict carrying the pre-v1.3.2 '_<setting>' keys takes the legacy path
