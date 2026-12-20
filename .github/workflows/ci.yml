@@ -42,9 +42,36 @@ jobs:
           pip install uv
           uv lock --check
 
+  downstream-gh-smoke:
+    name: Downstream GH Smoke Tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          path: honeybee_ph
+      - uses: actions/checkout@v6
+        with:
+          repository: PH-Tools/honeybee_grasshopper_ph
+          path: honeybee_grasshopper_ph
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.10"
+      - name: Install downstream runtime and PR honeybee-ph wheel
+        run: |
+          pip wheel --no-deps --wheel-dir "${RUNNER_TEMP}/pr-wheel" ./honeybee_ph
+          pip install "${RUNNER_TEMP}"/pr-wheel/honeybee_ph-*.whl -r honeybee_grasshopper_ph/requirements.txt honeybee-radiance "git+https://github.com/PH-Tools/PH_GH_Component_IO.git" pytest
+          pip install --force-reinstall --no-deps "${RUNNER_TEMP}"/pr-wheel/honeybee_ph-*.whl
+      - name: Verify PR honeybee_ph wheel is active
+        working-directory: honeybee_grasshopper_ph
+        run: |
+          python -c "import importlib.metadata, json, os, urllib.parse, honeybee_ph, honeybee_ph_standards; assert honeybee_ph.__file__ is not None, 'honeybee_ph resolved as namespace package'; raw = importlib.metadata.distribution('honeybee-ph').read_text('direct_url.json'); assert raw, 'missing direct_url.json (installed from PyPI?)'; url = json.loads(raw)['url']; wheel_path = os.path.realpath(urllib.parse.unquote(urllib.parse.urlparse(url).path)); expected_dir = os.path.realpath(os.path.join(os.environ['RUNNER_TEMP'], 'pr-wheel')); assert os.path.dirname(wheel_path) == expected_dir, f'{wheel_path} not in {expected_dir}'; std_json = os.path.join(os.path.dirname(honeybee_ph_standards.__file__), 'schedules', 'hbph_sfh_occupancy.json'); assert os.path.isfile(std_json), f'missing package data: {std_json}'; print('PR wheel verified:', wheel_path, '-> active:', honeybee_ph.__file__)"
+      - name: Run honeybee_grasshopper_ph tests
+        working-directory: honeybee_grasshopper_ph
+        run: python -m pytest tests/
+
   bump-and-release:
     name: Bump version and publish
-    needs: [test, lint]
+    needs: [test, lint, downstream-gh-smoke]
     if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
     environment: pypi

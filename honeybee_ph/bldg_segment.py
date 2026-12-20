@@ -7,7 +7,7 @@ import warnings
 from copy import copy
 
 try:
-    from typing import Any, Dict, Optional, Union
+    from typing import Any, Dict, Union
 except ImportError:
     pass  # Python2.7
 
@@ -333,8 +333,10 @@ class BldgSegment(_base._Base):
             identifier.
         wind_exposure_type (PhWindExposureType): Wind exposure classification.
         summer_ventilation (SummerVentilation): Summer ventilation parameters.
-        is_certified (Optional[bool]): True if the segment is in certification scope,
-            False if conditioned non-certified, None if unspecified (legacy default).
+        is_certified (bool): True if the segment is in certification scope (default),
+            False if it is a conditioned non-certified neighboring segment intended
+            to contribute only shading and a same-conditions boundary (Case/Variant
+            omission in export depends on PH-Tools/PHX#257).
     """
 
     def __init__(self):
@@ -353,7 +355,7 @@ class BldgSegment(_base._Base):
         self.thermal_bridges = {}  # type: Dict[str, PhThermalBridge]
         self.wind_exposure_type = PhWindExposureType("1-SEVERAL_SIDES_EXPOSED_NO_SCREENING")
         self.summer_ventilation = SummerVentilation()
-        self.is_certified = None  # type: Optional[bool]
+        self.is_certified = True  # type: bool
 
     @property
     def summer_hrv_bypass_mode(self):
@@ -444,7 +446,8 @@ class BldgSegment(_base._Base):
         elif "summer_hrv_bypass_mode" in _dict:
             obj.summer_ventilation.summer_bypass_mode = PhVentilationSummerBypassMode.from_dict(_dict["summer_hrv_bypass_mode"])  # type: ignore
         obj.wind_exposure_type = PhWindExposureType.from_dict(_dict.get("wind_exposure_type", {}))
-        obj.is_certified = _dict.get("is_certified", None)
+        raw_is_certified = _dict.get("is_certified", True)
+        obj.is_certified = True if raw_is_certified is None else bool(raw_is_certified)
 
         return obj
 

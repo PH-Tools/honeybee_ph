@@ -79,15 +79,15 @@ def test_model_duplicate_preserves_shared_bldg_segment_identity_and_round_trips(
     # -- Mutating one Room's BldgSegment propagates to sibling Rooms without touching the original Model
     dup_segments[0].is_certified = False
     assert dup_segments[1].is_certified is False
-    assert dup_segments[2].is_certified is None
-    assert shared_segment.is_certified is None
+    assert dup_segments[2].is_certified is True
+    assert shared_segment.is_certified is True
 
     # -- Full HBJSON round-trip preserves the mutated shared BldgSegment
     restored = Model.from_dict(dup_model.to_dict())
     restored_segments = [rm.properties.ph.ph_bldg_segment for rm in restored.rooms]  # type: ignore
     assert restored_segments[0] is restored_segments[1]
     assert restored_segments[0].is_certified is False
-    assert restored_segments[2].is_certified is None
+    assert restored_segments[2].is_certified is True
 
 
 @pytest.mark.parametrize(
@@ -141,8 +141,8 @@ def test_model_transforms_preserve_shared_bldg_segment_identity(transform_name, 
     assert transformed_tb.geometry.p2.is_equivalent(expected_tb_end, 1e-6)
 
     # -- Mutating is_certified on Room 0 is reflected on sibling Room 1
-    segments[0].is_certified = True
-    assert segments[1].is_certified is True
+    segments[0].is_certified = False
+    assert segments[1].is_certified is False
 
 
 def test_model_duplicate_does_not_silently_overwrite_diverging_bldg_segments():
@@ -195,6 +195,20 @@ def test_load_properties_from_dict_raises_on_conflicting_duplicate_bldg_segments
 
     with pytest.raises(ValueError, match="Conflicting BldgSegment"):
         ModelPhProperties.load_properties_from_dict(data)
+
+
+def test_load_properties_from_dict_treats_legacy_none_and_true_is_certified_as_equivalent():
+    model, shared_segment, _ = _model_with_shared_segment()
+    data = model.to_dict()
+    seg_entry = next(
+        seg for seg in data["properties"]["ph"]["bldg_segments"] if seg["identifier"] == shared_segment.identifier
+    )
+    legacy_none_entry = dict(seg_entry)
+    legacy_none_entry["is_certified"] = None
+    data["properties"]["ph"]["bldg_segments"].append(legacy_none_entry)
+
+    bldg_segments, _ = ModelPhProperties.load_properties_from_dict(data)
+    assert bldg_segments[shared_segment.identifier].is_certified is True
 
 
 def test_model_from_dict_allows_identical_duplicate_legacy_bldg_segments():
