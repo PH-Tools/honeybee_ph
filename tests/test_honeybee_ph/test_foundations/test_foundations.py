@@ -195,3 +195,13 @@ def test_hbjson_written_before_issue_111_still_loads():
 
     assert restored_crawlspace.wind_velocity_at_10m_m_s == 4.0
     assert restored_crawlspace.wind_shield_factor == 0.05
+
+
+def test_slab_on_grade_duplicate_has_its_own_insulation_position():
+    f1 = foundations.PhSlabOnGrade()
+    f2 = f1.duplicate()
+
+    f2.perim_insulation_position.value = 2
+
+    assert f1.perim_insulation_position.number == 3
+    assert f2.perim_insulation_position.number == 2
