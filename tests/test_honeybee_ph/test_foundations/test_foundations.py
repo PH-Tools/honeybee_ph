@@ -252,3 +252,20 @@ def test_foundation_duplicate_does_not_alias_user_data(cls):
 
     assert f1.user_data == {"k": 1}
     assert f2.user_data == {"k": 2, "extra": "only_on_duplicate"}
+
+
+def test_base_foundation_from_dict_does_not_alias_input_user_data():
+    source_dict = foundations.PhFoundation().to_dict()
+    source_dict["user_data"] = {"k": 1}
+
+    f1 = foundations.PhFoundation.from_dict(source_dict)
+    f2 = foundations.PhFoundation.from_dict(source_dict)
+
+    assert f1.user_data is not source_dict["user_data"]
+    assert f1.user_data is not f2.user_data
+
+    f1.user_data["k"] = 2
+    f1.user_data["extra"] = "mutated"
+
+    assert source_dict["user_data"] == {"k": 1}
+    assert f2.user_data == {"k": 1}
