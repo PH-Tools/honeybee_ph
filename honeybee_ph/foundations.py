@@ -140,7 +140,10 @@ class PhFoundation(_base._Base):
                 # Strip off underscore so it uses the property setters
                 if attr_name.startswith("_"):
                     attr_name = attr_name[1:]
-                setattr(_obj, attr_name, _input_dict[attr_name])
+                value = _input_dict[attr_name]
+                if attr_name == "user_data":
+                    value = copy(value)
+                setattr(_obj, attr_name, value)
             except KeyError:
                 pass
         return None
