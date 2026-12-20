@@ -7,7 +7,7 @@ import warnings
 from copy import copy
 
 try:
-    from typing import Any, Dict, Union
+    from typing import Any, Dict, Optional, Union
 except ImportError:
     pass  # Python2.7
 
@@ -335,6 +335,8 @@ class BldgSegment(_base._Base):
             identifier.
         wind_exposure_type (PhWindExposureType): Wind exposure classification.
         summer_ventilation (SummerVentilation): Summer ventilation parameters.
+        is_certified (Optional[bool]): True if the segment is in certification scope,
+            False if conditioned non-certified, None if unspecified (legacy default).
     """
 
     def __init__(self):
@@ -353,6 +355,7 @@ class BldgSegment(_base._Base):
         self.thermal_bridges = {}  # type: Dict[str, PhThermalBridge]
         self.wind_exposure_type = PhWindExposureType("1-SEVERAL_SIDES_EXPOSED_NO_SCREENING")
         self.summer_ventilation = SummerVentilation()
+        self.is_certified = None  # type: Optional[bool]
 
     @property
     def summer_hrv_bypass_mode(self):
@@ -413,6 +416,7 @@ class BldgSegment(_base._Base):
             d["thermal_bridges"][str(tb.identifier)] = tb.to_dict()
         d["summer_ventilation"] = self.summer_ventilation.to_dict()
         d["wind_exposure_type"] = self.wind_exposure_type.to_dict()
+        d["is_certified"] = self.is_certified
         return d
 
     @classmethod
@@ -442,6 +446,7 @@ class BldgSegment(_base._Base):
         elif "summer_hrv_bypass_mode" in _dict:
             obj.summer_ventilation.summer_bypass_mode = PhVentilationSummerBypassMode.from_dict(_dict["summer_hrv_bypass_mode"])  # type: ignore
         obj.wind_exposure_type = PhWindExposureType.from_dict(_dict.get("wind_exposure_type", {}))
+        obj.is_certified = _dict.get("is_certified", None)
 
         return obj
 
@@ -464,6 +469,7 @@ class BldgSegment(_base._Base):
             new_obj.thermal_bridges[tb_k] = tb_v.duplicate()
         new_obj.summer_ventilation = self.summer_ventilation.duplicate()
         new_obj.wind_exposure_type = PhWindExposureType(self.wind_exposure_type.value)
+        new_obj.is_certified = self.is_certified
         return new_obj
 
     def duplicate(self):
