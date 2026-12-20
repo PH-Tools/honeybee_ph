@@ -206,7 +206,6 @@ class SummerVentilation(_base._Base):
         # type: () -> SummerVentilation
         obj = SummerVentilation()
         obj.set_base_attrs_from_source(self)
-        obj.user_data = self.user_data
         obj.summer_bypass_mode = PhVentilationSummerBypassMode(self.summer_bypass_mode.value)
         obj.ventilation_system_ach = self.ventilation_system_ach
         obj.daytime_extract_system_ach = self.daytime_extract_system_ach
@@ -277,7 +276,6 @@ class SetPoints(_base._Base):
         obj.winter = self.winter
         obj.summer = self.summer
         obj.mechanical_cooling = self.mechanical_cooling
-        obj.user_data = self.user_data
 
         return obj
 
