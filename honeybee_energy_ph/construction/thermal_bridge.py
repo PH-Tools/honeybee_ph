@@ -57,6 +57,7 @@ class PhThermalBridgeType(enumerables.CustomEnum):
         "16-Perimeter",
         "17-FS/BC",
     ]
+    _placeholders = ("",)
 
     def __init__(self, _value=15, _index_offset=0):
         # type: (Union[str, int], int) -> None

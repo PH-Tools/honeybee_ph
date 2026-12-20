@@ -228,3 +228,27 @@ def test_foundation_subclasses_duplicate_have_their_own_foundation_type(cls, exp
 
     assert f1.foundation_type.number == expected_number
     assert f2.foundation_type.number == 5
+
+
+@pytest.mark.parametrize(
+    "cls",
+    [
+        foundations.PhFoundation,
+        foundations.PhHeatedBasement,
+        foundations.PhUnheatedBasement,
+        foundations.PhSlabOnGrade,
+        foundations.PhVentedCrawlspace,
+    ],
+)
+def test_foundation_duplicate_does_not_alias_user_data(cls):
+    f1 = cls()
+    f1.user_data["k"] = 1
+    f2 = f1.duplicate()
+
+    assert f1.user_data is not f2.user_data
+
+    f2.user_data["k"] = 2
+    f2.user_data["extra"] = "only_on_duplicate"
+
+    assert f1.user_data == {"k": 1}
+    assert f2.user_data == {"k": 2, "extra": "only_on_duplicate"}

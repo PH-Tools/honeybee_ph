@@ -6,6 +6,7 @@ from ladybug_geometry.geometry3d.pointvector import Point3D, Vector3D
 from ladybug_geometry.geometry3d.polyline import LineSegment3D
 
 from honeybee_energy_ph.construction import thermal_bridge
+from honeybee_ph_utils.enumerables import ValueNotAllowedError
 
 
 def test_default_PhThermalBridge():
@@ -104,6 +105,57 @@ def test_PhThermalBridgeType_15_from_full_str():
     t = thermal_bridge.PhThermalBridgeType("15-AMBIENT")
     assert t.number == 15
     assert t.value == "15-AMBIENT"
+
+
+@pytest.mark.parametrize(
+    "invalid",
+    list(range(15)) + ["0", "14", " 7 ", 0.0, 14.0, ""],
+)
+def test_PhThermalBridgeType_rejects_placeholders_on_init(invalid):
+    with pytest.raises(ValueNotAllowedError) as exc_info:
+        thermal_bridge.PhThermalBridgeType(invalid)
+
+    msg = str(exc_info.value)
+    assert "''" not in msg
+    assert "Valid input: ['15-Ambient', '16-Perimeter', '17-FS/BC']" in msg
+
+
+@pytest.mark.parametrize(
+    "invalid",
+    [0, 1, 14, "0", "14", " 7 ", 0.0, 14.0, ""],
+)
+def test_PhThermalBridgeType_rejects_placeholders_on_value_mutation(invalid):
+    tb_type = thermal_bridge.PhThermalBridgeType("16-Perimeter")
+
+    with pytest.raises(ValueNotAllowedError) as exc_info:
+        tb_type.value = invalid
+
+    assert tb_type.value == "16-PERIMETER"
+    assert tb_type.number == 16
+    assert "Valid input: ['15-Ambient', '16-Perimeter', '17-FS/BC']" in str(exc_info.value)
+
+
+@pytest.mark.parametrize(
+    "raw_value, expected_value, expected_number",
+    [
+        (15, "15-AMBIENT", 15),
+        (16, "16-PERIMETER", 16),
+        (17, "17-FS/BC", 17),
+        ("15-Ambient", "15-AMBIENT", 15),
+        ("16-Perimeter", "16-PERIMETER", 16),
+        ("17-FS/BC", "17-FS/BC", 17),
+    ],
+)
+def test_PhThermalBridgeType_accepts_valid_values_and_round_trips(raw_value, expected_value, expected_number):
+    tb_type = thermal_bridge.PhThermalBridgeType(15)
+    tb_type.value = raw_value
+    assert tb_type.value == expected_value
+    assert tb_type.number == expected_number
+
+    restored = thermal_bridge.PhThermalBridgeType.from_dict(tb_type.to_dict())
+    assert restored == tb_type
+    assert restored.value == expected_value
+    assert restored.number == expected_number
 
 
 # ---

@@ -77,6 +77,16 @@ def test_specific_heat_capacity_enum_accepts_valid_value_mutation():
     assert shc.number == 6
 
 
+def test_specific_heat_capacity_enum_error_omits_placeholder_slots():
+    with pytest.raises(enumerables.ValueNotAllowedError) as exc_info:
+        room.PhSpecificHeatCapacity(4)
+
+    msg = str(exc_info.value)
+    assert "'4'" not in msg
+    assert "'5'" not in msg
+    assert "Valid input: ['1-LIGHTWEIGHT', '2-MIXED', '3-MASSIVE', '6-USER_DEFINED']" in msg
+
+
 def test_specific_heat_capacity_enum_number_property():
     """Test that PhSpecificHeatCapacity.number returns the correct numeric index."""
     shc1 = room.PhSpecificHeatCapacity("1-LIGHTWEIGHT")

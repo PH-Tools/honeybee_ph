@@ -98,19 +98,11 @@ class PhiusBuildingUseType(enumerables.CustomEnum):
         "6-OTHER",
         "7-UNDEFINED/UNFINISHED",
     ]
+    _placeholders = ("",)
 
     def __init__(self, _value=1):
         # type: (Union[str, int]) -> None
         super(PhiusBuildingUseType, self).__init__(_value)
-
-    @enumerables.CustomEnum.value.setter
-    def value(self, _in):
-        # type: (Union[str, int]) -> None
-        previous = self._value
-        enumerables.CustomEnum.value.fset(self, _in)
-        if self._value == "":
-            self._value = previous
-            raise enumerables.ValueNotAllowedError(_in, self)
 
 
 class PhiusBuildingStatus(enumerables.CustomEnum):

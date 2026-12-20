@@ -129,3 +129,15 @@ def test_building_use_type_accepts_valid_value_mutation():
 
     assert use_type.value == "5-SCHOOL"
     assert use_type.number == 5
+
+
+def test_building_use_type_error_omits_placeholder_slots():
+    with pytest.raises(ValueNotAllowedError) as exc_info:
+        honeybee_ph.phius.PhiusBuildingUseType(2)
+
+    msg = str(exc_info.value)
+    assert "''" not in msg
+    assert (
+        "Valid input: ['1-RESIDENTIAL', '4-OFFICE/ADMINISTRATIVE BUILDING', "
+        "'5-SCHOOL', '6-OTHER', '7-UNDEFINED/UNFINISHED']"
+    ) in msg
