@@ -1,5 +1,6 @@
 import warnings
 
+import pytest
 from ladybug_geometry.geometry3d import LineSegment3D, Point3D
 
 from honeybee_energy_ph.construction.thermal_bridge import PhThermalBridge
@@ -543,3 +544,62 @@ def test_bldg_segment_is_certified_round_trip_duplicate_and_move():
 
         moved = seg.move(Point3D(1, 0, 0))
         assert moved.is_certified is value
+
+
+@pytest.mark.parametrize(
+    "omitted_keys",
+    [
+        ("source_energy_factors",),
+        ("co2e_factors",),
+        ("source_energy_factors", "co2e_factors"),
+    ],
+)
+def test_bldg_segment_from_dict_omitted_factors_preserves_defaults(omitted_keys):
+    seg = BldgSegment()
+    seg.source_energy_factors.add_factor(Factor("ELECTRICITY", 2.8, "KWH/KWH"))
+    seg.co2e_factors.add_factor(Factor("ELECTRICITY", 400.0, "G/KWH"))
+
+    d = seg.to_dict()
+    for key in omitted_keys:
+        del d[key]
+
+    restored = BldgSegment.from_dict(d)
+
+    if "source_energy_factors" in omitted_keys:
+        assert restored.source_energy_factors.factors == []
+        assert restored.source_energy_factors.name == "Source_Energy"
+    else:
+        assert restored.source_energy_factors.get_factor("ELECTRICITY").value == 2.8
+
+    if "co2e_factors" in omitted_keys:
+        assert restored.co2e_factors.factors == []
+        assert restored.co2e_factors.name == "CO2"
+    else:
+        assert restored.co2e_factors.get_factor("ELECTRICITY").value == 400.0
+
+    round_tripped = restored.to_dict()
+    for key in omitted_keys:
+        assert round_tripped[key] == {"factors": []}
+
+
+@pytest.mark.parametrize(
+    "none_keys",
+    [
+        ("source_energy_factors",),
+        ("co2e_factors",),
+        ("source_energy_factors", "co2e_factors"),
+    ],
+)
+def test_bldg_segment_from_dict_none_factors_preserves_defaults(none_keys):
+    d = BldgSegment().to_dict()
+    for key in none_keys:
+        d[key] = None
+
+    restored = BldgSegment.from_dict(d)
+
+    if "source_energy_factors" in none_keys:
+        assert restored.source_energy_factors.factors == []
+        assert restored.source_energy_factors.name == "Source_Energy"
+    if "co2e_factors" in none_keys:
+        assert restored.co2e_factors.factors == []
+        assert restored.co2e_factors.name == "CO2"

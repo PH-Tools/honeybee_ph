@@ -169,7 +169,7 @@ class FactorCollection(_base._Base):
         # type: (dict) -> FactorCollection
         new_obj = cls()
 
-        for factor_dict in _input_dict["factors"]:
+        for factor_dict in _input_dict.get("factors") or []:
             new_obj.factors.append(Factor.from_dict(factor_dict))
 
         return new_obj
