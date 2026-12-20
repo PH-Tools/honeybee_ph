@@ -52,6 +52,31 @@ def test_specific_heat_capacity_enum_invalid_values():
             room.PhSpecificHeatCapacity(value)
 
 
+@pytest.mark.parametrize("invalid", [4, 5, "4", "5", " 4 ", " 5 ", 4.0, 5.0])
+def test_specific_heat_capacity_enum_rejects_placeholders_on_init(invalid):
+    with pytest.raises(enumerables.ValueNotAllowedError):
+        room.PhSpecificHeatCapacity(invalid)
+
+
+@pytest.mark.parametrize("invalid", [4, 5, "4", "5", " 4 ", " 5 ", 4.0, 5.0])
+def test_specific_heat_capacity_enum_rejects_placeholders_on_value_mutation(invalid):
+    shc = room.PhSpecificHeatCapacity("3-MASSIVE")
+
+    with pytest.raises(enumerables.ValueNotAllowedError):
+        shc.value = invalid
+
+    assert shc.value == "3-MASSIVE"
+    assert shc.number == 3
+
+
+def test_specific_heat_capacity_enum_accepts_valid_value_mutation():
+    shc = room.PhSpecificHeatCapacity(1)
+    shc.value = 6
+
+    assert shc.value == "6-USER_DEFINED"
+    assert shc.number == 6
+
+
 def test_specific_heat_capacity_enum_number_property():
     """Test that PhSpecificHeatCapacity.number returns the correct numeric index."""
     shc1 = room.PhSpecificHeatCapacity("1-LIGHTWEIGHT")

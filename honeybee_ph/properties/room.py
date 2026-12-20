@@ -65,12 +65,16 @@ class PhSpecificHeatCapacity(enumerables.CustomEnum):
 
     def __init__(self, _value=1):
         # type: (Union[str, int]) -> None
-        if _value == 4 or _value == 5:
-            raise enumerables.ValueNotAllowedError(
-                _in=_value,
-                _enum=self,
-            )
         super(PhSpecificHeatCapacity, self).__init__(_value)
+
+    @enumerables.CustomEnum.value.setter
+    def value(self, _in):
+        # type: (Union[str, int]) -> None
+        previous = self._value
+        enumerables.CustomEnum.value.fset(self, _in)
+        if self._value in ("4", "5"):
+            self._value = previous
+            raise enumerables.ValueNotAllowedError(_in, self)
 
 
 # -----------------------------------------------------------------------------

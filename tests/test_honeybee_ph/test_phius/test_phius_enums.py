@@ -104,3 +104,28 @@ def test_bldg_type_serialization():
     new_obj = honeybee_ph.phius.PhiusBuildingType.from_dict(d)
 
     assert new_obj.to_dict() == d
+
+
+@pytest.mark.parametrize("invalid", [2, 3, "2", "3", " 2 ", 2.0, 3.0, ""])
+def test_building_use_type_rejects_placeholders_on_init(invalid):
+    with pytest.raises(ValueNotAllowedError):
+        honeybee_ph.phius.PhiusBuildingUseType(invalid)
+
+
+@pytest.mark.parametrize("invalid", [2, 3, "2", "3", " 2 ", 2.0, 3.0, ""])
+def test_building_use_type_rejects_placeholders_on_value_mutation(invalid):
+    use_type = honeybee_ph.phius.PhiusBuildingUseType("4-OFFICE/ADMINISTRATIVE BUILDING")
+
+    with pytest.raises(ValueNotAllowedError):
+        use_type.value = invalid
+
+    assert use_type.value == "4-OFFICE/ADMINISTRATIVE BUILDING"
+    assert use_type.number == 4
+
+
+def test_building_use_type_accepts_valid_value_mutation():
+    use_type = honeybee_ph.phius.PhiusBuildingUseType(1)
+    use_type.value = 5
+
+    assert use_type.value == "5-SCHOOL"
+    assert use_type.number == 5

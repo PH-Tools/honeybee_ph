@@ -188,7 +188,7 @@ class PhHvacPipeSegment(_base._PhHVACBase):
         new_obj.insulation_thickness_mm = self.insulation_thickness_mm
         new_obj.insulation_conductivity = self.insulation_conductivity
         new_obj.insulation_reflective = self.insulation_reflective
-        new_obj.insulation_quality = self.insulation_quality
+        new_obj.insulation_quality = copy(self.insulation_quality)
         new_obj.daily_period = self.daily_period
         new_obj.water_temp_c = self.water_temp_c
         new_obj.identifier = self.identifier

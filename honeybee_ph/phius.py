@@ -103,9 +103,14 @@ class PhiusBuildingUseType(enumerables.CustomEnum):
         # type: (Union[str, int]) -> None
         super(PhiusBuildingUseType, self).__init__(_value)
 
-        # Quick double check cus' the numbering here is so stupid
-        if self.value == "":
-            raise Exception("Error: WUFI's '_building_use_type' numbering is weird. Check the 'inputs' value is valid?")
+    @enumerables.CustomEnum.value.setter
+    def value(self, _in):
+        # type: (Union[str, int]) -> None
+        previous = self._value
+        enumerables.CustomEnum.value.fset(self, _in)
+        if self._value == "":
+            self._value = previous
+            raise enumerables.ValueNotAllowedError(_in, self)
 
 
 class PhiusBuildingStatus(enumerables.CustomEnum):
