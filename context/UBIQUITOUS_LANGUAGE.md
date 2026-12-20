@@ -143,6 +143,7 @@ from how the modeler chose to split Rooms. See [decision 0002](decisions/0002-dw
 | **Building Use Type** | The occupancy classification driving certification criteria (residential, school, office, and so on). | occupancy, program, category |
 | **Building Type** | Whether the project is new construction, retrofit, or mixed. | project type, scope |
 | **Building Status** | Whether the project is in planning, construction, or complete. | phase, stage |
+| **Certification Scope** | Whether a Building Segment is included in Passive House certification (`BldgSegment.is_certified`: `True` in scope, `False` conditioned non-certified, `None` unspecified legacy default). Distinct from Certification Program selection and certification outcome. | certified status, building scope |
 
 ---
 
