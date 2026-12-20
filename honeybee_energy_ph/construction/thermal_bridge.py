@@ -57,10 +57,21 @@ class PhThermalBridgeType(enumerables.CustomEnum):
         "16-Perimeter",
         "17-FS/BC",
     ]
+    _placeholders = ("",)
 
     def __init__(self, _value=15, _index_offset=0):
         # type: (Union[str, int], int) -> None
         super(PhThermalBridgeType, self).__init__(_value, _index_offset)
+
+    @classmethod
+    def from_dict(cls, _dict):
+        # type: (dict[str, Any]) -> PhThermalBridgeType
+        # -- Older releases allowed unguarded placeholder slots (0-14 / "") to
+        # -- serialize as {"value": ""}; fall back to the default 15-Ambient on load.
+        raw_value = _dict.get("value", "")
+        if raw_value == "":
+            return cls(15)
+        return cls(raw_value)
 
 
 class PhThermalBridge(_base._Base):

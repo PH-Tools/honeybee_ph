@@ -245,6 +245,8 @@ class EnumProperty(object):
         self.phpp_version = _phpp_version
         self.enum = self._create_enum_class()
         self.enum.allowed = self.allowed_inputs[self.attribute_name][self.phpp_version]
+        if "_" in self.enum.allowed:
+            self.enum._placeholders = ("_",)
 
     def _create_enum_class(self):
         # type: () -> Type[enumerables.CustomEnum]
@@ -268,10 +270,6 @@ class EnumProperty(object):
             return
 
         new_value = self.enum(value)
-        if new_value.value == "_":
-            msg = "Error: Input value: '{}' for '{}' is not allowed. Check inputs.".format(value, self.attribute_name)
-            raise Exception(msg)
-
         instance.__dict__[self.attribute_name] = new_value
 
     def __get__(self, instance, owner):

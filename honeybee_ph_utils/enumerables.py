@@ -7,7 +7,7 @@ import math
 import numbers
 
 try:
-    from typing import Any, Optional, Union
+    from typing import Any, List, Optional, Tuple, Union
 except ImportError:
     pass  # IronPython
 
@@ -42,8 +42,9 @@ class ValueNotAllowedError(Exception):
     """
 
     def __init__(self, _in, _enum):
+        valid_values = _enum.valid_allowed if hasattr(_enum, "valid_allowed") else _enum.allowed
         self.message = "Value: {} not allowed for enum {}.\nValid input: {} ".format(
-            str(_in), _enum.__class__.__name__, _enum.allowed
+            str(_in), _enum.__class__.__name__, valid_values
         )
         super(ValueNotAllowedError, self).__init__(self.message)
 
@@ -79,6 +80,7 @@ class CustomEnum(object):
     """
 
     allowed = []  # type: list[str]
+    _placeholders = ()  # type: Tuple[str, ...]
 
     def __init__(self, _value="", _index_offset=-1):
         # type: (Union[str, int], int) -> None
@@ -96,6 +98,20 @@ class CustomEnum(object):
         return [_.upper() for _ in self.allowed]
 
     @property
+    def _placeholders_upper(self):
+        # type: () -> Tuple[str, ...]
+        return tuple(_.upper() for _ in self._placeholders)
+
+    @property
+    def valid_allowed(self):
+        # type: () -> List[str]
+        """Allowed values excluding any reserved index-padding placeholders."""
+        placeholders = self._placeholders_upper
+        if not placeholders:
+            return list(self.allowed)
+        return [_ for _ in self.allowed if _.upper() not in placeholders]
+
+    @property
     def value(self):
         # type: () -> str
         """The current enum value as an uppercase string."""
@@ -108,13 +124,17 @@ class CustomEnum(object):
         integer is passed in, will attempt to find the corresponding value from the
         allowed-values list (1-based, ie: user-input '1' -> self.allowed.index(0) ).
 
-        Only whole numbers that land inside the list are accepted. Bools, fractions,
-        and numbers outside the list (including 0 and negatives with the default
-        offset) raise ValueNotAllowedError.
+        Only whole numbers that land on a non-placeholder entry inside the list
+        are accepted. Bools, fractions, placeholder entries, and numbers outside
+        the list (including 0 and negatives with the default offset) raise
+        ValueNotAllowedError without mutating the current value.
         """
-
-        if str(_in).upper() in self.allowed_upper:
-            self._value = str(_in).upper()
+        placeholders = self._placeholders_upper
+        candidate = str(_in).upper()
+        if candidate in self.allowed_upper:
+            if candidate in placeholders:
+                raise ValueNotAllowedError(_in, self)
+            self._value = candidate
             return
 
         number = _exact_int(_in)
@@ -125,7 +145,11 @@ class CustomEnum(object):
         index = number + self.index_offset
         if not 0 <= index < len(self.allowed_upper):
             raise ValueNotAllowedError(_in, self)
-        self._value = self.allowed_upper[index]
+
+        candidate = self.allowed_upper[index]
+        if candidate in placeholders:
+            raise ValueNotAllowedError(_in, self)
+        self._value = candidate
 
     @property
     def number(self):

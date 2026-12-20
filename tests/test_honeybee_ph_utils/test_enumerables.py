@@ -66,3 +66,37 @@ def test_existing_offset_zero_enums_unchanged():
     assert PhHvacHotWaterTankType(0).value == "0-NO STORAGE TANK"
     with pytest.raises(ValueNotAllowedError):
         PhThermalBridgeType(-1)
+
+
+class _WithPlaceholders(CustomEnum):
+    allowed = ["1-A", "", "_", "4-D"]
+    _placeholders = ("", "_")
+
+    def __init__(self, _value=1):
+        super(_WithPlaceholders, self).__init__(_value)
+
+
+@pytest.mark.parametrize("invalid", [2, 3, "2", "3", " 2 ", 2.0, 3.0, "", "_"])
+def test_placeholder_slots_rejected_on_init_and_mutation(invalid):
+    with pytest.raises(ValueNotAllowedError) as exc_info:
+        _WithPlaceholders(invalid)
+
+    assert "Valid input: ['1-A', '4-D']" in str(exc_info.value)
+
+    obj = _WithPlaceholders(4)
+    with pytest.raises(ValueNotAllowedError) as exc_info:
+        obj.value = invalid
+
+    assert obj.value == "4-D"
+    assert obj.number == 4
+    assert "Valid input: ['1-A', '4-D']" in str(exc_info.value)
+
+
+def test_valid_allowed_preserves_non_placeholder_enums():
+    obj = _OneBased(1)
+    assert obj.valid_allowed == ["1-A", "2-B", "3-C"]
+
+    with pytest.raises(ValueNotAllowedError) as exc_info:
+        _OneBased(99)
+
+    assert "Valid input: ['1-A', '2-B', '3-C']" in str(exc_info.value)

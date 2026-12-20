@@ -3,6 +3,7 @@ from ladybug_geometry.geometry3d.plane import Plane
 from ladybug_geometry.geometry3d.pointvector import Point3D, Vector3D
 
 from honeybee_ph import phi
+from honeybee_ph_utils.enumerables import ValueNotAllowedError
 
 
 def test_phi_cert():
@@ -233,3 +234,57 @@ def test_phi_cert_from_unrecognized_dict_raises(bad):
     # -- Only a dict carrying the pre-v1.3.2 '_<setting>' keys takes the legacy path
     with pytest.raises(KeyError):
         phi.PhiCertification.from_dict(bad)
+
+
+@pytest.mark.parametrize(
+    "settings_cls, attr_name, placeholder_slots",
+    [
+        (phi.PHPPSettings9, "building_use_type", [1, 9, 13, 19, "1", " 13 ", 9.0, "_"]),
+        (phi.PHPPSettings10, "building_use_type", [1, 9, 11, 13, 19, "11", " 1 ", 11.0, "_"]),
+        (phi.PHPPSettings10, "certification_type", [1, 9, 11, 20, 23, 31, 39, "11", " 20 ", 1.0, "_"]),
+        (phi.PHPPSettings10, "certification_class", [1, 9, 12, 19, 21, 29, "12", " 21 ", 12.0, "_"]),
+    ],
+)
+def test_phi_dynamic_enums_reject_placeholders_on_init_and_mutation(settings_cls, attr_name, placeholder_slots):
+    settings = settings_cls()
+    enum_obj = getattr(settings, attr_name)
+    enum_cls = type(enum_obj)
+    starting_value = enum_obj.value
+    starting_number = enum_obj.number
+
+    for invalid in placeholder_slots:
+        with pytest.raises(ValueNotAllowedError) as init_exc:
+            enum_cls(invalid)
+        assert "'_'" not in str(init_exc.value)
+
+        with pytest.raises(ValueNotAllowedError) as mutate_exc:
+            enum_obj.value = invalid
+        assert "'_'" not in str(mutate_exc.value)
+        assert enum_obj.value == starting_value
+        assert enum_obj.number == starting_number
+
+        with pytest.raises(ValueNotAllowedError) as desc_exc:
+            setattr(settings, attr_name, invalid)
+        assert "'_'" not in str(desc_exc.value)
+        assert getattr(settings, attr_name).value == starting_value
+
+
+@pytest.mark.parametrize(
+    "phpp_version, attr_name, valid_number, expected_value",
+    [
+        (9, "building_use_type", 21, "21-SCHOOL"),
+        (10, "building_use_type", 20, "20-NON-RES BUILDING: OFFICE/ADMINISTRATION"),
+        (10, "certification_type", 22, "22-ENERPHIT (ENERGY DEMAND METHOD)"),
+        (10, "certification_class", 30, "30-PREMIUM | PER (RENEWABLE)"),
+    ],
+)
+def test_phi_dynamic_enums_accept_valid_values_and_round_trip(phpp_version, attr_name, valid_number, expected_value):
+    cert = phi.PhiCertification(phpp_version=phpp_version)
+    setattr(cert.attributes, attr_name, valid_number)
+    assert getattr(cert.attributes, attr_name).value == expected_value
+    assert getattr(cert.attributes, attr_name).number == valid_number
+
+    restored = phi.PhiCertification.from_dict(cert.to_dict())
+    assert getattr(restored.attributes, attr_name).value == expected_value
+    assert getattr(restored.attributes, attr_name).number == valid_number
+    assert restored.to_dict() == cert.to_dict()
