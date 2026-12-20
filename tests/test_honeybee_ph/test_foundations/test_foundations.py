@@ -388,3 +388,8 @@ def test_foundation_base_attrs_from_dict_legacy_helper_handles_none_and_user_dat
     assert f.identifier != "None"
     assert f.display_name == f.identifier
     assert f.user_data == {"k": "v"}
+
+    # -- Partial update omitting user_data preserves existing foundation metadata
+    f.base_attrs_from_dict(f, {"floor_slab_area_m2": 123.0})
+    assert f.floor_slab_area_m2 == 123.0
+    assert f.user_data == {"k": "v"}

@@ -133,7 +133,10 @@ class PhFoundation(_base._Base):
         --------
             * None
         """
+        existing_user_data = _obj.user_data
         _obj.set_base_attrs_from_dict(_input_dict)
+        if "user_data" not in _input_dict and existing_user_data is not None:
+            _obj.user_data = existing_user_data
         for attr_name in vars(self).keys():
             try:
                 # Strip off underscore so it uses the property setters

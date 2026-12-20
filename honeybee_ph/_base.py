@@ -96,21 +96,23 @@ class _Base(object):
         --------
             * _Base: This object (self), with base attributes updated.
         """
+        user_data = _input_dict.get("user_data")
+        if user_data is None:
+            next_user_data = {}
+        elif isinstance(user_data, dict):
+            next_user_data = copy(user_data)
+        else:
+            raise ValueError(
+                "Expected dict or None for 'user_data'. Got: {!r} ({}).".format(user_data, type(user_data).__name__)
+            )
+
         display_name_tracks_identifier = display_name_key is not None and self._display_name == self.identifier
 
         identifier = _input_dict.get("identifier")
         if identifier is not None:
             self.identifier = identifier
 
-        user_data = _input_dict.get("user_data")
-        if user_data is None:
-            self.user_data = {}
-        elif isinstance(user_data, dict):
-            self.user_data = copy(user_data)
-        else:
-            raise ValueError(
-                "Expected dict or None for 'user_data'. Got: {!r} ({}).".format(user_data, type(user_data).__name__)
-            )
+        self.user_data = next_user_data
 
         if display_name_key is not None:
             display_name = _input_dict.get(display_name_key)

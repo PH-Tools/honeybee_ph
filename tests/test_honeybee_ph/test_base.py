@@ -123,15 +123,31 @@ def test_set_base_attrs_from_dict_skips_display_name_when_key_is_none():
 
 
 def test_set_base_attrs_from_dict_shallow_copies_user_data_and_rejects_non_dict():
-    source_user_data = {"k": "v"}
+    nested = [1, 2]
+    source_user_data = {"k": "v", "nested": nested}
     obj = _Base()
     obj.set_base_attrs_from_dict({"user_data": source_user_data})
 
-    assert obj.user_data == {"k": "v"}
+    assert obj.user_data == {"k": "v", "nested": [1, 2]}
     assert obj.user_data is not source_user_data
+    assert obj.user_data["nested"] is nested
     source_user_data["k"] = "mutated"
-    assert obj.user_data == {"k": "v"}
+    assert obj.user_data["k"] == "v"
 
     for bad_user_data in ("not-a-dict", ["a"], 42):
+        target = _Base()
+        original_id = target.identifier
+        target.user_data["keep"] = True
         with pytest.raises(ValueError):
-            _Base().set_base_attrs_from_dict({"user_data": bad_user_data})
+            target.set_base_attrs_from_dict({"identifier": "should-not-stick", "user_data": bad_user_data})
+        assert target.identifier == original_id
+        assert target.display_name == original_id
+        assert target.user_data == {"keep": True}
+
+    retry_target = _Base()
+    with pytest.raises(ValueError):
+        retry_target.set_base_attrs_from_dict({"identifier": "retry-id", "user_data": []})
+    retry_target.set_base_attrs_from_dict({"identifier": "retry-id", "user_data": {}})
+    assert retry_target.identifier == "retry-id"
+    assert retry_target.display_name == "retry-id"
+    assert retry_target.user_data == {}
