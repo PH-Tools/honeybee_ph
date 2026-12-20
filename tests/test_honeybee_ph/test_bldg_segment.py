@@ -447,3 +447,38 @@ def test_bldg_segment_from_dict_ignores_legacy_average_occupants():
         seg = BldgSegment.from_dict(d)
         assert not hasattr(seg, "average_occupants")
         assert "average_occupants" not in seg.to_dict()
+
+
+# -- Certification scope -------------------------------------------------------
+
+
+def test_bldg_segment_is_certified_default_and_legacy_missing():
+    seg = BldgSegment()
+    assert seg.is_certified is None
+
+    legacy_dict = seg.to_dict()
+    assert "is_certified" in legacy_dict
+    assert legacy_dict["is_certified"] is None
+    del legacy_dict["is_certified"]
+
+    restored = BldgSegment.from_dict(legacy_dict)
+    assert restored.is_certified is None
+
+
+def test_bldg_segment_is_certified_round_trip_duplicate_and_move():
+    for value in (None, True, False):
+        seg = BldgSegment()
+        seg.is_certified = value
+
+        data = seg.to_dict()
+        assert data["is_certified"] is value
+        restored = BldgSegment.from_dict(data)
+        assert restored.is_certified is value
+        assert restored.to_dict() == data
+
+        copied = seg.duplicate()
+        assert copied.is_certified is value
+        assert copied.to_dict() == data
+
+        moved = seg.move(Point3D(1, 0, 0))
+        assert moved.is_certified is value
