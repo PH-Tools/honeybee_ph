@@ -1,3 +1,5 @@
+import pytest
+
 from honeybee_ph import foundations
 
 
@@ -205,3 +207,24 @@ def test_slab_on_grade_duplicate_has_its_own_insulation_position():
 
     assert f1.perim_insulation_position.number == 3
     assert f2.perim_insulation_position.number == 2
+
+
+@pytest.mark.parametrize(
+    "cls, expected_number",
+    [
+        (foundations.PhHeatedBasement, 1),
+        (foundations.PhUnheatedBasement, 2),
+        (foundations.PhSlabOnGrade, 3),
+        (foundations.PhVentedCrawlspace, 4),
+    ],
+)
+def test_foundation_subclasses_duplicate_have_their_own_foundation_type(cls, expected_number):
+    f1 = cls()
+    f2 = f1.duplicate()
+
+    assert f1.foundation_type is not f2.foundation_type
+
+    f2.foundation_type.value = 5
+
+    assert f1.foundation_type.number == expected_number
+    assert f2.foundation_type.number == 5

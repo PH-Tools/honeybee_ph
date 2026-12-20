@@ -99,7 +99,7 @@ class PhHvacHotWaterTank(_base._PhHVACBase):
         new_obj.identifier = self.identifier
         new_obj.user_data = copy(self.user_data)
         new_obj.quantity = self.quantity
-        new_obj._tank_type = self._tank_type
+        new_obj._tank_type = copy(self._tank_type)
         new_obj.in_conditioned_space = self.in_conditioned_space
         new_obj.solar_connection = self.solar_connection
         new_obj.solar_losses = self.solar_losses

@@ -192,7 +192,7 @@ class PhHeatedBasement(PhFoundation):
         obj.display_name = self.display_name
         obj.identifier = self.identifier
         obj.user_data = self.user_data
-        obj.foundation_type = self.foundation_type
+        obj.foundation_type = copy(self.foundation_type)
         obj.floor_slab_area_m2 = self.floor_slab_area_m2
         obj.floor_slab_u_value = self.floor_slab_u_value
         obj.floor_slab_exposed_perimeter_m = self.floor_slab_exposed_perimeter_m
@@ -273,7 +273,7 @@ class PhUnheatedBasement(PhFoundation):
         obj.display_name = self.display_name
         obj.identifier = self.identifier
         obj.user_data = self.user_data
-        obj.foundation_type = self.foundation_type
+        obj.foundation_type = copy(self.foundation_type)
         obj.floor_ceiling_area_m2 = self.floor_ceiling_area_m2
         obj.ceiling_u_value = self.ceiling_u_value
         obj.floor_slab_exposed_perimeter_m = self.floor_slab_exposed_perimeter_m
@@ -381,7 +381,7 @@ class PhSlabOnGrade(PhFoundation):
         obj.display_name = self.display_name
         obj.identifier = self.identifier
         obj.user_data = self.user_data
-        obj.foundation_type = self.foundation_type
+        obj.foundation_type = copy(self.foundation_type)
         obj.floor_slab_area_m2 = self.floor_slab_area_m2
         obj.floor_slab_u_value = self.floor_slab_u_value
         obj.floor_slab_exposed_perimeter_m = self.floor_slab_exposed_perimeter_m
@@ -481,7 +481,7 @@ class PhVentedCrawlspace(PhFoundation):
         obj.display_name = self.display_name
         obj.identifier = self.identifier
         obj.user_data = self.user_data
-        obj.foundation_type = self.foundation_type
+        obj.foundation_type = copy(self.foundation_type)
         obj.crawlspace_floor_slab_area_m2 = self.crawlspace_floor_slab_area_m2
         obj.ceiling_above_crawlspace_u_value = self.ceiling_above_crawlspace_u_value
         obj.crawlspace_floor_exposed_perimeter_m = self.crawlspace_floor_exposed_perimeter_m

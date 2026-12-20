@@ -42,6 +42,23 @@ def test_scale_PhPipeSegment():
     assert pipe2.insulation_thickness_mm == 1.0
 
 
+def test_pipe_segment_duplicate_has_its_own_enums():
+    geom = LineSegment3D(Point3D(0, 0, 0), Vector3D(0, 0, 10))
+    seg1 = hot_water_piping.PhHvacPipeSegment(geom)
+    seg2 = seg1.duplicate()
+
+    assert seg1.insulation_quality is not seg2.insulation_quality
+    assert seg1.material is not seg2.material
+
+    seg2.insulation_quality.value = 3
+    seg2.material.value = 6
+
+    assert seg1.insulation_quality.number == 1
+    assert seg2.insulation_quality.number == 3
+    assert seg1.material.number == 2
+    assert seg2.material.number == 6
+
+
 # -- Element
 
 
