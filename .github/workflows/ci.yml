@@ -42,9 +42,34 @@ jobs:
           pip install uv
           uv lock --check
 
+  downstream-gh-smoke:
+    name: Downstream GH Smoke Tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          path: honeybee_ph
+      - uses: actions/checkout@v6
+        with:
+          repository: PH-Tools/honeybee_grasshopper_ph
+          path: honeybee_grasshopper_ph
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.10"
+      - name: Install downstream runtime and PR honeybee-ph
+        run: |
+          pip install -r honeybee_grasshopper_ph/requirements.txt honeybee-radiance "git+https://github.com/PH-Tools/PH_GH_Component_IO.git" pytest
+          pip install -e ./honeybee_ph
+      - name: Verify PR honeybee_ph is active
+        run: |
+          python -c "import os, honeybee_ph; expected = os.path.realpath('honeybee_ph/honeybee_ph'); actual = os.path.realpath(os.path.dirname(honeybee_ph.__file__)); print('honeybee_ph:', actual); assert actual == expected, f'{actual} != {expected}'"
+      - name: Run honeybee_grasshopper_ph tests
+        working-directory: honeybee_grasshopper_ph
+        run: python -m pytest tests/
+
   bump-and-release:
     name: Bump version and publish
-    needs: [test, lint]
+    needs: [test, lint, downstream-gh-smoke]
     if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
     environment: pypi

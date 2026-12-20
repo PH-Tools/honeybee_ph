@@ -54,7 +54,7 @@ Dev extras (`[project.optional-dependencies] dev`): `black`, `coverage`, `pytest
 
 ## CI
 
-- `.github/workflows/ci.yml` — pytest + build.
+- `.github/workflows/ci.yml` — pytest + coverage, lint (`black`, `isort`, public-files check, `uv lock --check`), downstream `honeybee_grasshopper_ph` smoke tests, and PyPI release.
 - `.github/workflows/notify-hub.yml` — notifies the ph-docs hub when docs change (triggers a docs-site rebuild).
 - `.github/workflows/notify-schema-repo.yml` — notifies the schema repo.
 

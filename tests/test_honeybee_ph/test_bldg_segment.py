@@ -505,19 +505,29 @@ def test_bldg_segment_from_dict_ignores_legacy_average_occupants():
 
 def test_bldg_segment_is_certified_default_and_legacy_missing():
     seg = BldgSegment()
-    assert seg.is_certified is None
+    assert seg.is_certified is True
 
     legacy_dict = seg.to_dict()
     assert "is_certified" in legacy_dict
-    assert legacy_dict["is_certified"] is None
+    assert legacy_dict["is_certified"] is True
     del legacy_dict["is_certified"]
 
     restored = BldgSegment.from_dict(legacy_dict)
-    assert restored.is_certified is None
+    assert restored.is_certified is True
+
+
+def test_bldg_segment_is_certified_legacy_none_resolves_to_true():
+    # -- HBJSON written by v1.33.92..v1.33.99 serialized default is_certified as null
+    legacy_dict = BldgSegment().to_dict()
+    legacy_dict["is_certified"] = None
+
+    restored = BldgSegment.from_dict(legacy_dict)
+    assert restored.is_certified is True
+    assert restored.to_dict()["is_certified"] is True
 
 
 def test_bldg_segment_is_certified_round_trip_duplicate_and_move():
-    for value in (None, True, False):
+    for value in (True, False):
         seg = BldgSegment()
         seg.is_certified = value
 
