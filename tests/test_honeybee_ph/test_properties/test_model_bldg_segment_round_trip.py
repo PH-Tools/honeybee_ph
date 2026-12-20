@@ -196,6 +196,28 @@ def test_load_properties_from_dict_raises_on_conflicting_duplicate_bldg_segments
         ModelPhProperties.load_properties_from_dict(data)
 
 
+def test_model_from_dict_allows_identical_duplicate_legacy_bldg_segments():
+    """Identical duplicate legacy bldg_segments (generating fresh child UUIDs on load) must still load."""
+    model, shared_segment, _ = _model_with_shared_segment()
+    data = model.to_dict()
+
+    # -- Convert the shared segment entry to legacy format with summer_hrv_bypass_mode
+    seg_entry = next(
+        seg for seg in data["properties"]["ph"]["bldg_segments"] if seg["identifier"] == shared_segment.identifier
+    )
+    summer_vent_dict = seg_entry.pop("summer_ventilation")
+    seg_entry["summer_hrv_bypass_mode"] = summer_vent_dict["summer_bypass_mode"]
+
+    # -- Duplicate the identical legacy entry in bldg_segments
+    data["properties"]["ph"]["bldg_segments"].append(dict(seg_entry))
+
+    restored = Model.from_dict(data)
+    restored_segments = [rm.properties.ph.ph_bldg_segment for rm in restored.rooms]  # type: ignore
+    assert restored_segments[0] is restored_segments[1]
+    assert restored_segments[0].identifier == shared_segment.identifier
+    assert restored_segments[0].summer_ventilation.summer_bypass_mode.value == "4-ALWAYS"
+
+
 def test_model_properties_duplicate_same_host_does_not_relink_original_rooms():
     model, shared_segment, _ = _model_with_shared_segment()
     separate_clone = shared_segment.duplicate()

@@ -272,16 +272,21 @@ class ModelPhProperties(object):
         assert "ph" in data["properties"], "HB-Model Dictionary possesses no ModelPhProperties?"
 
         bldg_segments_ = {}  # type: Dict[str, BldgSegment]
+        bldg_segment_input_dicts_ = {}  # type: Dict[str, Dict[str, Any]]
         bldg_segment_dicts_ = {}  # type: Dict[str, Dict[str, Any]]
         for seg_dict in data["properties"]["ph"]["bldg_segments"]:
-            seg = BldgSegment.from_dict(seg_dict)
-            if seg.identifier in bldg_segments_:
-                if seg.identifier not in bldg_segment_dicts_:
-                    bldg_segment_dicts_[seg.identifier] = bldg_segments_[seg.identifier].to_dict()
-                if seg.to_dict() != bldg_segment_dicts_[seg.identifier]:
-                    raise ValueError("Conflicting BldgSegment objects share identifier {!r}.".format(seg.identifier))
+            seg_id = seg_dict.get("identifier", "")
+            if seg_id in bldg_segments_:
+                if seg_dict == bldg_segment_input_dicts_[seg_id]:
+                    continue
+                seg = BldgSegment.from_dict(seg_dict)
+                if seg_id not in bldg_segment_dicts_:
+                    bldg_segment_dicts_[seg_id] = bldg_segments_[seg_id].to_dict()
+                if seg.to_dict() != bldg_segment_dicts_[seg_id]:
+                    raise ValueError("Conflicting BldgSegment objects share identifier {!r}.".format(seg_id))
             else:
-                bldg_segments_[seg.identifier] = seg
+                bldg_segments_[seg_id] = BldgSegment.from_dict(seg_dict)
+                bldg_segment_input_dicts_[seg_id] = seg_dict
 
         # -- 'team' was added in v1.14.0: older HBJSON lacks it
         team_dict = data["properties"]["ph"].get("team", None)
