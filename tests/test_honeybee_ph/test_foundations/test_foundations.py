@@ -204,3 +204,4 @@ def test_slab_on_grade_duplicate_has_its_own_insulation_position():
     f2.perim_insulation_position.value = 2
 
     assert f1.perim_insulation_position.number == 3
+    assert f2.perim_insulation_position.number == 2

@@ -138,21 +138,22 @@ def test_scale_phius_cert():
 
 
 @pytest.mark.parametrize(
-    "name",
+    "name, new_value",
     [
-        "certification_program",
-        "building_category_type",
-        "building_use_type",
-        "building_status",
-        "building_type",
+        ("certification_program", 9),
+        ("building_category_type", 2),
+        ("building_use_type", 4),
+        ("building_status", 2),
+        ("building_type", 2),
     ],
 )
-def test_phius_cert_duplicate_has_its_own_enums(name):
+def test_phius_cert_duplicate_has_its_own_enums(name, new_value):
     original = phius.PhiusCertification()
     before = getattr(original, name).number
     copy_ = original.duplicate()
 
     enum = getattr(copy_, name)
-    enum.value = 1 if before != 1 else 2
+    enum.value = new_value
 
     assert getattr(original, name).number == before
+    assert getattr(copy_, name).number == new_value
