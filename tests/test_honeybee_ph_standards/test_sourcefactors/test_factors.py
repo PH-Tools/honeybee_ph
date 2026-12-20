@@ -35,6 +35,13 @@ def test_FactorCollection() -> None:
     assert factors.FactorCollection.from_dict(d).to_dict() == d
 
 
+def test_FactorCollection_from_dict_missing_or_none_factors() -> None:
+    for raw in ({}, {"factors": None}):
+        fc = factors.FactorCollection.from_dict(raw)
+        assert fc.factors == []
+        assert fc.to_dict() == {"factors": []}
+
+
 def test_FactorCollection_get_nonexisting_factor():
     factor_collection = factors.FactorCollection()
 

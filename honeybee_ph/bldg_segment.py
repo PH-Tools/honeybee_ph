@@ -430,8 +430,12 @@ class BldgSegment(_base._Base):
         obj.num_floor_levels = _dict.get("num_floor_levels")
         obj.num_dwelling_units = _dict.get("num_dwelling_units")
         obj.site = site.Site.from_dict(_dict.get("site", {}))
-        obj.source_energy_factors = factors.FactorCollection.from_dict(_dict.get("source_energy_factors", {}))
-        obj.co2e_factors = factors.FactorCollection.from_dict(_dict.get("co2e_factors", {}))
+        source_energy_factors_dict = _dict.get("source_energy_factors")
+        if source_energy_factors_dict:
+            obj.source_energy_factors = factors.FactorCollection.from_dict(source_energy_factors_dict)
+        co2e_factors_dict = _dict.get("co2e_factors")
+        if co2e_factors_dict:
+            obj.co2e_factors = factors.FactorCollection.from_dict(co2e_factors_dict)
         obj.phius_certification = phius.PhiusCertification.from_dict(_dict.get("phius_certification", {}))
         obj.phi_certification = phi.PhiCertification.from_dict(_dict.get("phi_certification", {}))
         obj.set_points = SetPoints.from_dict(_dict.get("set_points", {}))

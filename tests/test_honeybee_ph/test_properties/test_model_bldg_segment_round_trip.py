@@ -275,3 +275,48 @@ def test_model_duplicate_isolates_bldg_segment_factors_and_child_user_data():
     assert shared_segment.co2e_factors.factors[0].value == 400.0
     assert shared_segment.summer_ventilation.user_data == {"sv_note": "original"}
     assert shared_segment.set_points.user_data == {"sp_note": "original"}
+
+
+@pytest.mark.parametrize(
+    "omitted_keys",
+    [
+        ("source_energy_factors",),
+        ("co2e_factors",),
+        ("source_energy_factors", "co2e_factors"),
+    ],
+)
+def test_model_from_dict_omitted_bldg_segment_factors(omitted_keys):
+    model, shared_segment, _ = _model_with_shared_segment()
+    shared_segment.source_energy_factors.add_factor(Factor("ELECTRICITY", 2.8, "KWH/KWH"))
+    shared_segment.co2e_factors.add_factor(Factor("ELECTRICITY", 400.0, "G/KWH"))
+
+    data = model.to_dict()
+    for seg_dict in data["properties"]["ph"]["bldg_segments"]:
+        for key in omitted_keys:
+            del seg_dict[key]
+
+    restored = Model.from_dict(data)
+    seg_0 = restored.rooms[0].properties.ph.ph_bldg_segment  # type: ignore
+    seg_1 = restored.rooms[1].properties.ph.ph_bldg_segment  # type: ignore
+    seg_2 = restored.rooms[2].properties.ph.ph_bldg_segment  # type: ignore
+
+    assert seg_0 is seg_1
+    assert seg_0 is not seg_2
+
+    if "source_energy_factors" in omitted_keys:
+        assert seg_0.source_energy_factors.factors == []
+        assert seg_0.source_energy_factors.name == "Source_Energy"
+        assert seg_2.source_energy_factors.factors == []
+        assert seg_2.source_energy_factors.name == "Source_Energy"
+    else:
+        assert seg_0.source_energy_factors.get_factor("ELECTRICITY").value == 2.8
+
+    if "co2e_factors" in omitted_keys:
+        assert seg_0.co2e_factors.factors == []
+        assert seg_0.co2e_factors.name == "CO2"
+        assert seg_2.co2e_factors.factors == []
+        assert seg_2.co2e_factors.name == "CO2"
+    else:
+        assert seg_0.co2e_factors.get_factor("ELECTRICITY").value == 400.0
+
+    assert restored.to_dict()["properties"]["ph"]["bldg_segments"]
