@@ -310,6 +310,8 @@ class PhDivisionGrid(object):
         new_grid = cls()
         if _input_dict is None:
             return new_grid
+        if not isinstance(_input_dict, dict):
+            raise ValueError("PhDivisionGrid.from_dict expected a dict or None; got {!r}".format(_input_dict))
         new_grid.set_column_widths(_input_dict.get("column_widths", []))
         new_grid.set_row_heights(_input_dict.get("row_heights", []))
         for cell_dict in _input_dict.get("cells", []):

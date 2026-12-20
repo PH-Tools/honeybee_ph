@@ -69,7 +69,16 @@ def test_energy_material_no_mass_from_legacy_hbjson_without_divisions() -> None:
     assert new_mat.properties.ph.divisions is None
 
 
-@pytest.mark.parametrize("bad_divisions", [{"cells": []}, [], "bad", 1])
+@pytest.mark.parametrize("bad_divisions", [{}, {"cells": []}, [], "bad", 1])
 def test_energy_material_no_mass_ph_properties_from_dict_rejects_non_null_divisions(bad_divisions) -> None:
     with pytest.raises(ValueError):
         EnergyMaterialNoMassPhProperties.from_dict({"id_num": 0, "divisions": bad_divisions}, None)
+
+
+def test_energy_material_no_mass_ph_properties_from_dict_copies_and_defaults_user_data() -> None:
+    source = {"id_num": 0, "user_data": {"k": "v"}}
+    prop = EnergyMaterialNoMassPhProperties.from_dict(source, None)
+    source["user_data"]["k"] = "mutated"
+    assert prop.user_data == {"k": "v"}
+
+    assert EnergyMaterialNoMassPhProperties.from_dict({"id_num": 0, "user_data": None}, None).user_data == {}

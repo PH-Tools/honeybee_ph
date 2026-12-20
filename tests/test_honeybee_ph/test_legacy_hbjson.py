@@ -36,9 +36,14 @@ def test_model_from_legacy_honeybee_ph_version_generates_valid_identifiers(filen
         legacy = json.load(f)
 
     model = Model.from_dict(legacy)
+    team = model.properties.ph.team
     seg = model.rooms[0].properties.ph.ph_bldg_segment
     for obj in (
-        model.properties.ph.team,
+        team,
+        team.customer,
+        team.building,
+        team.owner,
+        team.designer,
         seg,
         seg.phius_certification,
         seg.phi_certification,

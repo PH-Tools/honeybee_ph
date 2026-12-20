@@ -642,3 +642,29 @@ def test_bldg_segment_from_dict_missing_or_none_identifier_keeps_defaults(base_p
     assert restored.identifier
     assert restored.identifier != "None"
     assert restored.display_name == "Unnamed_Bldg_Segment"
+
+
+@pytest.mark.parametrize(
+    "cls, name_key",
+    [
+        (SetPoints, "display_name"),
+        (SummerVentilation, "display_name"),
+        (BldgSegment, "name"),
+    ],
+)
+def test_bldg_segment_classes_from_dict_empty_name_and_user_data_isolation(cls, name_key):
+    d = cls().to_dict()
+    d["identifier"] = "explicit-id"
+    d[name_key] = ""
+    d["user_data"] = {"k": "v"}
+
+    restored = cls.from_dict(d)
+    d["user_data"]["k"] = "mutated"
+
+    assert restored.identifier == "explicit-id"
+    assert restored.display_name == ""
+    assert restored.to_dict()[name_key] == ""
+    assert restored.user_data == {"k": "v"}
+
+    d["user_data"] = None
+    assert cls.from_dict(d).user_data == {}

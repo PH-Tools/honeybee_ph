@@ -112,5 +112,14 @@ def test_ph_division_grid_from_dict_none_returns_empty_grid() -> None:
 
 @pytest.mark.parametrize("bad_divisions", [[], 0, False, "bad"])
 def test_energy_material_ph_properties_from_dict_malformed_divisions_raises(bad_divisions) -> None:
-    with pytest.raises(AttributeError):
+    with pytest.raises(ValueError):
         EnergyMaterialPhProperties.from_dict({"id_num": 0, "divisions": bad_divisions}, None)
+
+
+def test_energy_material_ph_properties_from_dict_copies_and_defaults_user_data() -> None:
+    source = {"id_num": 0, "user_data": {"k": "v"}}
+    prop = EnergyMaterialPhProperties.from_dict(source, None)
+    source["user_data"]["k"] = "mutated"
+    assert prop.user_data == {"k": "v"}
+
+    assert EnergyMaterialPhProperties.from_dict({"id_num": 0, "user_data": None}, None).user_data == {}

@@ -326,3 +326,14 @@ def test_phi_cert_from_dict_explicit_identifier_empty_display_name_and_empty_dic
     assert empty_cert.identifier
     assert empty_cert.identifier != "None"
     assert empty_cert.display_name == empty_cert.identifier
+
+
+def test_phi_cert_from_dict_copies_and_defaults_user_data():
+    d = phi.PhiCertification(phpp_version=9).to_dict()
+    d["user_data"] = {"k": "v"}
+    restored = phi.PhiCertification.from_dict(d)
+    d["user_data"]["k"] = "mutated"
+    assert restored.user_data == {"k": "v"}
+
+    d["user_data"] = None
+    assert phi.PhiCertification.from_dict(d).user_data == {}

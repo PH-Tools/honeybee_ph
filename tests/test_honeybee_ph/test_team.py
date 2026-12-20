@@ -201,3 +201,23 @@ def test_ProjectTeamMember_from_dict_missing_or_none_identifier_keeps_generated_
         assert member.identifier
         assert member.identifier != "None"
         assert member.display_name == member.identifier
+
+    explicit = ProjectTeamMember("Jane").to_dict()
+    explicit["identifier"] = "member-id"
+    explicit["display_name"] = ""
+    explicit["user_data"] = {"k": "v"}
+    restored = ProjectTeamMember.from_dict(explicit)
+    explicit["user_data"]["k"] = "mutated"
+    assert restored.identifier == "member-id"
+    assert restored.display_name == ""
+    assert restored.user_data == {"k": "v"}
+    explicit["user_data"] = None
+    assert ProjectTeamMember.from_dict(explicit).user_data == {}
+
+    team_dict = ProjectTeam().to_dict()
+    team_dict["user_data"] = {"k": "v"}
+    restored_team = ProjectTeam.from_dict(team_dict)
+    team_dict["user_data"]["k"] = "mutated"
+    assert restored_team.user_data == {"k": "v"}
+    team_dict["user_data"] = None
+    assert ProjectTeam.from_dict(team_dict).user_data == {}
