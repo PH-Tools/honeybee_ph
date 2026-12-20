@@ -131,7 +131,7 @@ class SpaceFloorSegment(_base._Base):
         # -- 'identifier', 'display_name' and 'user_data' were added in v1.13.0: older HBJSON lacks them
         new_obj.identifier = _input_dict.get("identifier", new_obj.identifier)
         new_obj.display_name = _input_dict.get("display_name", new_obj.display_name)
-        new_obj.user_data = _input_dict.get("user_data", {})
+        new_obj.user_data = copy(_input_dict.get("user_data", {}))
         new_obj.weighting_factor = _input_dict.get("weighting_factor", 1.0)
         new_obj.net_area_factor = _input_dict.get("net_area_factor", 1.0)
 
@@ -149,9 +149,7 @@ class SpaceFloorSegment(_base._Base):
         # type: () -> SpaceFloorSegment
         new_obj = SpaceFloorSegment()
 
-        new_obj.identifier = self.identifier
-        new_obj.display_name = self.display_name
-        new_obj.user_data = self.user_data
+        new_obj.set_base_attrs_from_source(self)
 
         if self.geometry is not None:
             new_obj.geometry = self.duplicate_geometry()
@@ -376,9 +374,7 @@ class SpaceFloor(_base._Base):
         # type: (bool) -> SpaceFloor
         new_floor = SpaceFloor()
 
-        new_floor.identifier = self.identifier
-        new_floor.display_name = self.display_name
-        new_floor.user_data = self.user_data
+        new_floor.set_base_attrs_from_source(self)
         if self.geometry:
             new_floor.geometry = copy(self.geometry)
 
@@ -427,7 +423,7 @@ class SpaceFloor(_base._Base):
         # -- 'identifier', 'display_name' and 'user_data' were added in v1.13.0: older HBJSON lacks them
         new_obj.identifier = _input_dict.get("identifier", new_obj.identifier)
         new_obj.display_name = _input_dict.get("display_name", new_obj.display_name)
-        new_obj.user_data = _input_dict.get("user_data", {})
+        new_obj.user_data = copy(_input_dict.get("user_data", {}))
 
         geom_dict = _input_dict.get("geometry", None)
         if geom_dict:
@@ -630,9 +626,7 @@ class SpaceVolume(_base._Base):
         # type: (bool) -> SpaceVolume
         new_volume = SpaceVolume()
 
-        new_volume.identifier = self.identifier
-        new_volume.display_name = self.display_name
-        new_volume.user_data = self.user_data
+        new_volume.set_base_attrs_from_source(self)
         new_volume.avg_ceiling_height = self.avg_ceiling_height
 
         if _include_floor:
@@ -674,7 +668,7 @@ class SpaceVolume(_base._Base):
         # -- 'identifier', 'display_name' and 'user_data' were added in v1.13.0: older HBJSON lacks them
         new_obj.identifier = _input_dict.get("identifier", new_obj.identifier)
         new_obj.display_name = _input_dict.get("display_name", new_obj.display_name)
-        new_obj.user_data = _input_dict.get("user_data", {})
+        new_obj.user_data = copy(_input_dict.get("user_data", {}))
 
         new_obj.avg_ceiling_height = _input_dict.get("avg_ceiling_height")
         new_obj.floor = SpaceFloor.from_dict(_input_dict.get("floor", {}))
@@ -1027,8 +1021,7 @@ class Space(_base._Base):
         # type: (Any, bool) -> Space
         new_space = Space()
 
-        new_space.identifier = self.identifier
-        new_space.user_data = self.user_data
+        new_space.set_base_attrs_from_source(self)
 
         if _host:
             new_space.host = _host
@@ -1072,7 +1065,7 @@ class Space(_base._Base):
 
         # -- 'identifier' and 'user_data' were added in v1.13.0: older HBJSON lacks them
         new_obj.identifier = _input_dict.get("identifier", new_obj.identifier)
-        new_obj.user_data = _input_dict.get("user_data", {})
+        new_obj.user_data = copy(_input_dict.get("user_data", {}))
 
         new_obj.quantity = _input_dict["quantity"]
         new_obj.wufi_type = _input_dict["wufi_type"]

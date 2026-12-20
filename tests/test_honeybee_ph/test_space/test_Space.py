@@ -1,6 +1,11 @@
+from copy import copy
+
 import pytest
+from honeybee.model import Model
+from honeybee.room import Room
 from ladybug_geometry.geometry3d.pointvector import Point3D, Vector3D
 
+import honeybee_ph._extend_honeybee_ph  # noqa: F401
 from honeybee_ph import space
 
 
@@ -372,3 +377,139 @@ def test_space_classes_from_dict_without_base_attrs(space_class):
     assert d2["identifier"] == obj.identifier
     obj2 = space_class.from_dict(d2, None) if space_class is space.Space else space_class.from_dict(d2)
     assert obj2.to_dict() == d2
+
+
+@pytest.mark.parametrize("space_class", [space.SpaceFloorSegment, space.SpaceFloor, space.SpaceVolume, space.Space])
+def test_space_classes_duplicate_does_not_alias_user_data(space_class):
+    obj = space_class()
+    if space_class is space.Space:
+        obj.name = "Living"
+        obj.number = "101"
+    else:
+        obj.display_name = "custom_display_name"
+    obj.user_data["k"] = "original"
+
+    dup = obj.duplicate()
+    copied = copy(obj)
+
+    assert dup.identifier == obj.identifier
+    assert dup.display_name == obj.display_name
+    assert dup.user_data == {"k": "original"}
+    assert dup.user_data is not obj.user_data
+    assert copied.user_data == {"k": "original"}
+    assert copied.user_data is not obj.user_data
+    assert dup.user_data is not copied.user_data
+
+    dup.user_data["k"] = "mutated_dup"
+    dup.user_data["extra"] = 1
+    copied.user_data["k"] = "mutated_copy"
+
+    assert obj.user_data == {"k": "original"}
+
+
+@pytest.mark.parametrize("space_class", [space.SpaceFloorSegment, space.SpaceFloor, space.SpaceVolume, space.Space])
+def test_space_classes_from_dict_does_not_alias_input_user_data(space_class):
+    source_dict = space_class().to_dict()
+    source_dict["user_data"] = {"k": 1}
+
+    o1 = space_class.from_dict(source_dict, None) if space_class is space.Space else space_class.from_dict(source_dict)
+    o2 = space_class.from_dict(source_dict, None) if space_class is space.Space else space_class.from_dict(source_dict)
+
+    assert o1.user_data == {"k": 1}
+    assert o1.user_data is not source_dict["user_data"]
+    assert o2.user_data is not source_dict["user_data"]
+    assert o1.user_data is not o2.user_data
+
+    o1.user_data["k"] = 2
+    o1.user_data["extra"] = "mutated"
+
+    assert source_dict["user_data"] == {"k": 1}
+    assert o2.user_data == {"k": 1}
+
+
+@pytest.mark.parametrize("space_class", [space.SpaceFloorSegment, space.SpaceFloor, space.SpaceVolume, space.Space])
+def test_space_classes_from_dict_missing_user_data_defaults_to_isolated_empty_dict(space_class):
+    source_dict = space_class().to_dict()
+    source_dict.pop("user_data", None)
+
+    o1 = space_class.from_dict(source_dict, None) if space_class is space.Space else space_class.from_dict(source_dict)
+    o2 = space_class.from_dict(source_dict, None) if space_class is space.Space else space_class.from_dict(source_dict)
+
+    assert o1.user_data == {}
+    assert o1.user_data is not o2.user_data
+
+    o1.user_data["k"] = 1
+
+    assert o2.user_data == {}
+
+
+def test_model_duplicate_and_from_dict_isolate_space_hierarchy_user_data():
+    hb_room = Room.from_box("room_0", 5, 5, 3)
+    sp = space.Space.from_room(hb_room, 2.5)
+    vol = sp.volumes[0]
+    flr = vol.floor
+    seg = flr.floor_segments[0]
+
+    sp.user_data["space_key"] = "orig_space"
+    vol.user_data["vol_key"] = "orig_vol"
+    flr.user_data["flr_key"] = "orig_flr"
+    seg.user_data["seg_key"] = "orig_seg"
+    hb_room.properties.ph.add_new_space(sp)  # type: ignore
+
+    model = Model("test_model", rooms=[hb_room])
+
+    # -- Model.duplicate() isolation across all four Space hierarchy levels
+    dup_model = model.duplicate()
+    dup_sp = dup_model.rooms[0].properties.ph.spaces[0]  # type: ignore
+    dup_vol = dup_sp.volumes[0]
+    dup_flr = dup_vol.floor
+    dup_seg = dup_flr.floor_segments[0]
+
+    assert dup_sp.user_data is not sp.user_data
+    assert dup_vol.user_data is not vol.user_data
+    assert dup_flr.user_data is not flr.user_data
+    assert dup_seg.user_data is not seg.user_data
+
+    dup_sp.user_data["space_key"] = "mutated_space"
+    dup_vol.user_data["vol_key"] = "mutated_vol"
+    dup_flr.user_data["flr_key"] = "mutated_flr"
+    dup_seg.user_data["seg_key"] = "mutated_seg"
+
+    assert sp.user_data == {"space_key": "orig_space"}
+    assert vol.user_data == {"vol_key": "orig_vol"}
+    assert flr.user_data == {"flr_key": "orig_flr"}
+    assert seg.user_data == {"seg_key": "orig_seg"}
+
+    # -- Model.from_dict() isolation from input dict across all four levels
+    model_dict = model.to_dict()
+    loaded_1 = Model.from_dict(model_dict)
+    loaded_2 = Model.from_dict(model_dict)
+
+    l1_sp = loaded_1.rooms[0].properties.ph.spaces[0]  # type: ignore
+    l1_vol = l1_sp.volumes[0]
+    l1_flr = l1_vol.floor
+    l1_seg = l1_flr.floor_segments[0]
+
+    l1_sp.user_data["space_key"] = "loaded_mutated_space"
+    l1_vol.user_data["vol_key"] = "loaded_mutated_vol"
+    l1_flr.user_data["flr_key"] = "loaded_mutated_flr"
+    l1_seg.user_data["seg_key"] = "loaded_mutated_seg"
+
+    l2_sp = loaded_2.rooms[0].properties.ph.spaces[0]  # type: ignore
+    l2_vol = l2_sp.volumes[0]
+    l2_flr = l2_vol.floor
+    l2_seg = l2_flr.floor_segments[0]
+
+    assert l2_sp.user_data == {"space_key": "orig_space"}
+    assert l2_vol.user_data == {"vol_key": "orig_vol"}
+    assert l2_flr.user_data == {"flr_key": "orig_flr"}
+    assert l2_seg.user_data == {"seg_key": "orig_seg"}
+
+    space_dict = model_dict["rooms"][0]["properties"]["ph"]["spaces"][0]
+    vol_dict = space_dict["volumes"][0]
+    flr_dict = vol_dict["floor"]
+    seg_dict = flr_dict["floor_segments"][0]
+    assert space_dict["user_data"] == {"space_key": "orig_space"}
+    assert vol_dict["user_data"] == {"vol_key": "orig_vol"}
+    assert flr_dict["user_data"] == {"flr_key": "orig_flr"}
+    assert seg_dict["user_data"] == {"seg_key": "orig_seg"}
