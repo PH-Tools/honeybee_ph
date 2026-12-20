@@ -12,6 +12,7 @@ def test_load_phius_2018_library() -> None:
         new_factor_collection.add_factor(factor)
     assert len(new_factor_collection.factors) == 16
     assert new_factor_collection.get_factor("ELECTRICITY_MIX").value == 2.8
+    assert new_factor_collection.get_factor("ELECTRICITY_PV").value == 0.7
 
 
 def test_load_phius_2021_library() -> None:
@@ -24,7 +25,8 @@ def test_load_phius_2021_library() -> None:
     for factor in factor_list:
         new_factor_collection.add_factor(factor)
     assert len(new_factor_collection.factors) == 16
-    assert new_factor_collection.get_factor("ELECTRICITY_MIX").value == 1.8
+    assert new_factor_collection.get_factor("ELECTRICITY_MIX").value == 1.832
+    assert new_factor_collection.get_factor("ELECTRICITY_PV").value == 0.7
 
 
 def test_load_phius_2024_library() -> None:
@@ -37,4 +39,5 @@ def test_load_phius_2024_library() -> None:
     for factor in factor_list:
         new_factor_collection.add_factor(factor)
     assert len(new_factor_collection.factors) == 16
-    assert new_factor_collection.get_factor("ELECTRICITY_MIX").value == 2.0
+    assert new_factor_collection.get_factor("ELECTRICITY_MIX").value == 2.014
+    assert new_factor_collection.get_factor("ELECTRICITY_PV").value == 0.7
