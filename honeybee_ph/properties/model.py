@@ -4,7 +4,7 @@
 """HB-PH Model Properties."""
 
 try:
-    from typing import Any, Dict, Tuple
+    from typing import Any, Dict, List, Optional, Tuple
 except ImportError:
     pass  # Python 2.7
 
@@ -12,6 +12,12 @@ try:
     from itertools import izip as zip  # type: ignore
 except ImportError:
     pass  # Python3
+
+try:
+    from ladybug_geometry.geometry3d.plane import Plane
+    from ladybug_geometry.geometry3d.pointvector import Point3D, Vector3D
+except ImportError as e:
+    raise ImportError("\nFailed to import ladybug_geometry:\n\t{}".format(e))
 
 try:
     from honeybee import extensionutil
@@ -45,6 +51,30 @@ class ModelPhProperties(object):
     def host(self):
         return self._host
 
+    @staticmethod
+    def _relink_shared_bldg_segments(host):
+        # type: (Any) -> None
+        """Re-link Rooms on host that carry identical cloned BldgSegments to one shared object."""
+        if not host or not hasattr(host, "rooms"):
+            return
+
+        seen_segments = {}  # type: Dict[str, BldgSegment]
+        seen_dicts = {}  # type: Dict[str, Dict[str, Any]]
+        for rm in host.rooms:
+            seg = rm.properties.ph.ph_bldg_segment
+            if seg is None:
+                continue
+            seg_id = seg.identifier
+            if seg_id in seen_segments:
+                if seen_segments[seg_id] is seg:
+                    continue
+                if seg_id not in seen_dicts:
+                    seen_dicts[seg_id] = seen_segments[seg_id].to_dict()
+                if seg.to_dict() == seen_dicts[seg_id]:
+                    rm.properties.ph.ph_bldg_segment = seen_segments[seg_id]
+            else:
+                seen_segments[seg_id] = seg
+
     def __copy__(self, new_host=None):
         # type: (Any) -> ModelPhProperties
         _host = new_host or self._host
@@ -52,11 +82,88 @@ class ModelPhProperties(object):
         new_properties_obj.id_num = self.id_num
         new_properties_obj.team = self.team.duplicate()
 
+        if new_host is not None and new_host is not self._host:
+            self._relink_shared_bldg_segments(new_host)
+
         return new_properties_obj
 
     def duplicate(self, new_host=None):
         # type: (Any) -> ModelPhProperties
         return self.__copy__(new_host=new_host)
+
+    def move(self, moving_vec3D):
+        # type: (Vector3D) -> None
+        """Re-link shared BldgSegments after the host Model's Rooms have moved.
+
+        Arguments:
+        ----------
+            * moving_vec3D (Vector3D): The direction and distance moved.
+
+        Returns:
+        --------
+            * None
+        """
+        self._relink_shared_bldg_segments(self._host)
+
+    def rotate(self, axis_vec3D, angle_degrees, origin_pt3D):
+        # type: (Vector3D, float, Point3D) -> None
+        """Re-link shared BldgSegments after the host Model's Rooms have rotated.
+
+        Arguments:
+        ----------
+            * axis_vec3D (Vector3D): The axis of rotation.
+            * angle_degrees (float): The rotation angle in degrees.
+            * origin_pt3D (Point3D): The origin around which rotation was applied.
+
+        Returns:
+        --------
+            * None
+        """
+        self._relink_shared_bldg_segments(self._host)
+
+    def rotate_xy(self, angle_degrees, origin_pt3D):
+        # type: (float, Point3D) -> None
+        """Re-link shared BldgSegments after the host Model's Rooms have rotated in XY.
+
+        Arguments:
+        ----------
+            * angle_degrees (float): The rotation angle in degrees.
+            * origin_pt3D (Point3D): The origin around which rotation was applied.
+
+        Returns:
+        --------
+            * None
+        """
+        self._relink_shared_bldg_segments(self._host)
+
+    def reflect(self, plane):
+        # type: (Plane) -> None
+        """Re-link shared BldgSegments after the host Model's Rooms have been reflected.
+
+        Arguments:
+        ----------
+            * plane (Plane): The reflection plane.
+
+        Returns:
+        --------
+            * None
+        """
+        self._relink_shared_bldg_segments(self._host)
+
+    def scale(self, scale_factor, origin_pt3D=None):
+        # type: (float, Optional[Point3D]) -> None
+        """Re-link shared BldgSegments after the host Model's Rooms have been scaled.
+
+        Arguments:
+        ----------
+            * scale_factor (float): The scale factor applied.
+            * origin_pt3D (Optional[Point3D]): The origin from which scaling was applied.
+
+        Returns:
+        --------
+            * None
+        """
+        self._relink_shared_bldg_segments(self._host)
 
     def __str__(self):
         return "Model Passive House Properties: [host: {}]".format(self.host.display_name)
@@ -68,7 +175,7 @@ class ModelPhProperties(object):
         return self.__repr__()
 
     def _get_bldg_segment_dicts(self):
-        # type: () -> list[dict[str, Any]]
+        # type: () -> List[Dict[str, Any]]
         """Return a list of all the bldg_segments found on the model's rooms as dicts.
             This is used when writing an 'Abridged' HBJSON file.
 
@@ -78,14 +185,30 @@ class ModelPhProperties(object):
 
         Returns:
         --------
-            * list[dict[str, Any]]: A list of all the bldg_segments found on the model's
+            * List[Dict[str, Any]]: A list of all the bldg_segments found on the model's
                 rooms as dicts.
         """
+        if not self.host:
+            return []
+
         # -- Collect all the unique BldgSegments in the Model's Rooms
-        ph_bldg_segments = {
-            rm.properties.ph.ph_bldg_segment.identifier: rm.properties.ph.ph_bldg_segment for rm in self.host.rooms
-        }
-        return [seg.to_dict() for seg in ph_bldg_segments.values()]
+        ph_bldg_segments = {}  # type: Dict[str, BldgSegment]
+        ph_bldg_segment_dicts = {}  # type: Dict[str, Dict[str, Any]]
+        for rm in self.host.rooms:
+            seg = rm.properties.ph.ph_bldg_segment
+            if seg is None:
+                continue
+            seg_id = seg.identifier
+            if seg_id in ph_bldg_segments:
+                if ph_bldg_segments[seg_id] is seg:
+                    continue
+                if seg.to_dict() != ph_bldg_segment_dicts[seg_id]:
+                    raise ValueError("Conflicting BldgSegment objects share identifier {!r}.".format(seg_id))
+            else:
+                ph_bldg_segments[seg_id] = seg
+                ph_bldg_segment_dicts[seg_id] = seg.to_dict()
+
+        return list(ph_bldg_segment_dicts.values())
 
     def to_dict(self, abridged=False):
         # type: (bool) -> dict[str, dict]
@@ -148,9 +271,17 @@ class ModelPhProperties(object):
         """
         assert "ph" in data["properties"], "HB-Model Dictionary possesses no ModelPhProperties?"
 
-        bldg_segments_ = {}
-        for seg in data["properties"]["ph"]["bldg_segments"]:
-            bldg_segments_[seg["identifier"]] = BldgSegment.from_dict(seg)
+        bldg_segments_ = {}  # type: Dict[str, BldgSegment]
+        bldg_segment_dicts_ = {}  # type: Dict[str, Dict[str, Any]]
+        for seg_dict in data["properties"]["ph"]["bldg_segments"]:
+            seg = BldgSegment.from_dict(seg_dict)
+            if seg.identifier in bldg_segments_:
+                if seg.identifier not in bldg_segment_dicts_:
+                    bldg_segment_dicts_[seg.identifier] = bldg_segments_[seg.identifier].to_dict()
+                if seg.to_dict() != bldg_segment_dicts_[seg.identifier]:
+                    raise ValueError("Conflicting BldgSegment objects share identifier {!r}.".format(seg.identifier))
+            else:
+                bldg_segments_[seg.identifier] = seg
 
         # -- 'team' was added in v1.14.0: older HBJSON lacks it
         team_dict = data["properties"]["ph"].get("team", None)

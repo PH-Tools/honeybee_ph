@@ -1,9 +1,12 @@
+import pytest
 from honeybee.model import Model
 from honeybee.room import Room
-from ladybug_geometry.geometry3d.pointvector import Point3D
+from ladybug_geometry.geometry3d import LineSegment3D, Plane, Point3D, Vector3D
 
 import honeybee_ph._extend_honeybee_ph  # noqa: F401  (registers the '.ph' properties)
+from honeybee_energy_ph.construction.thermal_bridge import PhThermalBridge
 from honeybee_ph.bldg_segment import BldgSegment
+from honeybee_ph.properties.model import ModelPhProperties
 
 
 def _model_with_shared_segment():
@@ -57,3 +60,149 @@ def test_bldg_segments_survive_a_full_model_round_trip():
     # -- The two Rooms that shared a segment resolve to one object, not two copies
     assert new_segments[0] is new_segments[1]
     assert new_segments[0] is not new_segments[2]
+
+
+def test_model_duplicate_preserves_shared_bldg_segment_identity_and_round_trips():
+    model, shared_segment, other_segment = _model_with_shared_segment()
+
+    dup_model = model.duplicate()
+    dup_segments = [rm.properties.ph.ph_bldg_segment for rm in dup_model.rooms]  # type: ignore
+
+    assert dup_segments[0] is dup_segments[1]
+    assert dup_segments[0] is not dup_segments[2]
+    assert dup_segments[0] is not shared_segment
+    assert dup_segments[2] is not other_segment
+    assert dup_segments[0].identifier == shared_segment.identifier
+    assert dup_segments[2].identifier == other_segment.identifier
+
+    # -- Mutating one Room's BldgSegment propagates to sibling Rooms without touching the original Model
+    dup_segments[0].is_certified = False
+    assert dup_segments[1].is_certified is False
+    assert dup_segments[2].is_certified is None
+    assert shared_segment.is_certified is None
+
+    # -- Full HBJSON round-trip preserves the mutated shared BldgSegment
+    restored = Model.from_dict(dup_model.to_dict())
+    restored_segments = [rm.properties.ph.ph_bldg_segment for rm in restored.rooms]  # type: ignore
+    assert restored_segments[0] is restored_segments[1]
+    assert restored_segments[0].is_certified is False
+    assert restored_segments[2].is_certified is None
+
+
+@pytest.mark.parametrize(
+    "transform_name,apply_transform,expected_tb_end",
+    [
+        (
+            "move",
+            lambda m: m.move(Vector3D(10, 0, 0)),
+            Point3D(20, 0, 0),
+        ),
+        (
+            "rotate",
+            lambda m: m.rotate(Vector3D(0, 0, 1), 90, Point3D(0, 0, 0)),
+            Point3D(0, 10, 0),
+        ),
+        (
+            "rotate_xy",
+            lambda m: m.rotate_xy(90, Point3D(0, 0, 0)),
+            Point3D(0, 10, 0),
+        ),
+        (
+            "reflect",
+            lambda m: m.reflect(Plane(Vector3D(1, 0, 0), Point3D(0, 0, 0))),
+            Point3D(-10, 0, 0),
+        ),
+        (
+            "scale",
+            lambda m: m.scale(2.0, Point3D(0, 0, 0)),
+            Point3D(20, 0, 0),
+        ),
+        (
+            "convert_to_units",
+            lambda m: m.convert_to_units("Millimeters"),
+            Point3D(10000, 0, 0),
+        ),
+    ],
+)
+def test_model_transforms_preserve_shared_bldg_segment_identity(transform_name, apply_transform, expected_tb_end):
+    model, shared_segment, _ = _model_with_shared_segment()
+    tb_geom = LineSegment3D.from_end_points(Point3D(0, 0, 0), Point3D(10, 0, 0))
+    shared_segment.add_new_thermal_bridge(PhThermalBridge(_identifier="tb_1", _geometry=tb_geom))
+
+    apply_transform(model)
+    segments = [rm.properties.ph.ph_bldg_segment for rm in model.rooms]  # type: ignore
+
+    assert segments[0] is segments[1], "{} broke shared BldgSegment identity".format(transform_name)
+    assert segments[0] is not segments[2]
+
+    # -- Thermal bridge geometry on the shared BldgSegment was transformed exactly once
+    transformed_tb = segments[0].thermal_bridges["tb_1"]
+    assert transformed_tb.geometry.p2.is_equivalent(expected_tb_end, 1e-6)
+
+    # -- Mutating is_certified on Room 0 is reflected on sibling Room 1
+    segments[0].is_certified = True
+    assert segments[1].is_certified is True
+
+
+def test_model_duplicate_does_not_silently_overwrite_diverging_bldg_segments():
+    model, shared_segment, _ = _model_with_shared_segment()
+    shared_segment.is_certified = True
+    diverging_copy = shared_segment.duplicate()
+    diverging_copy.is_certified = False
+    model.rooms[1].properties.ph.ph_bldg_segment = diverging_copy  # type: ignore
+
+    dup_model = model.duplicate()
+    seg_0 = dup_model.rooms[0].properties.ph.ph_bldg_segment  # type: ignore
+    seg_1 = dup_model.rooms[1].properties.ph.ph_bldg_segment  # type: ignore
+
+    assert seg_0 is not seg_1
+    assert seg_0.is_certified is True
+    assert seg_1.is_certified is False
+
+
+def test_model_to_dict_raises_on_conflicting_bldg_segments_with_same_identifier():
+    model, shared_segment, _ = _model_with_shared_segment()
+    shared_segment.is_certified = True
+    diverging_copy = shared_segment.duplicate()
+    diverging_copy.is_certified = False
+    model.rooms[1].properties.ph.ph_bldg_segment = diverging_copy  # type: ignore
+
+    with pytest.raises(ValueError, match="Conflicting BldgSegment"):
+        model.properties.ph._get_bldg_segment_dicts()  # type: ignore
+
+    with pytest.raises(Exception, match="Conflicting BldgSegment"):
+        model.to_dict()
+
+
+def test_model_to_dict_allows_identical_distinct_bldg_segment_copies():
+    model, shared_segment, _ = _model_with_shared_segment()
+    model.rooms[1].properties.ph.ph_bldg_segment = shared_segment.duplicate()  # type: ignore
+
+    dicts = model.properties.ph._get_bldg_segment_dicts()  # type: ignore
+    assert len(dicts) == 2
+
+    restored = Model.from_dict(model.to_dict())
+    assert restored.rooms[0].properties.ph.ph_bldg_segment is restored.rooms[1].properties.ph.ph_bldg_segment  # type: ignore
+
+
+def test_load_properties_from_dict_raises_on_conflicting_duplicate_bldg_segments():
+    model, _, _ = _model_with_shared_segment()
+    data = model.to_dict()
+    seg_dict = dict(data["properties"]["ph"]["bldg_segments"][0])
+    seg_dict["is_certified"] = False
+    data["properties"]["ph"]["bldg_segments"].append(seg_dict)
+
+    with pytest.raises(ValueError, match="Conflicting BldgSegment"):
+        ModelPhProperties.load_properties_from_dict(data)
+
+
+def test_model_properties_duplicate_same_host_does_not_relink_original_rooms():
+    model, shared_segment, _ = _model_with_shared_segment()
+    separate_clone = shared_segment.duplicate()
+    model.rooms[1].properties.ph.ph_bldg_segment = separate_clone  # type: ignore
+
+    _ = model.properties.ph.duplicate()  # type: ignore
+    assert model.rooms[1].properties.ph.ph_bldg_segment is separate_clone  # type: ignore
+
+    _ = model.properties.ph.duplicate(new_host=model)  # type: ignore
+    assert model.rooms[1].properties.ph.ph_bldg_segment is separate_clone  # type: ignore
