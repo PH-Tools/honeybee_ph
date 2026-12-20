@@ -334,9 +334,9 @@ class BldgSegment(_base._Base):
         wind_exposure_type (PhWindExposureType): Wind exposure classification.
         summer_ventilation (SummerVentilation): Summer ventilation parameters.
         is_certified (bool): True if the segment is in certification scope (default),
-            False if it is a conditioned non-certified neighboring segment that
-            contributes only shading and a same-conditions boundary (not exported as
-            a Case/Variant).
+            False if it is a conditioned non-certified neighboring segment intended
+            to contribute only shading and a same-conditions boundary (Case/Variant
+            omission in export depends on PH-Tools/PHX#257).
     """
 
     def __init__(self):
