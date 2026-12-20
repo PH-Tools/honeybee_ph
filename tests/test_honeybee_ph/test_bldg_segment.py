@@ -11,6 +11,7 @@ from honeybee_ph.bldg_segment import (
     SetPoints,
     SummerVentilation,
 )
+from honeybee_ph_standards.sourcefactors.factors import Factor
 
 # -- SetPoints -----------------------------------------------------------------
 
@@ -38,6 +39,21 @@ def test_set_points_duplicate():
     o2 = o1.duplicate()
 
     assert o1.to_dict() == o2.to_dict()
+
+
+def test_set_points_duplicate_isolates_user_data():
+    o1 = SetPoints()
+    o1.user_data["note"] = "original"
+
+    o2 = o1.duplicate()
+
+    assert o2 is not o1
+    assert o2.user_data == {"note": "original"}
+    assert o2.user_data is not o1.user_data
+
+    o2.user_data["note"] = "mutated"
+    o2.user_data["extra"] = 1
+    assert o1.user_data == {"note": "original"}
 
 
 def test_set_points_mechanical_cooling_default_and_legacy_default():
@@ -185,6 +201,21 @@ def test_summer_ventilation_duplicate():
     assert sv2.summer_bypass_mode is not sv1.summer_bypass_mode
 
 
+def test_summer_ventilation_duplicate_isolates_user_data():
+    sv1 = SummerVentilation()
+    sv1.user_data["note"] = "original"
+
+    sv2 = sv1.duplicate()
+
+    assert sv2 is not sv1
+    assert sv2.user_data == {"note": "original"}
+    assert sv2.user_data is not sv1.user_data
+
+    sv2.user_data["note"] = "mutated"
+    sv2.user_data["extra"] = 1
+    assert sv1.user_data == {"note": "original"}
+
+
 # -- BldgSegment ---------------------------------------------------------------
 
 
@@ -253,6 +284,26 @@ def test_bdg_segment_w_user_data_duplicate():
 
     assert "test_key" in o2.user_data
     assert o1.to_dict() == o2.to_dict()
+
+
+def test_bldg_segment_duplicate_isolates_factors_and_child_user_data():
+    seg1 = BldgSegment()
+    seg1.source_energy_factors.add_factor(Factor("ELECTRICITY", 2.8, "KWH/KWH"))
+    seg1.co2e_factors.add_factor(Factor("ELECTRICITY", 400.0, "G/KWH"))
+    seg1.summer_ventilation.user_data["sv_key"] = "original"
+    seg1.set_points.user_data["sp_key"] = "original"
+
+    seg2 = seg1.duplicate()
+
+    seg2.source_energy_factors.factors[0].value = 3.0
+    seg2.co2e_factors.factors[0].value = 150.0
+    seg2.summer_ventilation.user_data["sv_key"] = "mutated"
+    seg2.set_points.user_data["sp_key"] = "mutated"
+
+    assert seg1.source_energy_factors.factors[0].value == 2.8
+    assert seg1.co2e_factors.factors[0].value == 400.0
+    assert seg1.summer_ventilation.user_data == {"sv_key": "original"}
+    assert seg1.set_points.user_data == {"sp_key": "original"}
 
 
 # -- Deprecated summer_hrv_bypass_mode property --------------------------------

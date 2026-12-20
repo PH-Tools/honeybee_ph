@@ -88,6 +88,21 @@ class Factor(_base._Base):
 
         return new_obj
 
+    def __copy__(self):
+        # type: () -> Factor
+        obj = self.__class__()
+
+        obj.set_base_attrs_from_source(self)
+        obj.fuel_name = self.fuel_name
+        obj.value = self.value
+        obj.unit = self.unit
+
+        return obj
+
+    def duplicate(self):
+        # type: () -> Factor
+        return self.__copy__()
+
     def __str__(self):
         return "{}(fuel={}, value={:.02f})".format(self.__class__.__name__, self.fuel_name, float(self.value))
 
@@ -161,11 +176,11 @@ class FactorCollection(_base._Base):
 
     def __copy__(self):
         # type: () -> FactorCollection
-        obj = FactorCollection()
+        obj = self.__class__()
 
         obj.set_base_attrs_from_source(self)
         obj.name = self.name
-        obj.factors = [f for f in self.factors]
+        obj.factors = [f.duplicate() for f in self.factors]
 
         return obj
 

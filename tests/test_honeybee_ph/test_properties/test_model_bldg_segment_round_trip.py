@@ -7,6 +7,7 @@ import honeybee_ph._extend_honeybee_ph  # noqa: F401  (registers the '.ph' prope
 from honeybee_energy_ph.construction.thermal_bridge import PhThermalBridge
 from honeybee_ph.bldg_segment import BldgSegment
 from honeybee_ph.properties.model import ModelPhProperties
+from honeybee_ph_standards.sourcefactors.factors import Factor
 
 
 def _model_with_shared_segment():
@@ -228,3 +229,35 @@ def test_model_properties_duplicate_same_host_does_not_relink_original_rooms():
 
     _ = model.properties.ph.duplicate(new_host=model)  # type: ignore
     assert model.rooms[1].properties.ph.ph_bldg_segment is separate_clone  # type: ignore
+
+
+def test_model_duplicate_isolates_bldg_segment_factors_and_child_user_data():
+    model, shared_segment, _ = _model_with_shared_segment()
+    shared_segment.source_energy_factors.add_factor(Factor("ELECTRICITY", 2.8, "KWH/KWH"))
+    shared_segment.co2e_factors.add_factor(Factor("ELECTRICITY", 400.0, "G/KWH"))
+    shared_segment.summer_ventilation.user_data["sv_note"] = "original"
+    shared_segment.set_points.user_data["sp_note"] = "original"
+
+    dup_model = model.duplicate()
+    dup_seg_0 = dup_model.rooms[0].properties.ph.ph_bldg_segment  # type: ignore
+    dup_seg_1 = dup_model.rooms[1].properties.ph.ph_bldg_segment  # type: ignore
+
+    assert dup_seg_0 is dup_seg_1
+    assert dup_seg_0 is not shared_segment
+
+    dup_seg_0.source_energy_factors.factors[0].value = 3.0
+    dup_seg_0.co2e_factors.factors[0].value = 150.0
+    dup_seg_0.summer_ventilation.user_data["sv_note"] = "mutated"
+    dup_seg_0.set_points.user_data["sp_note"] = "mutated"
+
+    # -- Shared sibling room on the duplicate sees the edits
+    assert dup_seg_1.source_energy_factors.factors[0].value == 3.0
+    assert dup_seg_1.co2e_factors.factors[0].value == 150.0
+    assert dup_seg_1.summer_ventilation.user_data["sv_note"] == "mutated"
+    assert dup_seg_1.set_points.user_data["sp_note"] == "mutated"
+
+    # -- Original model's BldgSegment children remain untouched
+    assert shared_segment.source_energy_factors.factors[0].value == 2.8
+    assert shared_segment.co2e_factors.factors[0].value == 400.0
+    assert shared_segment.summer_ventilation.user_data == {"sv_note": "original"}
+    assert shared_segment.set_points.user_data == {"sp_note": "original"}
