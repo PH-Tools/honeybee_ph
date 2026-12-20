@@ -135,3 +135,24 @@ def test_scale_phius_cert():
 
     assert new_cert.to_dict() != phius_cert.to_dict()
     assert new_cert.icfa_override == 200
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "certification_program",
+        "building_category_type",
+        "building_use_type",
+        "building_status",
+        "building_type",
+    ],
+)
+def test_phius_cert_duplicate_has_its_own_enums(name):
+    original = phius.PhiusCertification()
+    before = getattr(original, name).number
+    copy_ = original.duplicate()
+
+    enum = getattr(copy_, name)
+    enum.value = 1 if before != 1 else 2
+
+    assert getattr(original, name).number == before

@@ -385,7 +385,7 @@ class PhSlabOnGrade(PhFoundation):
         obj.floor_slab_area_m2 = self.floor_slab_area_m2
         obj.floor_slab_u_value = self.floor_slab_u_value
         obj.floor_slab_exposed_perimeter_m = self.floor_slab_exposed_perimeter_m
-        obj._perim_insulation_position = self._perim_insulation_position
+        obj._perim_insulation_position = copy(self._perim_insulation_position)
         obj.perim_insulation_width_or_depth_m = self.perim_insulation_width_or_depth_m
         obj.perim_insulation_thickness_m = self.perim_insulation_thickness_m
         obj.perim_insulation_conductivity = self.perim_insulation_conductivity

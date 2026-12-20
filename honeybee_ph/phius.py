@@ -336,11 +336,11 @@ class PhiusCertification(_base._Base):
         obj.set_base_attrs_from_source(self)
         obj.localization_selection_type = self.localization_selection_type
 
-        obj._certification_program = self._certification_program
-        obj._building_category_type = self._building_category_type
-        obj._building_use_type = self._building_use_type
-        obj._building_status = self._building_status
-        obj._building_type = self._building_type
+        obj._certification_program = copy(self._certification_program)
+        obj._building_category_type = copy(self._building_category_type)
+        obj._building_use_type = copy(self._building_use_type)
+        obj._building_status = copy(self._building_status)
+        obj._building_type = copy(self._building_type)
 
         obj.PHIUS2021_heating_demand = self.PHIUS2021_heating_demand
         obj.PHIUS2021_cooling_demand = self.PHIUS2021_cooling_demand
