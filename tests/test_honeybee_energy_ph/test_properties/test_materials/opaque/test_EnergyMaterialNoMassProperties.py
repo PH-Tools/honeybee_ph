@@ -1,3 +1,4 @@
+import pytest
 from honeybee_energy.material.opaque import EnergyMaterialNoMass
 
 from honeybee_energy_ph.properties.materials.opaque import EnergyMaterialNoMassPhProperties
@@ -66,3 +67,9 @@ def test_energy_material_no_mass_from_legacy_hbjson_without_divisions() -> None:
     new_mat = EnergyMaterialNoMass.from_dict(mat_dict)
     assert new_mat.properties.ph.id_num == 7
     assert new_mat.properties.ph.divisions is None
+
+
+@pytest.mark.parametrize("bad_divisions", [{"cells": []}, [], "bad", 1])
+def test_energy_material_no_mass_ph_properties_from_dict_rejects_non_null_divisions(bad_divisions) -> None:
+    with pytest.raises(ValueError):
+        EnergyMaterialNoMassPhProperties.from_dict({"id_num": 0, "divisions": bad_divisions}, None)

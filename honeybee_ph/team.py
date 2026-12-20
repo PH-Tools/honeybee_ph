@@ -3,6 +3,8 @@
 
 """Project Team-Member Classes."""
 
+from copy import copy
+
 try:
     from typing import Any, Dict, Optional
 except ImportError:
@@ -85,9 +87,12 @@ class ProjectTeamMember(_base._Base):
             _input_dict["email"],
             _input_dict["license_number"],
         )
-        new_obj.identifier = _input_dict.get("identifier", "")
-        new_obj.user_data = _input_dict.get("user_data", {})
-        new_obj.display_name = _input_dict.get("display_name", "")
+        identifier = _input_dict.get("identifier")
+        if identifier is not None:
+            new_obj.identifier = identifier
+        new_obj.user_data = copy(_input_dict.get("user_data") or {})
+        display_name = _input_dict.get("display_name")
+        new_obj.display_name = display_name if display_name is not None else new_obj.identifier
         return new_obj
 
     def __str__(self):
@@ -165,9 +170,12 @@ class ProjectTeam(_base._Base):
     def from_dict(cls, _input_dict):
         # type: (Dict[str, Any]) -> ProjectTeam
         new_obj = cls()
-        new_obj.identifier = _input_dict.get("identifier", "")
-        new_obj.user_data = _input_dict.get("user_data", {})
-        new_obj.display_name = _input_dict.get("display_name", "")
+        identifier = _input_dict.get("identifier")
+        if identifier is not None:
+            new_obj.identifier = identifier
+        new_obj.user_data = copy(_input_dict.get("user_data") or {})
+        display_name = _input_dict.get("display_name")
+        new_obj.display_name = display_name if display_name is not None else new_obj.identifier
         new_obj.customer = ProjectTeamMember.from_dict(_input_dict.get("customer", ProjectTeamMember().to_dict()))
         new_obj.building = ProjectTeamMember.from_dict(_input_dict.get("building", ProjectTeamMember().to_dict()))
         new_obj.owner = ProjectTeamMember.from_dict(_input_dict.get("owner", ProjectTeamMember().to_dict()))

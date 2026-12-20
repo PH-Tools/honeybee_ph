@@ -603,3 +603,42 @@ def test_bldg_segment_from_dict_none_factors_preserves_defaults(none_keys):
     if "co2e_factors" in none_keys:
         assert restored.co2e_factors.factors == []
         assert restored.co2e_factors.name == "CO2"
+
+
+@pytest.mark.parametrize("base_patch", [{}, {"identifier": None, "display_name": None}])
+def test_set_points_from_dict_missing_or_none_identifier_keeps_generated_uuid(base_patch):
+    d = SetPoints().to_dict()
+    del d["identifier"]
+    del d["display_name"]
+    d.update(base_patch)
+
+    restored = SetPoints.from_dict(d)
+    assert restored.identifier
+    assert restored.identifier != "None"
+    assert restored.display_name == restored.identifier
+
+
+@pytest.mark.parametrize("base_patch", [{}, {"identifier": None, "display_name": None}])
+def test_summer_ventilation_from_dict_missing_or_none_identifier_keeps_generated_uuid(base_patch):
+    d = SummerVentilation().to_dict()
+    del d["identifier"]
+    del d["display_name"]
+    d.update(base_patch)
+
+    restored = SummerVentilation.from_dict(d)
+    assert restored.identifier
+    assert restored.identifier != "None"
+    assert restored.display_name == restored.identifier
+
+
+@pytest.mark.parametrize("base_patch", [{}, {"identifier": None, "name": None}])
+def test_bldg_segment_from_dict_missing_or_none_identifier_keeps_defaults(base_patch):
+    d = BldgSegment().to_dict()
+    del d["identifier"]
+    del d["name"]
+    d.update(base_patch)
+
+    restored = BldgSegment.from_dict(d)
+    assert restored.identifier
+    assert restored.identifier != "None"
+    assert restored.display_name == "Unnamed_Bldg_Segment"

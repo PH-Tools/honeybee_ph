@@ -306,8 +306,10 @@ class PhDivisionGrid(object):
 
     @classmethod
     def from_dict(cls, _input_dict):
-        # type: (dict[str, Any]) -> PhDivisionGrid
+        # type: (Optional[dict[str, Any]]) -> PhDivisionGrid
         new_grid = cls()
+        if _input_dict is None:
+            return new_grid
         new_grid.set_column_widths(_input_dict.get("column_widths", []))
         new_grid.set_row_heights(_input_dict.get("row_heights", []))
         for cell_dict in _input_dict.get("cells", []):
@@ -446,8 +448,8 @@ class EnergyMaterialPhProperties(object):
         new_prop = cls(_host)
         new_prop.id_num = _input_dict["id_num"]
         new_prop._ph_color = PhColor.from_dict(_input_dict.get("ph_color", None))
-        new_prop.user_data = _input_dict.get("user_data", {})
-        new_prop.divisions = PhDivisionGrid.from_dict(_input_dict.get("divisions", {}))
+        new_prop.user_data = (_input_dict.get("user_data") or {}).copy()
+        new_prop.divisions = PhDivisionGrid.from_dict(_input_dict.get("divisions", None))
         return new_prop
 
     def apply_properties_from_dict(self, abridged_data):
@@ -470,7 +472,7 @@ class EnergyMaterialPhProperties(object):
         return self.__copy__(new_host)
 
     def __str__(self):
-        return "{}(id_num={!r}, ph_color={!r}, is_a_steel_stud_cavity={})".format(
+        return "{}(id_num={!r}, ph_color={!r})".format(
             self.__class__.__name__,
             self.id_num,
             self.ph_color,
@@ -520,8 +522,11 @@ class EnergyMaterialNoMassPhProperties(object):
         new_prop = cls(_host)
         new_prop.id_num = _input_dict["id_num"]
         new_prop._ph_color = PhColor.from_dict(_input_dict.get("ph_color", None))
-        new_prop.user_data = _input_dict.get("user_data", {})
-        new_prop.divisions = _input_dict.get("divisions", None)
+        new_prop.user_data = (_input_dict.get("user_data") or {}).copy()
+        divisions = _input_dict.get("divisions", None)
+        if divisions is not None:
+            raise ValueError("{} does not support non-null 'divisions'; got {!r}".format(cls.__name__, divisions))
+        new_prop.divisions = None
         return new_prop
 
     def apply_properties_from_dict(self, abridged_data):
@@ -590,8 +595,11 @@ class EnergyMaterialVegetationPhProperties(object):
         new_prop = cls(_host)
         new_prop.id_num = _input_dict["id_num"]
         new_prop._ph_color = PhColor.from_dict(_input_dict.get("ph_color", None))
-        new_prop.user_data = _input_dict.get("user_data", {})
-        new_prop.divisions = _input_dict.get("divisions", None)
+        new_prop.user_data = (_input_dict.get("user_data") or {}).copy()
+        divisions = _input_dict.get("divisions", None)
+        if divisions is not None:
+            raise ValueError("{} does not support non-null 'divisions'; got {!r}".format(cls.__name__, divisions))
+        new_prop.divisions = None
         return new_prop
 
     def apply_properties_from_dict(self, abridged_data):

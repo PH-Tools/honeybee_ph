@@ -157,3 +157,48 @@ def test_phius_cert_duplicate_has_its_own_enums(name, new_value):
 
     assert getattr(original, name).number == before
     assert getattr(copy_, name).number == new_value
+
+
+@pytest.mark.parametrize(
+    "base_patch",
+    [
+        {},
+        {"identifier": None, "display_name": None},
+    ],
+)
+def test_phius_cert_from_dict_missing_or_none_identifier_keeps_generated_uuid(base_patch):
+    d = phius.PhiusCertification().to_dict()
+    del d["identifier"]
+    del d["display_name"]
+    d.update(base_patch)
+
+    restored = phius.PhiusCertification.from_dict(d)
+
+    assert restored.identifier
+    assert restored.identifier != "None"
+    assert restored.display_name == restored.identifier
+
+
+def test_phius_cert_from_dict_explicit_identifier_and_empty_display_name():
+    d = phius.PhiusCertification().to_dict()
+    d["identifier"] = "custom-phius-id"
+    del d["display_name"]
+    restored = phius.PhiusCertification.from_dict(d)
+    assert restored.identifier == "custom-phius-id"
+    assert restored.display_name == "custom-phius-id"
+
+    d["display_name"] = ""
+    restored_empty = phius.PhiusCertification.from_dict(d)
+    assert restored_empty.display_name == ""
+    assert restored_empty.to_dict()["display_name"] == ""
+
+
+def test_phius_cert_from_dict_copies_and_defaults_user_data():
+    d = phius.PhiusCertification().to_dict()
+    d["user_data"] = {"k": "v"}
+    restored = phius.PhiusCertification.from_dict(d)
+    d["user_data"]["k"] = "mutated"
+    assert restored.user_data == {"k": "v"}
+
+    d["user_data"] = None
+    assert phius.PhiusCertification.from_dict(d).user_data == {}

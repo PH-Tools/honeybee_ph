@@ -28,3 +28,24 @@ def test_model_from_legacy_honeybee_ph_version_loads_and_round_trips(filename):
     # -- Re-exported in the current shape, it loads again unchanged
     d = model.to_dict()
     assert Model.from_dict(d).to_dict() == d
+
+
+@pytest.mark.parametrize("filename", ["model_honeybee_ph_1_3_1.hbjson", "model_honeybee_ph_1_12_0.hbjson"])
+def test_model_from_legacy_honeybee_ph_version_generates_valid_identifiers(filename):
+    with open(os.path.join(FIXTURE_DIR, filename)) as f:
+        legacy = json.load(f)
+
+    model = Model.from_dict(legacy)
+    seg = model.rooms[0].properties.ph.ph_bldg_segment
+    for obj in (
+        model.properties.ph.team,
+        seg,
+        seg.phius_certification,
+        seg.phi_certification,
+        seg.set_points,
+        seg.summer_ventilation,
+    ):
+        assert obj.identifier
+        assert obj.identifier != "None"
+        assert obj.display_name
+        assert obj.display_name != "None"
