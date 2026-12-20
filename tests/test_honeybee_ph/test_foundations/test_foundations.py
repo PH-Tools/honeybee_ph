@@ -269,3 +269,54 @@ def test_base_foundation_from_dict_does_not_alias_input_user_data():
 
     assert source_dict["user_data"] == {"k": 1}
     assert f2.user_data == {"k": 1}
+
+
+@pytest.mark.parametrize(
+    "cls",
+    [
+        foundations.PhHeatedBasement,
+        foundations.PhUnheatedBasement,
+        foundations.PhSlabOnGrade,
+        foundations.PhVentedCrawlspace,
+    ],
+)
+def test_concrete_foundation_from_dict_does_not_alias_input_user_data(cls):
+    source_dict = cls().to_dict()
+    source_dict["user_data"] = {"k": 1}
+
+    f1 = cls.from_dict(source_dict)
+    f2 = cls.from_dict(source_dict)
+
+    assert f1.user_data is not source_dict["user_data"]
+    assert f2.user_data is not source_dict["user_data"]
+    assert f1.user_data is not f2.user_data
+
+    f1.user_data["k"] = 2
+    f1.user_data["extra"] = "mutated"
+
+    assert source_dict["user_data"] == {"k": 1}
+    assert f2.user_data == {"k": 1}
+
+
+@pytest.mark.parametrize(
+    "cls",
+    [
+        foundations.PhHeatedBasement,
+        foundations.PhUnheatedBasement,
+        foundations.PhSlabOnGrade,
+        foundations.PhVentedCrawlspace,
+    ],
+)
+def test_concrete_foundation_from_dict_missing_user_data_defaults_to_isolated_empty_dict(cls):
+    source_dict = cls().to_dict()
+    source_dict.pop("user_data", None)
+
+    f1 = cls.from_dict(source_dict)
+    f2 = cls.from_dict(source_dict)
+
+    assert f1.user_data == {}
+    assert f1.user_data is not f2.user_data
+
+    f1.user_data["k"] = 1
+
+    assert f2.user_data == {}
