@@ -115,9 +115,7 @@ class PhFoundation(_base._Base):
         # type: (Dict[str, Any]) -> PhFoundation
         new_obj = cls()
 
-        new_obj.identifier = _input_dict["identifier"]
-        new_obj.display_name = _input_dict["display_name"]
-        new_obj.user_data = copy(_input_dict.get("user_data", {}))
+        new_obj.set_base_attrs_from_dict(_input_dict)
         new_obj.foundation_type = PhFoundationType(_input_dict["foundation_type_value"])
 
         return new_obj
@@ -135,15 +133,15 @@ class PhFoundation(_base._Base):
         --------
             * None
         """
+        _obj.set_base_attrs_from_dict(_input_dict)
         for attr_name in vars(self).keys():
             try:
                 # Strip off underscore so it uses the property setters
                 if attr_name.startswith("_"):
                     attr_name = attr_name[1:]
-                value = _input_dict[attr_name]
-                if attr_name == "user_data":
-                    value = copy(value)
-                setattr(_obj, attr_name, value)
+                if attr_name in ("identifier", "display_name", "user_data"):
+                    continue
+                setattr(_obj, attr_name, _input_dict[attr_name])
             except KeyError:
                 pass
         return None
@@ -219,7 +217,7 @@ class PhHeatedBasement(PhFoundation):
     def from_dict(cls, _input_dict):
         # type: (Dict[str, Any]) -> PhHeatedBasement
         new_obj = cls()
-        super(PhHeatedBasement, new_obj).base_attrs_from_dict(new_obj, _input_dict)
+        new_obj.set_base_attrs_from_dict(_input_dict)
         new_obj.floor_slab_area_m2 = _input_dict["floor_slab_area_m2"]
         new_obj.floor_slab_u_value = _input_dict["floor_slab_u_value"]
         new_obj.floor_slab_exposed_perimeter_m = _input_dict["floor_slab_exposed_perimeter_m"]
@@ -314,7 +312,7 @@ class PhUnheatedBasement(PhFoundation):
     def from_dict(cls, _input_dict):
         # type: (Dict[str, Any]) -> PhUnheatedBasement
         new_obj = cls()
-        super(PhUnheatedBasement, new_obj).base_attrs_from_dict(new_obj, _input_dict)
+        new_obj.set_base_attrs_from_dict(_input_dict)
         new_obj.floor_ceiling_area_m2 = _input_dict["floor_ceiling_area_m2"]
         new_obj.ceiling_u_value = _input_dict["ceiling_u_value"]
         new_obj.floor_slab_exposed_perimeter_m = _input_dict["floor_slab_exposed_perimeter_m"]
@@ -416,7 +414,7 @@ class PhSlabOnGrade(PhFoundation):
     def from_dict(cls, _input_dict):
         # type: (Dict[str, Any]) -> PhSlabOnGrade
         new_obj = cls()
-        super(PhSlabOnGrade, new_obj).base_attrs_from_dict(new_obj, _input_dict)
+        new_obj.set_base_attrs_from_dict(_input_dict)
         new_obj.floor_slab_area_m2 = _input_dict["floor_slab_area_m2"]
         new_obj.floor_slab_u_value = _input_dict["floor_slab_u_value"]
         new_obj.floor_slab_exposed_perimeter_m = _input_dict["floor_slab_exposed_perimeter_m"]
@@ -520,7 +518,7 @@ class PhVentedCrawlspace(PhFoundation):
     def from_dict(cls, _input_dict):
         # type: (Dict[str, Any]) -> PhVentedCrawlspace
         new_obj = cls()
-        super(PhVentedCrawlspace, new_obj).base_attrs_from_dict(new_obj, _input_dict)
+        new_obj.set_base_attrs_from_dict(_input_dict)
         new_obj.crawlspace_floor_slab_area_m2 = _input_dict["crawlspace_floor_slab_area_m2"]
         new_obj.ceiling_above_crawlspace_u_value = _input_dict["ceiling_above_crawlspace_u_value"]
         new_obj.crawlspace_floor_exposed_perimeter_m = _input_dict["crawlspace_floor_exposed_perimeter_m"]

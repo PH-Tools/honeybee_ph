@@ -491,12 +491,7 @@ class PhiCertification(_base._Base):
         else:
             new_obj.attributes = PHPPSettings9.from_dict(attr_dict)
 
-        identifier = _input_dict.get("identifier")
-        if identifier is not None:
-            new_obj.identifier = identifier
-        new_obj.user_data = copy(_input_dict.get("user_data") or {})
-        display_name = _input_dict.get("display_name")
-        new_obj.display_name = display_name if display_name is not None else new_obj.identifier
+        new_obj.set_base_attrs_from_dict(_input_dict)
 
         return new_obj
 
@@ -513,6 +508,7 @@ class PhiCertification(_base._Base):
         for k in cls._LEGACY_FLAT_KEYS:
             if ("_" + k) in _input_dict:
                 setattr(new_obj.attributes, k, _input_dict["_" + k]["value"])
+        new_obj.set_base_attrs_from_dict(_input_dict)
         return new_obj
 
     def __copy__(self):

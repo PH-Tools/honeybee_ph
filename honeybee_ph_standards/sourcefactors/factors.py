@@ -81,6 +81,7 @@ class Factor(_base._Base):
     def from_dict(cls, _input_dict):
         # type: (dict) -> Factor
         new_obj = cls()
+        new_obj.set_base_attrs_from_dict(_input_dict)
 
         new_obj.fuel_name = _input_dict["fuel_name"]
         new_obj.value = _input_dict["value"]
@@ -168,6 +169,7 @@ class FactorCollection(_base._Base):
     def from_dict(cls, _input_dict):
         # type: (dict) -> FactorCollection
         new_obj = cls()
+        new_obj.set_base_attrs_from_dict(_input_dict)
 
         for factor_dict in _input_dict.get("factors") or []:
             new_obj.factors.append(Factor.from_dict(factor_dict))

@@ -126,9 +126,7 @@ class Climate_MonthlyValueSet(_base._Base):
     def from_dict(cls, _input_dict):
         # type: (Dict[str, float]) -> Climate_MonthlyValueSet
         obj = cls()
-        obj.identifier = _input_dict.get("identifier", obj.identifier)
-        obj.display_name = _input_dict.get("display_name", obj.display_name)
-        obj.user_data = copy(_input_dict.get("user_data", {}))
+        obj.set_base_attrs_from_dict(_input_dict)
 
         for month in cls.months:
             setattr(obj, month, _input_dict.get(month))
@@ -203,9 +201,7 @@ class Climate_MonthlyTempCollection(_base._Base):
             _sky=Climate_MonthlyValueSet.from_dict(_input_dict["sky_temps"]),
             _ground=Climate_MonthlyValueSet.from_dict(_input_dict["ground_temps"]),
         )
-        obj.identifier = _input_dict.get("identifier", obj.identifier)
-        obj.display_name = _input_dict.get("display_name", obj.display_name)
-        obj.user_data = copy(_input_dict.get("user_data", {}))
+        obj.set_base_attrs_from_dict(_input_dict)
 
         return obj
 
@@ -282,9 +278,7 @@ class Climate_MonthlyRadiationCollection(_base._Base):
             _west=Climate_MonthlyValueSet.from_dict(_input_dict["west"]),
             _glob=Climate_MonthlyValueSet.from_dict(_input_dict["glob"]),
         )
-        obj.identifier = _input_dict.get("identifier", obj.identifier)
-        obj.display_name = _input_dict.get("display_name", obj.display_name)
-        obj.user_data = copy(_input_dict.get("user_data", {}))
+        obj.set_base_attrs_from_dict(_input_dict)
 
         return obj
 
@@ -373,10 +367,7 @@ class Climate_PeakLoadValueSet(_base._Base):
     def from_dict(cls, _input_dict):
         # type: (Dict[str, float]) -> Climate_PeakLoadValueSet
         obj = cls()
-
-        obj.display_name = _input_dict.get("display_name", obj.display_name)
-        obj.identifier = _input_dict.get("identifier", obj.identifier)
-        obj.user_data = copy(_input_dict.get("user_data", {}))
+        obj.set_base_attrs_from_dict(_input_dict)
 
         obj.temp = _input_dict["temp"]
         obj.rad_north = _input_dict["rad_north"]
@@ -459,9 +450,7 @@ class Climate_PeakLoadCollection(_base._Base):
             Climate_PeakLoadValueSet.from_dict(_input_dict["cooling_load_1"]),
             Climate_PeakLoadValueSet.from_dict(_input_dict["cooling_load_2"]),
         )
-        obj.identifier = _input_dict.get("identifier", obj.identifier)
-        obj.display_name = _input_dict.get("display_name", obj.display_name)
-        obj.user_data = copy(_input_dict.get("user_data", {}))
+        obj.set_base_attrs_from_dict(_input_dict)
 
         return obj
 
@@ -539,9 +528,7 @@ class Climate_Ground(_base._Base):
     def from_dict(cls, _input_dict):
         # type: (Dict) -> Climate_Ground
         obj = cls()
-        obj.identifier = _input_dict.get("identifier", obj.identifier)
-        obj.display_name = _input_dict.get("display_name", obj.display_name)
-        obj.user_data = copy(_input_dict.get("user_data", {}))
+        obj.set_base_attrs_from_dict(_input_dict)
 
         obj.ground_thermal_conductivity = _input_dict.get(
             "ground_thermal_conductivity", obj.ground_thermal_conductivity
@@ -662,9 +649,7 @@ class ClimateProvenance(_base._Base):
             peak_load_data_available=_input_dict.get("peak_load_data_available"),
             assumptions=deepcopy(_input_dict.get("assumptions", {})),
         )
-        obj.display_name = _input_dict.get("display_name", obj.display_name)
-        obj.identifier = _input_dict.get("identifier", obj.identifier)
-        obj.user_data = copy(_input_dict.get("user_data", {}))
+        obj.set_base_attrs_from_dict(_input_dict)
         return obj
 
     def __copy__(self):
@@ -769,7 +754,6 @@ class Climate(_base._Base):
         peak_loads_is_explicit_null = "peak_loads" in _input_dict and peak_loads_dict is None
         provenance_dict = _input_dict.get("provenance")
         obj = cls(
-            _display_name=_input_dict.get("display_name", "New York"),
             _station_elevation=_input_dict["station_elevation"],
             _daily_temp_swing=_input_dict["summer_daily_temperature_swing"],
             _average_wind_speed=_input_dict["average_wind_speed"],
@@ -780,8 +764,7 @@ class Climate(_base._Base):
         )
         if peak_loads_is_explicit_null:
             obj.peak_loads = None
-        obj.identifier = _input_dict.get("identifier", obj.identifier)
-        obj.user_data = copy(_input_dict.get("user_data", {}))
+        obj.set_base_attrs_from_dict(_input_dict)
         obj.ground = Climate_Ground.from_dict(_input_dict.get("ground", {}))
 
         return obj
@@ -959,9 +942,7 @@ class Location(_base._Base):
             _input_dict["climate_zone"],
             _input_dict["hours_from_UTC"],
         )
-        obj.display_name = _input_dict.get("display_name", obj.display_name)
-        obj.identifier = _input_dict.get("identifier", obj.identifier)
-        obj.user_data = copy(_input_dict.get("user_data", {}))
+        obj.set_base_attrs_from_dict(_input_dict)
 
         return obj
 
@@ -1035,9 +1016,7 @@ class PHPPCodes(_base._Base):
             _input_dict["region_code"],
             _input_dict["dataset_name"],
         )
-        obj.display_name = _input_dict.get("display_name", obj.display_name)
-        obj.identifier = _input_dict.get("identifier", obj.identifier)
-        obj.user_data = copy(_input_dict.get("user_data", {}))
+        obj.set_base_attrs_from_dict(_input_dict)
 
         return obj
 
@@ -1176,9 +1155,7 @@ class Site(_base._Base):
             Climate.from_dict(_input_dict["climate"]),
             PHPPCodes.from_dict(_input_dict["phpp_library_codes"]),
         )
-        obj.display_name = _input_dict.get("display_name", obj.display_name)
-        obj.identifier = _input_dict.get("identifier", obj.identifier)
-        obj.user_data = copy(_input_dict.get("user_data", {}))
+        obj.set_base_attrs_from_dict(_input_dict)
 
         return obj
 
