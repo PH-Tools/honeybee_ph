@@ -1,3 +1,4 @@
+import pytest
 from honeybee_energy.material.opaque import EnergyMaterialVegetation
 
 from honeybee_energy_ph.properties.materials.opaque import EnergyMaterialVegetationPhProperties
@@ -67,3 +68,18 @@ def test_energy_material_vegetation_from_legacy_hbjson_without_divisions() -> No
     new_mat = EnergyMaterialVegetation.from_dict(mat_dict)
     assert new_mat.properties.ph.id_num == 7
     assert new_mat.properties.ph.divisions is None
+
+
+@pytest.mark.parametrize("bad_divisions", [{}, {"cells": []}, [], "bad", 1])
+def test_energy_material_vegetation_ph_properties_from_dict_rejects_non_null_divisions(bad_divisions) -> None:
+    with pytest.raises(ValueError):
+        EnergyMaterialVegetationPhProperties.from_dict({"id_num": 0, "divisions": bad_divisions}, None)
+
+
+def test_energy_material_vegetation_ph_properties_from_dict_copies_and_defaults_user_data() -> None:
+    source = {"id_num": 0, "user_data": {"k": "v"}}
+    prop = EnergyMaterialVegetationPhProperties.from_dict(source, None)
+    source["user_data"]["k"] = "mutated"
+    assert prop.user_data == {"k": "v"}
+
+    assert EnergyMaterialVegetationPhProperties.from_dict({"id_num": 0, "user_data": None}, None).user_data == {}

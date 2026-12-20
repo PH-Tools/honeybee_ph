@@ -288,3 +288,52 @@ def test_phi_dynamic_enums_accept_valid_values_and_round_trip(phpp_version, attr
     assert getattr(restored.attributes, attr_name).value == expected_value
     assert getattr(restored.attributes, attr_name).number == valid_number
     assert restored.to_dict() == cert.to_dict()
+
+
+@pytest.mark.parametrize(
+    "base_patch",
+    [
+        {},
+        {"identifier": None, "display_name": None},
+    ],
+)
+def test_phi_cert_from_dict_missing_or_none_identifier_keeps_generated_uuid(base_patch):
+    d = phi.PhiCertification(phpp_version=9).to_dict()
+    del d["identifier"]
+    del d["display_name"]
+    d.update(base_patch)
+
+    restored = phi.PhiCertification.from_dict(d)
+
+    assert restored.identifier
+    assert restored.identifier != "None"
+    assert restored.display_name == restored.identifier
+
+
+def test_phi_cert_from_dict_explicit_identifier_empty_display_name_and_empty_dict():
+    d = phi.PhiCertification(phpp_version=9).to_dict()
+    d["identifier"] = "custom-phi-id"
+    del d["display_name"]
+    restored = phi.PhiCertification.from_dict(d)
+    assert restored.identifier == "custom-phi-id"
+    assert restored.display_name == "custom-phi-id"
+
+    d["display_name"] = ""
+    restored_empty_name = phi.PhiCertification.from_dict(d)
+    assert restored_empty_name.display_name == ""
+
+    empty_cert = phi.PhiCertification.from_dict({})
+    assert empty_cert.identifier
+    assert empty_cert.identifier != "None"
+    assert empty_cert.display_name == empty_cert.identifier
+
+
+def test_phi_cert_from_dict_copies_and_defaults_user_data():
+    d = phi.PhiCertification(phpp_version=9).to_dict()
+    d["user_data"] = {"k": "v"}
+    restored = phi.PhiCertification.from_dict(d)
+    d["user_data"]["k"] = "mutated"
+    assert restored.user_data == {"k": "v"}
+
+    d["user_data"] = None
+    assert phi.PhiCertification.from_dict(d).user_data == {}

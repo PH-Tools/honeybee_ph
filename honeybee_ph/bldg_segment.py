@@ -183,9 +183,12 @@ class SummerVentilation(_base._Base):
         # type: (Dict[str, Any]) -> SummerVentilation
         obj = cls()
 
-        obj.identifier = _dict.get("identifier")
-        obj.user_data = _dict.get("user_data", {})
-        obj.display_name = _dict.get("display_name")
+        identifier = _dict.get("identifier")
+        if identifier is not None:
+            obj.identifier = identifier
+        obj.user_data = copy(_dict.get("user_data") or {})
+        display_name = _dict.get("display_name")
+        obj.display_name = display_name if display_name is not None else obj.identifier
         obj.ventilation_system_ach = _dict.get("ventilation_system_ach")
         obj.summer_bypass_mode = PhVentilationSummerBypassMode.from_dict(_dict.get("summer_bypass_mode", "4-Always"))
         obj.daytime_extract_system_ach = _dict.get("daytime_extract_system_ach")
@@ -263,9 +266,12 @@ class SetPoints(_base._Base):
         obj.winter = _dict.get("winter", 20.0)
         obj.summer = _dict.get("summer", 25.0)
         obj.mechanical_cooling = _dict.get("mechanical_cooling", False)
-        obj.identifier = _dict.get("identifier")
-        obj.user_data = _dict.get("user_data", {})
-        obj.display_name = _dict.get("display_name")
+        identifier = _dict.get("identifier")
+        if identifier is not None:
+            obj.identifier = identifier
+        obj.user_data = copy(_dict.get("user_data") or {})
+        display_name = _dict.get("display_name")
+        obj.display_name = display_name if display_name is not None else obj.identifier
 
         return obj
 
@@ -424,9 +430,13 @@ class BldgSegment(_base._Base):
         # type: (Dict[str, Any]) -> BldgSegment
         obj = cls()
 
-        obj.identifier = _dict.get("identifier", "")
-        obj.user_data = _dict.get("user_data", {})
-        obj.display_name = _dict.get("name", "")
+        identifier = _dict.get("identifier")
+        if identifier is not None:
+            obj.identifier = identifier
+        obj.user_data = copy(_dict.get("user_data") or {})
+        name = _dict.get("name")
+        if name is not None:
+            obj.display_name = name
         obj.num_floor_levels = _dict.get("num_floor_levels")
         obj.num_dwelling_units = _dict.get("num_dwelling_units")
         obj.site = site.Site.from_dict(_dict.get("site", {}))

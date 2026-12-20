@@ -603,3 +603,68 @@ def test_bldg_segment_from_dict_none_factors_preserves_defaults(none_keys):
     if "co2e_factors" in none_keys:
         assert restored.co2e_factors.factors == []
         assert restored.co2e_factors.name == "CO2"
+
+
+@pytest.mark.parametrize("base_patch", [{}, {"identifier": None, "display_name": None}])
+def test_set_points_from_dict_missing_or_none_identifier_keeps_generated_uuid(base_patch):
+    d = SetPoints().to_dict()
+    del d["identifier"]
+    del d["display_name"]
+    d.update(base_patch)
+
+    restored = SetPoints.from_dict(d)
+    assert restored.identifier
+    assert restored.identifier != "None"
+    assert restored.display_name == restored.identifier
+
+
+@pytest.mark.parametrize("base_patch", [{}, {"identifier": None, "display_name": None}])
+def test_summer_ventilation_from_dict_missing_or_none_identifier_keeps_generated_uuid(base_patch):
+    d = SummerVentilation().to_dict()
+    del d["identifier"]
+    del d["display_name"]
+    d.update(base_patch)
+
+    restored = SummerVentilation.from_dict(d)
+    assert restored.identifier
+    assert restored.identifier != "None"
+    assert restored.display_name == restored.identifier
+
+
+@pytest.mark.parametrize("base_patch", [{}, {"identifier": None, "name": None}])
+def test_bldg_segment_from_dict_missing_or_none_identifier_keeps_defaults(base_patch):
+    d = BldgSegment().to_dict()
+    del d["identifier"]
+    del d["name"]
+    d.update(base_patch)
+
+    restored = BldgSegment.from_dict(d)
+    assert restored.identifier
+    assert restored.identifier != "None"
+    assert restored.display_name == "Unnamed_Bldg_Segment"
+
+
+@pytest.mark.parametrize(
+    "cls, name_key",
+    [
+        (SetPoints, "display_name"),
+        (SummerVentilation, "display_name"),
+        (BldgSegment, "name"),
+    ],
+)
+def test_bldg_segment_classes_from_dict_empty_name_and_user_data_isolation(cls, name_key):
+    d = cls().to_dict()
+    d["identifier"] = "explicit-id"
+    d[name_key] = ""
+    d["user_data"] = {"k": "v"}
+
+    restored = cls.from_dict(d)
+    d["user_data"]["k"] = "mutated"
+
+    assert restored.identifier == "explicit-id"
+    assert restored.display_name == ""
+    assert restored.to_dict()[name_key] == ""
+    assert restored.user_data == {"k": "v"}
+
+    d["user_data"] = None
+    assert cls.from_dict(d).user_data == {}
