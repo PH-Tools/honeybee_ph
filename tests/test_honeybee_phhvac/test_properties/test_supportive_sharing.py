@@ -372,9 +372,14 @@ def _identifiers(hvac):
     return [d.identifier for held in (hvac.supportive_devices, hvac.renewable_devices) for d in held]
 
 
-def test_a_room_load_that_fails_on_its_pv_links_changes_neither_kind_of_device():
+@pytest.mark.parametrize(
+    "broken_link",
+    [{"renewable_device_ids": ["missing"]}, {"ventilation_system_id": "missing"}, {"hot_water_system_id": "missing"}],
+    ids=["PV", "ventilation", "hot water"],
+)
+def test_a_room_load_that_fails_on_another_link_changes_no_device(broken_link):
     hvac = _served_by_both()
-    room_dict = {"id_num": 0, "supportive_device_ids": ["q"], "renewable_device_ids": ["missing"]}
+    room_dict = dict({"id_num": 0, "supportive_device_ids": ["q"]}, **broken_link)
 
     with pytest.raises(ValueError, match="'missing', which is not given"):
         hvac.apply_properties_from_dict(room_dict, {"supportive_devices": {"q": _pump(identifier="q")}})

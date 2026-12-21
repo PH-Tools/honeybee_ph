@@ -373,7 +373,6 @@ class RoomPhHvacProperties(object):
             store.holding(_linked_devices(store.device_class, room_prop_dict, mech_systems), self._host_name())
             for store in (self._supportive_devices, self._renewable_devices)
         ]
-        self._supportive_devices, self._renewable_devices = supportive, renewable
         self.id_num = room_prop_dict["id_num"]
 
         # -- Find the identifiers for each of the room's mechanical systems
@@ -404,6 +403,7 @@ class RoomPhHvacProperties(object):
         if hot_water_sys_id is not None and hot_water_sys_id not in hot_water_systems:
             raise ValueError("An HB Room links to Hot Water System {!r}, which is not given.".format(hot_water_sys_id))
         self.set_hot_water_system(hot_water_systems.get(hot_water_sys_id))
+        self._supportive_devices, self._renewable_devices = supportive, renewable
 
         return None
 
