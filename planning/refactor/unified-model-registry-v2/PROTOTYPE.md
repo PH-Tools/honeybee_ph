@@ -1,11 +1,11 @@
 # Thermal Bridge collection pilot
 
 DATE: 2026-12-20
-STATUS: Implemented on branch
+STATUS: Complete
 AUTHOR: Codex
 ISSUE: [Grasshopper #118](https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/118) is the subset reproduction. No closure or release.
 
-The three local worktrees use `codex/thermal-bridge-collections`. The [production rollout](STATUS.md) is scoped separately. This experiment informs the current [PRD](PRD.md) — explicit collection membership per HB Room, keeping common definitions and lists at Model level. It leaves default segment identity and HVAC untouched.
+Use the [snapshot recovery instructions](REFERENCE.md#recover-and-run) to recreate the three temporary prototype worktrees. The [production rollout](STATUS.md) is scoped separately. This experiment informs the current [PRD](PRD.md) — explicit collection membership per HB Room, keeping common definitions and lists at Model level. It leaves default segment identity and HVAC untouched.
 
 ## What is shared
 

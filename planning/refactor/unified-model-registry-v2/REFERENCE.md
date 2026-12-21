@@ -1,11 +1,11 @@
 # Thermal Bridge prototype handoff
 
 DATE: 2026-12-20
-STATUS: Implemented on branch
+STATUS: Complete
 AUTHOR: Codex with Ed May
 ISSUE: [GH #118](https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/118)
 
-The prototype is preserved across the three local `codex/thermal-bridge-collections` branches. Read it at these exact commits. Keep it separate from production integration. Prototype branch names are local references, with no assumption that origin has them.
+The three prototype branches and linked worktrees were removed after the experiment. The verified local bundles preserve the exact commits below, including the tests and both Grasshopper samples. The branch name `codex/thermal-bridge-collections` identifies the saved ref inside each bundle. The prototype was never merged into main.
 
 | Repository | Required base | Prototype head |
 |---|---|---|
@@ -15,9 +15,20 @@ The prototype is preserved across the three local `codex/thermal-bridge-collecti
 
 ## Recover and run
 
-Use `git worktree list` in each repository. The sibling worktrees under `tb-collections/` already have the repository names above. A local `prototype-snapshot/` next to them contains incremental `<repo>.bundle` files including the test code and GH samples. They require the base history above. The local planning checkout also contains a verified copy in `_private/prototype-snapshot/` beside `_private/MANIFEST.md`. This ignored directory does not follow a Git checkout. No personal paths or binary samples are embedded in the public planning packet.
+Start in the original planning checkout. Locate `_private/prototype-snapshot/` beside `_private/MANIFEST.md` in this packet. The directory is ignored by Git. Transfer it separately if using another machine. Check the three files with `shasum -a 256 -c SHA256SUMS` in that directory. The public packet contains the design, results and commit IDs only.
 
-If using another machine, transfer the snapshot separately. In a full repository containing the listed base, set `BUNDLE` to its absolute bundle path. Verify with `git bundle verify "$BUNDLE"` and inspect `git bundle list-heads "$BUNDLE"`. Use `git fetch "$BUNDLE" refs/heads/codex/thermal-bridge-collections` and compare `git rev-parse FETCH_HEAD` to the recorded head. Create a fresh detached worktree from the matching SHA under a common pilot directory. Do not update main or overwrite an active worktree with a prototype branch. Without the local branches or bundles, the public packet supplies the design and evidence only.
+For each repository use a full clone containing its required base. Set `REPO` to the repository name in the table, `SNAPSHOT` to the absolute snapshot directory, `HEAD_SHA` to the corresponding prototype head and `PILOT` to a separate empty parent directory shared by the three restored worktrees. Run from the matching repository.
+
+```sh
+(
+  set -e
+  BUNDLE="$SNAPSHOT/$REPO.bundle"
+  git bundle verify "$BUNDLE"
+  git fetch "$BUNDLE" refs/heads/codex/thermal-bridge-collections
+  test "$(git rev-parse FETCH_HEAD)" = "$HEAD_SHA"
+  git worktree add --detach "$PILOT/$REPO" "$HEAD_SHA"
+)
+```
 
 For a source replay, set `PILOT` to the common directory and `HB_PY`, `GH_PY` and `PHX_PY` to absolute paths to the corresponding configured Python 3.10 interpreters. Check the origins printed before accepting results. Use a separate shell so this module path cannot affect a release or native install.
 
@@ -41,7 +52,7 @@ For native verification read `examples/README.md` at the GH head. Run `scripts/r
 
 ## Read the implementation in this order
 
-| Repository | Location on the prototype branch | What to inspect |
+| Repository | Location in the restored prototype | What to inspect |
 |---|---|---|
 | Honeybee-PH | `honeybee_ph/thermal_bridge_collection.py` | `_SharedBridge` protects snapshots. `with_added`, `union` and `for_rooms` handle overlaps. `_Transformable` reuses results. `prefixed` derives deterministic run and membership identities. |
 | Honeybee-PH | `honeybee_ph/properties/room.py`, `model.py` and `honeybee_ph/bldg_segment.py` | Duplicate and transform hooks, abridged versus standalone output, legacy promotion, dictionary warnings, Model projections, conflict detection and rehydration. |
@@ -59,7 +70,7 @@ For native verification read `examples/README.md` at the GH head. Run `scripts/r
 | Write the old dictionary | `ph.thermal_bridges = ThermalBridgeCollection(values)` | Supply run objects, e.g. `old_dict.values()`. This replaces one assignment. |
 | Prefix a v1 building | On a working duplicate call `model.properties.ph.promote_legacy_thermal_bridges()` once before splitting | Promote all segment assignments before moving and prefixing the copy. Discard a failed duplicate if HB Core already changed its name. |
 
-The branch's `docs/thermal-bridges.md` includes Python examples. [Pilot](PROTOTYPE.md), [prefix behavior](COPYING.md) and [native replay](NATIVE-REPLAY.md) are reproduced here for readers without local worktrees.
+The restored prototype's `docs/thermal-bridges.md` includes Python examples. [Pilot](PROTOTYPE.md), [prefix behavior](COPYING.md) and [native replay](NATIVE-REPLAY.md) are reproduced here for readers without local worktrees.
 
 ## Evidence limits
 

@@ -7,11 +7,11 @@ ISSUE: [Honeybee-PH #75](https://github.com/PH-Tools/honeybee_ph/issues/75) (rel
 
 **First action at kickoff.** Create the umbrella and the new phase 00 issue. Follow the [GitHub issue checklist and template](ISSUES.md) before beginning each phase. Link the parent, predecessor, related problem reports, plan and any companion issues in both directions. The phase issue column must contain a real URL before its row can start.
 
-**Umbrella issue** · To file at kickoff. **Next work is 00, baseline and branch setup.** The Thermal Bridge experiment is accepted as the pattern to develop. Its code lives on three [reference branches](REFERENCE.md). No production phase, version bump, release or merge has started. The table tracks production work independently of the pilot.
+**Umbrella issue** · To file at kickoff. **Next work is 00, baseline and branch setup.** The Thermal Bridge experiment is accepted as the pattern to develop. Its three branch tips are preserved in [local Git bundles](REFERENCE.md). No production phase, version bump, release or merge has started. The table tracks production work independently of the pilot.
 
 | Order | Scope | Phase issue | State | Honeybee-PH | Grasshopper | PHX | Evidence required to advance |
 |---|---|---|---|---|---|---|---|
-| Pilot | [Thermal Bridge reference](PROTOTYPE.md) | Prior experiment | Implemented on branch | `97606ca` | `a74a518` | `eaadec3` | [Native tests](NATIVE-REPLAY.md#physical-copies-with-native-hb-move) and [limits](REFERENCE.md) |
+| Pilot | [Thermal Bridge reference](PROTOTYPE.md) | Prior experiment | Complete | `97606ca` | `a74a518` | `eaadec3` | [Native tests](NATIVE-REPLAY.md#physical-copies-with-native-hb-move) and [limits](REFERENCE.md) |
 | 00 | [Reproduce and prepare](PLAN.md#00-prepare-three-isolated-checkouts) | To file | Scoped | — | — | — | Match the reference, freeze v1 and agree the first three-way test |
 | 01 | [Thermal Bridges](phases/01-thermal-bridges.md) | To file | Scoped | — | — | — | 3 → 6 → 9 runs under physical copies |
 | 02 | [Building Segments and Certification](phases/02-building-segments.md) | To file | Scoped | — | — | — | Case membership, Site and neighbor shading |
