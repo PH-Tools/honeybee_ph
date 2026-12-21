@@ -21,6 +21,8 @@ from honeybee_phhvac.hot_water_piping_method import PhHwPipingMethodSimplifiedCa
 from honeybee_phhvac.hot_water_system import PhHotWaterSystem, distinct_hot_water_systems
 from honeybee_phhvac.properties.room import RoomPhHvacProperties
 
+from ._v1_hbjson import as_v1
+
 
 def _pipe(length=3.0, name="pipe"):
     element = PhHvacPipeElement()
@@ -423,16 +425,7 @@ def test_a_standalone_hb_room_embeds_its_system_and_refuses_a_detached_link():
 
 
 def _as_v1(data):
-    """Rewrite a v2 dict the way v1 wrote it: a full system on every HB Room, nothing at the Model."""
-    hvac = _hvac(data)
-    hvac.pop("registry_version")
-    for category in ("ventilation_system", "hot_water_system"):
-        definitions = dict((d["identifier"], d) for d in hvac.pop(category + "s"))
-        for rm in data["rooms"]:
-            rm_hvac = rm["properties"]["ph_hvac"]
-            key = rm_hvac.pop(category + "_id")
-            rm_hvac[category] = copy.deepcopy(definitions[key]) if key else None
-    return data
+    return as_v1(data)
 
 
 def test_v1_embedded_copies_load_as_one_shared_system():
