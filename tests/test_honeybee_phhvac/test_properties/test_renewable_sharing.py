@@ -558,3 +558,16 @@ def test_a_v1_hb_room_embedding_two_equal_copies_of_one_array_loads_it_once():
 
     rooms = Model.from_dict(data).rooms
     assert len(rooms[0].properties.ph_hvac.renewable_devices) == 1
+
+
+@pytest.mark.parametrize("order", [(0, 1), (1, 0)])
+def test_a_deep_copy_renamed_onto_another_held_array_is_refused_not_dropped(order):
+    arrays = [_array(1000, identifier="a").as_read_only(), _array(3000, identifier="b").as_read_only()]
+    room = _rooms("A")[0]
+    for i in order:
+        room.properties.ph_hvac.add_renewable_device(arrays[i])
+    copied_room, copied_a = copy.deepcopy((room, arrays[0]))
+    copied_a.identifier = "b"
+
+    with pytest.raises(ValueError, match="photovoltaic_renewable_energy"):
+        copied_room.properties.ph_hvac.renewable_devices

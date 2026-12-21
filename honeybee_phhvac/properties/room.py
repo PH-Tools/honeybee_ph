@@ -119,9 +119,13 @@ class RoomPhHvacProperties(object):
         if any(not d.is_read_only or k != d.identifier for k, d in self._renewable_devices.items()):
             # -- After copy.deepcopy() of an HB Room: protect the copies in place (see ventilation_system),
             # -- keyed by their identifiers as they are now (a copy may be renamed before it is protected).
+            # -- Raises, rather than keeping one, if two different devices now share an identifier.
+            name = "HB Room '{}'".format(self._host_name())
+            devices = renewable_devices.distinct_renewable_devices(
+                [(name, d) for d in sorted(self._renewable_devices.values())]
+            )
             self._renewable_devices = dict(
-                (device.identifier, make_read_only(device, renewable_devices.READ_ONLY_MESSAGE))
-                for device in self._renewable_devices.values()
+                (device.identifier, make_read_only(device, renewable_devices.READ_ONLY_MESSAGE)) for device in devices
             )
         return renewable_devices.HeldRenewableDevices(self._renewable_devices.values())
 
