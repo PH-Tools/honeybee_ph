@@ -555,3 +555,16 @@ def test_malformed_standalone_collection_fails(value):
 
     with pytest.raises(ValueError, match="thermal_bridge_collection|repeats a run"):
         Room.from_dict(raw)
+
+
+def test_identifier_cleaning_reaches_a_fixed_point():
+    """99 letters, a space and a letter: cleaning truncates to a trailing space, and the next cleaning strips it."""
+    raw = bridge("a" * 99 + " b")
+    restored = PhThermalBridge.from_dict(json.loads(json.dumps(raw.to_dict())))
+
+    for runs in ([raw, restored], [restored, raw]):
+        collection = ThermalBridgeCollection(runs)
+        assert len(collection) == 1 and raw.identifier in collection
+    rooms = four_rooms().rooms
+    rooms[0].properties.ph.thermal_bridges = ThermalBridgeCollection([raw])
+    assert len(round_trip(Model("M", rooms)).properties.ph.thermal_bridges) == 3

@@ -43,8 +43,16 @@ def _derived_id(kind, *fields):
 
 def _clean_identifier(identifier):
     # type: (Any) -> str
-    """Return the identifier as a Thermal Bridge stores it after a JSON round trip."""
-    return valid_ep_string(clean_ep_string(str(identifier)), "Thermal Bridge identifier")
+    """Return the identifier as a Thermal Bridge stores it after any number of JSON round trips.
+
+    Cleaning can truncate to a trailing space that the next cleaning strips, so clean to a fixed point.
+    """
+    cleaned = str(identifier)
+    while True:
+        again = valid_ep_string(clean_ep_string(cleaned), "Thermal Bridge identifier")
+        if again == cleaned:
+            return cleaned
+        cleaned = again
 
 
 class _FrozenThermalBridge(PhThermalBridge):
