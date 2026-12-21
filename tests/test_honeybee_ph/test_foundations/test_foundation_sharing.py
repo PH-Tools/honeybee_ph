@@ -393,3 +393,12 @@ def test_a_standalone_hb_room_embeds_its_foundations_and_refuses_a_bare_link():
     room_dict["properties"]["ph"]["ph_foundation_ids"] = ["slab"]
     with pytest.raises(Exception, match="needs its HB Model"):
         Room.from_dict(room_dict)
+
+
+@pytest.mark.parametrize("cls", SUBTYPES)
+def test_an_editable_duplicate_shares_no_nested_user_data(cls):
+    source = cls()
+    source.user_data = {"notes": ["a"]}
+    copy_ = source.duplicate()
+    copy_.user_data["notes"].append("b")
+    assert source.user_data == {"notes": ["a"]}

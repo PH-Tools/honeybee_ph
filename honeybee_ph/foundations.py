@@ -129,7 +129,7 @@ class PhFoundation(_base._Base):
         new_obj = self.__class__()
         new_obj.display_name = self.display_name
         new_obj.identifier = self.identifier
-        new_obj.user_data = copy(self.user_data)
+        new_obj.user_data = deepcopy(self.user_data)
         new_obj.foundation_type = PhFoundationType(self.foundation_type.value)
         return new_obj
 
@@ -226,7 +226,7 @@ class PhHeatedBasement(PhFoundation):
         obj = self.__class__()
         obj.display_name = self.display_name
         obj.identifier = self.identifier
-        obj.user_data = copy(self.user_data)
+        obj.user_data = deepcopy(self.user_data)
         obj.foundation_type = copy(self.foundation_type)
         obj.floor_slab_area_m2 = self.floor_slab_area_m2
         obj.floor_slab_u_value = self.floor_slab_u_value
@@ -307,7 +307,7 @@ class PhUnheatedBasement(PhFoundation):
         obj = self.__class__()
         obj.display_name = self.display_name
         obj.identifier = self.identifier
-        obj.user_data = copy(self.user_data)
+        obj.user_data = deepcopy(self.user_data)
         obj.foundation_type = copy(self.foundation_type)
         obj.floor_ceiling_area_m2 = self.floor_ceiling_area_m2
         obj.ceiling_u_value = self.ceiling_u_value
@@ -415,7 +415,7 @@ class PhSlabOnGrade(PhFoundation):
         obj = self.__class__()
         obj.display_name = self.display_name
         obj.identifier = self.identifier
-        obj.user_data = copy(self.user_data)
+        obj.user_data = deepcopy(self.user_data)
         obj.foundation_type = copy(self.foundation_type)
         obj.floor_slab_area_m2 = self.floor_slab_area_m2
         obj.floor_slab_u_value = self.floor_slab_u_value
@@ -515,7 +515,7 @@ class PhVentedCrawlspace(PhFoundation):
         obj = self.__class__()
         obj.display_name = self.display_name
         obj.identifier = self.identifier
-        obj.user_data = copy(self.user_data)
+        obj.user_data = deepcopy(self.user_data)
         obj.foundation_type = copy(self.foundation_type)
         obj.crawlspace_floor_slab_area_m2 = self.crawlspace_floor_slab_area_m2
         obj.ceiling_above_crawlspace_u_value = self.ceiling_above_crawlspace_u_value
