@@ -1,9 +1,9 @@
 # 03 · Foundations
 
 DATE: 2026-12-20
-STATUS: Scoped
+STATUS: In progress
 AUTHOR: Codex with Ed May
-ISSUE: To file before phase 03 starts · [required procedure](../ISSUES.md)
+ISSUE: [#208](https://github.com/PH-Tools/honeybee_ph/issues/208)
 
 [Tracker](../STATUS.md) · [Common gates and evidence record](../PLAN.md#repeat-for-each-numbered-entity) · [API migration](../RELEASE.md#deprecation-contract-for-every-entity)
 
