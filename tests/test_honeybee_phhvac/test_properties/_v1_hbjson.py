@@ -14,8 +14,9 @@ def as_v1(data):
             rm_hvac = rm["properties"]["ph_hvac"]
             key = rm_hvac.pop(category + "_id")
             rm_hvac[category] = copy.deepcopy(definitions[key]) if key else None
-    definitions = dict((d["identifier"], d) for d in hvac.pop("renewable_devices"))
-    for rm in data["rooms"]:
-        rm_hvac = rm["properties"]["ph_hvac"]
-        rm_hvac["renewable_devices"] = [copy.deepcopy(definitions[k]) for k in rm_hvac.pop("renewable_device_ids")]
+    for category in ("renewable_device", "supportive_device"):
+        definitions = dict((d["identifier"], d) for d in hvac.pop(category + "s"))
+        for rm in data["rooms"]:
+            rm_hvac = rm["properties"]["ph_hvac"]
+            rm_hvac[category + "s"] = [copy.deepcopy(definitions[k]) for k in rm_hvac.pop(category + "_ids")]
     return data

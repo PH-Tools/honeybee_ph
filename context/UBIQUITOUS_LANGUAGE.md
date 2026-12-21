@@ -116,7 +116,7 @@ from how the modeler chose to split Rooms. See [decision 0002](decisions/0002-dw
 | **Pipe Trunk / Branch / Fixture** | The three-level hierarchy of hot water piping, each level composed of Pipe Segments. Each Fixture pipe is one tap point unless the system sets an explicit `number_tap_points` (0 included). | main, riser, run |
 | **Piping Calculation Method** | How a Hot Water System's distribution losses are calculated: Simplified Individual Pipes (1), the simplified hot water piping calculator (2), or the hot water piping calculator on a unit (3) or floor (4) basis. One method object on the system (`piping_method`) holding only that method's inputs; `None` leaves the choice to the exporter. | calc method, piping method number, recirculation method |
 | **Renewable Device** | An on-site or off-site generation device, currently a photovoltaic array. One installation, shared read-only by the Rooms it serves; a Room may have several. | PV, solar, generator |
-| **Supportive Device** | An auxiliary electrical device (pumps and similar) whose energy is counted separately from appliances. | aux equipment, parasitic load |
+| **Supportive Device** | An auxiliary electrical device (pumps and similar) whose energy is counted separately from appliances. One installation of `quantity` units, shared read-only by the Rooms it serves; a Room may have several. | aux equipment, parasitic load |
 | **Setpoints** | The Building Segment's winter and summer indoor design temperatures. | thermostat, design temps |
 | **Summer Bypass Mode** | The Building Segment's summer heat-recovery mode (`summer_ventilation.summer_bypass_mode`): none, temperature-controlled, enthalpy-controlled, or always. | summer bypass, HRV bypass |
 
@@ -163,7 +163,7 @@ from how the modeler chose to split Rooms. See [decision 0002](decisions/0002-dw
 
 ## Relationships
 
-- A **Room** hosts zero or more **Spaces**, exactly one **Building Segment** reference, at most one **Ventilation System**, at most one **Hot Water System** and zero or more **Renewable Devices**, each shared read-only with the other Rooms it serves.
+- A **Room** hosts zero or more **Spaces**, exactly one **Building Segment** reference, at most one **Ventilation System**, at most one **Hot Water System**, and zero or more **Renewable Devices** and **Supportive Devices**, each shared read-only with the other Rooms it serves.
 - A **Space** contains one or more **Space Volumes**; each Space Volume has one **Space Floor**; each Space Floor has one or more **Floor Segments**.
 - A **Building Segment** has exactly one **Site**, one **PHI Certification**, one **Phius Certification** and one **Setpoints**.
 - A **Room** has exactly one **Thermal Bridge Collection**, often shared with other Rooms. Building Segments hold no Thermal Bridges.
