@@ -1,7 +1,7 @@
 # 01 · Thermal Bridges
 
-DATE: 2026-12-20
-STATUS: Scoped
+DATE: 2026-12-21
+STATUS: Implemented on branch
 AUTHOR: Codex with Ed May
 ISSUE: [#202](https://github.com/PH-Tools/honeybee_ph/issues/202)
 
@@ -32,7 +32,7 @@ Geometry → Create Thermal Bridges → Add to selected HB Rooms → optional Bl
 
 Ed May decided on 2026-12-21: **v2 writes only the v2 format and reads v1**, and **the pilot may be simplified** where every behavior test still holds. Several items above that mention compatibility output, both wire modes or promotion are superseded by the list below.
 
-**Honeybee-PH** (`honeybee_ph/thermal_bridge_collection.py`, drafted on `refactor/shared-collections-v2-phase-01`, untested)
+**Honeybee-PH** (`honeybee_ph/thermal_bridge_collection.py`; implemented, see the [phase 01 record](#phase-01-record))
 
 - `ThermalBridgeCollection` is immutable. Runs are stored as read-only `_FrozenThermalBridge` snapshots; `duplicate()` returns an editable `PhThermalBridge` with the same ID.
 - **The collection identifier is derived from its sorted run IDs** (UUID5, fixed namespace, hex-encoded fields so IronPython and CPython agree). Equal membership always has one ID, unions are idempotent, and a prefixed copy's collection ID follows from its run IDs. No stored or random collection IDs.
@@ -59,5 +59,40 @@ Ed May decided on 2026-12-21: **v2 writes only the v2 format and reads v1**, and
 - Update UBIQUITOUS_LANGUAGE, `docs/nav.yml` and a docs page.
 
 **Carried from phase 00.** A frozen v1 reader environment, the two-certified-segments-plus-neighbor fixture and agreed performance budgets.
+
+## Phase 01 record
+
+Date 2026-12-21 · Implemented on branch · [#202](https://github.com/PH-Tools/honeybee_ph/issues/202) · parent [#199](https://github.com/PH-Tools/honeybee_ph/issues/199) · previous [#200](https://github.com/PH-Tools/honeybee_ph/issues/200) · fixes [GH #118](https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/118) on the integration branch.
+
+| Repo | Integration base | Merged | PR | Result |
+|---|---|---|---|---|
+| Honeybee-PH | `4b75ebc` | `33c807a` | [#203](https://github.com/PH-Tools/honeybee_ph/pull/203) | 1625 passed, 3 xfailed, 83% |
+| PHX | `cdb21ea` | `2ec5265` | [PHX #278](https://github.com/PH-Tools/PHX/pull/278) | 1912 passed, 11 skipped, 2 xfailed |
+| Grasshopper | `dfc4301` | `ee575b2` | [GH #120](https://github.com/PH-Tools/honeybee_grasshopper_ph/pull/120) | 183 passed (the #118 strict xfail removed) |
+
+**What shipped on the integration branches**
+
+- `ThermalBridgeCollection` on `room.properties.ph.thermal_bridges`, as designed above, plus `without()` for explicit removal. Runs are normalized read-only snapshots; identifiers are cleaned to a fixed point so a run and its reloaded copy always match.
+- HB Model `registry_version: 2`: `thermal_bridges` (each run once), `thermal_bridge_collections`, and `thermal_bridge_collection_id` on every HB Room with PH properties (null when empty). The stored collection identifier is a file-local link key; the loaded one is re-derived, so other writers need not reproduce UUID5. v1 segment runs migrate on load. Malformed v2 data fails with a named reason.
+- `BldgSegment.thermal_bridges` and `add_new_thermal_bridge` raise `SegmentThermalBridgesRemovedError`. **D5 changes for this entity: a hard error, not a deprecation warning,** because an empty dictionary or a warning lets old reports read zero.
+- PHX reads runs from every source HB Room of a certified segment, validates all runs in the Model, refuses a run claimed by two certified segments and a repeated HB Room ID among certified HB Rooms with runs, and no longer groups runs with different fRsi.
+- Grasshopper Create derives run IDs from document runtime ID, component instance, iteration and index, and names unnamed runs from their ID. Add and Bldg Segment share collections. CI on a phase PR installs the same-named sibling branch (exact ref) when it exists.
+- Docs: `docs/thermal-bridges.md`, glossary entry *Thermal Bridge Collection*.
+
+**Evidence**
+
+- IronPython 2.7.12 (Rhino 8's `IronPython.dll` in a standalone .NET 8 host, never in Ed's Rhino): touched files compile; Model round trip, prefixed copy, v1 load and frozen runs work; collection ID `6328c1aa-…` and prefixed IDs match CPython (pinned in the HB tests).
+- Benchmark (`scripts/shared_collections_benchmark.py`), 315 HB Rooms × 113 runs, against phase 00: to_dict 0.26 s (0.25), from_dict 0.58 s (0.57), duplicate 0.52 s (1.70), move 10 m 2.60 s (2.71), peak to that point 71 MB (61). Thermal Bridge moves 35,595 = 315 × 113, the same as v1. Moved Model to_dict 0.71 s. Per-Room HB Move copy 5.8 s, then to_dict 0.86 s. v1 load 0.64 s. Zero-run control: move 0.56 s, peak 34 MB.
+- Review: Codex `gpt-6.3-astra`, verified by Claude Sonnet. Round 1: 8 P2 and 7 P3 across the three PRs, all fixed except the two below. Round 2 (HB): 1 P2, fixed. No P0/P1.
+
+**Known limits and owed work**
+
+- No transform cache: per-Room transforms cost the same as v1. Restore sharing only if a budget demands it.
+- IronPython 2.7's `hasattr(segment, "thermal_bridges")` returns False instead of raising.
+- A run removed upstream while a Data Dam holds it still survives, as in v1 (the pilot's revision tracking caught it).
+- A detached abridged HB Room cannot carry its collection (Honeybee skips extension loading).
+- Owed with the native replay (needs a disposable Rhino): the Grasshopper Add component help text still describes segment storage, the real GH tree / Data Dam replay, and old saved canvases.
+- PHX's `honeybee-ph>=1.33.102` floor must move with the coordinated release (phase 12).
+- Filed: [HBPH+ #13](https://github.com/PH-Tools/honeybee_grasshopper_ph_plus/issues/13) (Thermal Bridge report), [PHX #279](https://github.com/PH-Tools/PHX/issues/279) (conversion mutates source Spaces). A duplicate HB Room ID across certified and uncertified segments can bypass ownership checks; it moves to phase 02.
 
 Update the [tracker](../STATUS.md) with all three revisions, actual results and open questions. Keep the changes on the integration branches. Next after review — [Building Segments and Certification](02-building-segments.md).
