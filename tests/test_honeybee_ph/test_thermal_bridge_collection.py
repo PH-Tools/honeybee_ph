@@ -496,3 +496,62 @@ def test_v1_runs_are_counted_once_after_a_physical_copy():
     runs = restored.properties.ph.thermal_bridges
     assert len(runs) == 14
     assert sum(tb.length * tb.quantity for tb in runs.values()) == 2 * sum(range(1, 8))
+
+
+# -- Review round 1 regressions --------------------------------------------------------------
+
+
+def test_equivalent_runs_agree_in_any_order_after_identifier_cleaning():
+    raw = bridge("a,b!")
+    restored = PhThermalBridge.from_dict(json.loads(json.dumps(raw.to_dict())))
+
+    for runs in ([raw, raw], [raw, restored], [restored, raw]):
+        assert list(ThermalBridgeCollection(runs)) == ["ab"]
+
+
+def test_runs_with_null_user_data_copy_move_and_prefix():
+    tb_dict = bridge().to_dict()
+    tb_dict["user_data"] = None
+    collection = ThermalBridgeCollection([PhThermalBridge.from_dict(tb_dict)])
+
+    assert collection["edge"].duplicate().user_data is None
+    assert collection.transformed("move", Vector3D(1, 0, 0))["edge"].geometry.p1.x == 1
+    assert len(collection.prefixed("B")) == 1
+
+
+def test_v1_segment_copies_that_differ_only_in_omitted_defaults_agree():
+    v1 = as_v1(four_rooms().to_dict())
+    segments = v1["properties"]["ph"]["bldg_segments"]
+    other = json.loads(json.dumps(segments[0]))
+    for tb_dict in other["thermal_bridges"].values():
+        del tb_dict["is_interior_pipe"]  # -- Older files omit it; it defaults to False
+    segments.append(other)
+
+    assert len(Model.from_dict(v1).properties.ph.thermal_bridges) == 2
+
+
+def test_v2_room_without_its_link_key_or_with_inline_segment_runs_fails():
+    data = four_rooms().to_dict()
+    del data["rooms"][1]["properties"]["ph"]["thermal_bridge_collection_id"]
+    with pytest.raises(Exception, match="no 'thermal_bridge_collection_id'"):
+        Model.from_dict(data)
+
+    data = four_rooms().to_dict()
+    rm_ph = data["rooms"][0]["properties"]["ph"]
+    rm_ph["ph_bldg_segment"] = dict(data["properties"]["ph"]["bldg_segments"][0], thermal_bridges={"x": {}})
+    with pytest.raises(Exception, match="Only v1 files store them on segments"):
+        Model.from_dict(data)
+
+
+@pytest.mark.parametrize("value", [{}, [], False, {"identifier": "x", "thermal_bridge_ids": ["edge"]}, "repeat"])
+def test_malformed_standalone_collection_fails(value):
+    raw = four_rooms().rooms[0].to_dict(abridged=False)
+    ph = raw["properties"]["ph"]
+    if value == "repeat":
+        runs = ph["thermal_bridge_collection"]["thermal_bridges"]
+        runs.append(runs[0])
+    else:
+        ph["thermal_bridge_collection"] = value
+
+    with pytest.raises(ValueError, match="thermal_bridge_collection|repeats a run"):
+        Room.from_dict(raw)

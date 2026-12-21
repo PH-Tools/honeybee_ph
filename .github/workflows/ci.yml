@@ -62,7 +62,7 @@ jobs:
         run: |
           # -- Prefer the sibling branch named like this PR's head (a phase branch), else the integration branch.
           sibling_ref() {
-            if [ -n "$HEAD_REF" ] && git ls-remote --exit-code --heads "https://github.com/PH-Tools/$1" "$HEAD_REF" > /dev/null; then
+            if [ -n "$HEAD_REF" ] && git ls-remote --exit-code "https://github.com/PH-Tools/$1" "refs/heads/$HEAD_REF" > /dev/null; then
               echo "$HEAD_REF"
             else
               echo "$INTEGRATION_BRANCH"
@@ -89,7 +89,7 @@ jobs:
         run: |
           # -- Prefer the sibling branch named like this PR's head (a phase branch), else the integration branch.
           sibling_ref() {
-            if [ -n "$HEAD_REF" ] && git ls-remote --exit-code --heads "https://github.com/PH-Tools/$1" "$HEAD_REF" > /dev/null; then
+            if [ -n "$HEAD_REF" ] && git ls-remote --exit-code "https://github.com/PH-Tools/$1" "refs/heads/$HEAD_REF" > /dev/null; then
               echo "$HEAD_REF"
             else
               echo "$INTEGRATION_BRANCH"

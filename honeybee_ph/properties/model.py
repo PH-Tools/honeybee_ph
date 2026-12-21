@@ -447,31 +447,32 @@ def _v1_room_thermal_bridges(ph_dict, room_ph_dicts):
     # -- Segment dicts can repeat (Model list and inline HB Rooms). Equal copies are fine.
     segment_dicts = list(ph_dict.get("bldg_segments", []))
     segment_dicts += [d["ph_bldg_segment"] for d in room_ph_dicts if d and d.get("ph_bldg_segment")]
-    runs_by_segment = {}  # type: Dict[str, Dict[str, Any]]
+    collections = {}  # type: Dict[str, ThermalBridgeCollection]
     for seg_dict in segment_dicts:
         seg_id = seg_dict.get("identifier", "")
         runs = seg_dict.get("thermal_bridges") or {}
-        if runs_by_segment.setdefault(seg_id, runs) != runs:
+        collection = ThermalBridgeCollection(PhThermalBridge.from_dict(d) for d in runs.values())
+        # -- Compare loaded runs, so copies that differ only in omitted legacy defaults agree.
+        existing = collections.setdefault(seg_id, collection)
+        if existing is not collection and existing.to_dict() != collection.to_dict():
             raise ValueError(
                 "Two Building Segments share identifier {!r} but differ in Thermal Bridges.".format(seg_id)
             )
 
-    collections = {}  # type: Dict[str, ThermalBridgeCollection]
     room_collections = []
     for rm_dict in room_ph_dicts:
         rm_dict = rm_dict or {}
         seg_id = rm_dict.get("ph_bldg_segment_id") or (rm_dict.get("ph_bldg_segment") or {}).get("identifier")
-        if seg_id not in collections:
-            runs = runs_by_segment.get(seg_id) or {}
-            collections[seg_id] = ThermalBridgeCollection(PhThermalBridge.from_dict(d) for d in runs.values())
-        room_collections.append(collections[seg_id])
+        room_collections.append(collections.get(seg_id) or ThermalBridgeCollection())
     return room_collections
 
 
 def _v2_room_thermal_bridges(ph_dict, room_ph_dicts):
     # type: (Dict[str, Any], List[Optional[Dict[str, Any]]]) -> List[ThermalBridgeCollection]
     """Resolve each HB Room's 'thermal_bridge_collection_id' against the Model registry."""
-    for seg_dict in ph_dict.get("bldg_segments", []):
+    segment_dicts = list(ph_dict.get("bldg_segments", []))
+    segment_dicts += [d["ph_bldg_segment"] for d in room_ph_dicts if d and d.get("ph_bldg_segment")]
+    for seg_dict in segment_dicts:
         if seg_dict.get("thermal_bridges"):
             raise ValueError(
                 "Building Segment {!r} stores Thermal Bridges in a registry version {} file. "
@@ -500,10 +501,14 @@ def _v2_room_thermal_bridges(ph_dict, room_ph_dicts):
     room_collections = []
     used_collections = set()
     for rm_dict in room_ph_dicts:
-        rm_dict = rm_dict or {}
+        if not rm_dict:  # -- An HB Room without PH properties
+            room_collections.append(ThermalBridgeCollection())
+            continue
         if "thermal_bridge_collection" in rm_dict:
             raise ValueError("An HB Room in an HB Model must link to its Thermal Bridges by collection identifier.")
-        key = rm_dict.get("thermal_bridge_collection_id")
+        if "thermal_bridge_collection_id" not in rm_dict:
+            raise ValueError("An HB Room has no 'thermal_bridge_collection_id' (use null for no Thermal Bridges).")
+        key = rm_dict["thermal_bridge_collection_id"]
         if key is None:
             room_collections.append(ThermalBridgeCollection())
             continue

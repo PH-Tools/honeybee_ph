@@ -375,7 +375,13 @@ def thermal_bridges_from_room_dict(_input_dict):
             "Only v1 files store them on the segment."
         )
     collection_dict = _input_dict["thermal_bridge_collection"]
-    return ThermalBridgeCollection.from_dict(collection_dict) if collection_dict else ThermalBridgeCollection()
+    if collection_dict is None:
+        return ThermalBridgeCollection()
+    if not isinstance(collection_dict, dict) or "thermal_bridges" not in collection_dict:
+        raise ValueError(
+            "A standalone HB Room's 'thermal_bridge_collection' must hold its 'thermal_bridges', or be null."
+        )
+    return ThermalBridgeCollection.from_dict(collection_dict)
 
 
 def get_ph_prop_from_room(_room):

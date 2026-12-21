@@ -82,7 +82,9 @@ class _FrozenThermalBridge(PhThermalBridge):
         # type: () -> PhThermalBridge
         """Return an editable PhThermalBridge with the same identifier and values."""
         editable = PhThermalBridge(self.identifier, self.geometry)
-        editable.set_base_attrs_from_obj(self)
+        editable.id_num = self.id_num
+        editable.display_name = self.display_name
+        editable.user_data = self.user_data  # -- A copy, and None stays None
         editable.quantity = self.quantity
         editable.group_type = self._group_type.value
         editable.psi_value = self.psi_value
@@ -114,14 +116,13 @@ class ThermalBridgeCollection(object):
         for bridge in bridges:
             if not isinstance(bridge, PhThermalBridge):
                 raise TypeError("Expected a PhThermalBridge. Got: {!r}.".format(bridge))
-            key = _clean_identifier(bridge.identifier)
-            existing = items.get(key)
-            if existing is None:
-                items[key] = bridge if isinstance(bridge, _FrozenThermalBridge) else _FrozenThermalBridge(bridge)
-            elif existing is not bridge and existing.to_dict() != bridge.to_dict():
+            frozen = bridge if isinstance(bridge, _FrozenThermalBridge) else _FrozenThermalBridge(bridge)
+            existing = items.setdefault(frozen.identifier, frozen)
+            # -- Compare normalized snapshots, so input order and identifier cleaning never matter.
+            if existing is not frozen and existing.to_dict() != frozen.to_dict():
                 raise ValueError(
                     "Two different Thermal Bridges share the identifier '{}'. Check their geometry and "
-                    "values, and recompute every branch that carries them.".format(key)
+                    "values, and recompute every branch that carries them.".format(frozen.identifier)
                 )
         self._items = items
         self._identifier = _derived_id("collection", *sorted(items)) if items else None
@@ -333,7 +334,10 @@ class ThermalBridgeCollection(object):
                     )
                 )
             return cls(definitions[key] for key in keys)  # type: ignore
-        return cls(PhThermalBridge.from_dict(d) for d in _input_dict["thermal_bridges"])
+        runs = [PhThermalBridge.from_dict(d) for d in _input_dict["thermal_bridges"]]
+        if len(set(_clean_identifier(r.identifier) for r in runs)) != len(runs):
+            raise ValueError("Thermal Bridge collection '{}' repeats a run.".format(_input_dict.get("identifier")))
+        return cls(runs)
 
     def __repr__(self):
         return "ThermalBridgeCollection(identifier={!r}, runs={})".format(self.identifier, len(self))
