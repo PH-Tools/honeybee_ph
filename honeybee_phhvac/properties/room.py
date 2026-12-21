@@ -174,16 +174,16 @@ class RoomPhHvacProperties(object):
         ----------
             * prefix (str): The Honeybee prefix of the copied HB Room.
         """
+        # -- Every device is copied and checked before anything on this HB Room changes.
+        supportive, renewable = [
+            store.holding([d.prefixed(prefix) for d in sorted(store.view(self._host_name()))], self._host_name())
+            for store in (self._supportive_devices, self._renewable_devices)
+        ]
         if self.ventilation_system is not None:
             self.set_ventilation_system(self.ventilation_system.prefixed(prefix))
         if self.hot_water_system is not None:
             self.set_hot_water_system(self.hot_water_system.prefixed(prefix))
-        self._supportive_devices.replace(
-            [device.prefixed(prefix) for device in sorted(self.supportive_devices)], self._host_name()
-        )
-        self._renewable_devices.replace(
-            [device.prefixed(prefix) for device in sorted(self.renewable_devices)], self._host_name()
-        )
+        self._supportive_devices, self._renewable_devices = supportive, renewable
 
     def add_heating_system(self, _heating_system):
         # type: (Optional[PhHeatingSystem]) -> None
@@ -261,8 +261,8 @@ class RoomPhHvacProperties(object):
         self._heating_systems.clear()
         self._heat_pump_systems.clear()
         self._exhaust_vent_devices.clear()
-        self._supportive_devices.replace([], self._host_name())
-        self._renewable_devices.replace([], self._host_name())
+        self._supportive_devices = self._supportive_devices.holding([], self._host_name())
+        self._renewable_devices = self._renewable_devices.holding([], self._host_name())
         self._hot_water_system = None
 
     def to_dict(self, abridged=False):
@@ -367,6 +367,13 @@ class RoomPhHvacProperties(object):
         'renewable_device_ids' (v2) or the identifiers of the embedded devices (v1);
         every one must be given.
         """
+        # -- The dict lists every device serving this HB Room, so they replace any it had. All are
+        # -- checked before anything on this HB Room changes.
+        supportive, renewable = [
+            store.holding(_linked_devices(store.device_class, room_prop_dict, mech_systems), self._host_name())
+            for store in (self._supportive_devices, self._renewable_devices)
+        ]
+        self._supportive_devices, self._renewable_devices = supportive, renewable
         self.id_num = room_prop_dict["id_num"]
 
         # -- Find the identifiers for each of the room's mechanical systems
@@ -392,10 +399,6 @@ class RoomPhHvacProperties(object):
 
         for sys in (mech_systems.get("exhaust_vent_devices", {}).get(_id) for _id in exhaust_vent_ids):
             self.add_exhaust_vent_device(sys)
-
-        # -- The dict lists every device serving this HB Room, so they replace any it had.
-        for store in (self._supportive_devices, self._renewable_devices):
-            store.replace(_linked_devices(store.device_class, room_prop_dict, mech_systems), self._host_name())
 
         hot_water_systems = mech_systems.get("hot_water_systems", {})
         if hot_water_sys_id is not None and hot_water_sys_id not in hot_water_systems:
@@ -621,6 +624,8 @@ def _linked_devices(_device_class, _room_prop_dict, _mech_systems):
     """Return the given devices of one SharedDevice class that an HB Room's 'ph_hvac' dict names, in order."""
     key, link_key = _device_class.NOUN + "s", _device_class.NOUN + "_ids"
     if link_key in _room_prop_dict:
+        if key in _room_prop_dict:
+            raise ValueError("An HB Room has both '{}' and '{}'. Use one of them.".format(link_key, key))
         identifiers = _room_prop_dict[link_key]
     else:  # -- Embedded (v1): equal copies of one device on an HB Room are that one device
         identifiers = []

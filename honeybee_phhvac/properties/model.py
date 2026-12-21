@@ -4,7 +4,7 @@
 """HB-PH-HVAC Model Properties."""
 
 try:
-    from typing import Any, Callable, Dict, List, Optional, Tuple
+    from typing import Any, Callable, Dict, List, Optional
 except ImportError:
     pass  # Python 2.7
 
@@ -77,7 +77,8 @@ class _SharedSystemCategory(object):
         self.kind = kind  # -- The name in messages, such as 'Hot Water System'
         self.registry_key = registry_key  # -- The Model's list of definitions (v2)
         self.link_key = link_key  # -- Each abridged HB Room's link, or list of links (v2)
-        self.inline_key = inline_key  # -- Each HB Room's embedded system(s) (v1, and standalone HB Rooms)
+        # -- Each HB Room's embedded system(s) (v1, and standalone HB Rooms), and its 'ph_hvac' attribute
+        self.inline_key = inline_key
         self.system_class = system_class
         self.from_dict = from_dict or system_class.from_dict  # -- Builds one from its dict
         self.many = many  # -- Any number per HB Room, rather than at most one
@@ -151,18 +152,18 @@ class ModelPhHvacProperties(object):
         # type: (Any) -> ModelPhHvacProperties
         return self.__copy__(new_host=new_host)
 
-    def _room_sources(self, attribute):
-        # type: (str) -> List[Tuple[str, Any]]
-        """Each HB Room's name (for messages) with its system, or each of its devices, in one 'ph_hvac' attribute."""
+    def _distinct(self, category):
+        # type: (_SharedSystemCategory) -> List[Any]
+        """Return every distinct system or device of a category serving the Model's HB Rooms, in first-use order."""
         sources = []
         for hb_room in self.host.rooms if self.host else ():
             room_hvac = getattr(hb_room.properties, "ph_hvac", None)
             if room_hvac is None:
                 continue
-            held = getattr(room_hvac, attribute)
+            held = getattr(room_hvac, category.inline_key)
             name = "HB Room '{}'".format(hb_room.display_name)
-            sources.extend((name, item) for item in (sorted(held) if isinstance(held, frozenset) else [held]))
-        return sources
+            sources.extend((name, item) for item in (sorted(held) if category.many else [held]))
+        return category.distinct(sources)
 
     @property
     def ventilation_systems(self):
@@ -171,7 +172,7 @@ class ModelPhHvacProperties(object):
 
         Raises ValueError if two different ones share an identifier.
         """
-        return distinct_ventilation_systems(self._room_sources("ventilation_system"))
+        return self._distinct(VENTILATION_SYSTEMS)
 
     @property
     def hot_water_systems(self):
@@ -180,7 +181,7 @@ class ModelPhHvacProperties(object):
 
         Raises ValueError if two different ones share an identifier.
         """
-        return distinct_hot_water_systems(self._room_sources("hot_water_system"))
+        return self._distinct(HOT_WATER_SYSTEMS)
 
     @property
     def renewable_devices(self):
@@ -189,7 +190,7 @@ class ModelPhHvacProperties(object):
 
         Raises ValueError if two different ones share an identifier.
         """
-        return distinct_renewable_devices(self._room_sources("renewable_devices"))
+        return self._distinct(RENEWABLE_DEVICES)
 
     @property
     def supportive_devices(self):
@@ -198,7 +199,7 @@ class ModelPhHvacProperties(object):
 
         Raises ValueError if two different ones share an identifier.
         """
-        return distinct_supportive_devices(self._room_sources("supportive_devices"))
+        return self._distinct(SUPPORTIVE_DEVICES)
 
     def to_dict(self, abridged=False):
         # type: (bool) -> dict[str, dict]

@@ -289,13 +289,14 @@ class DeviceStore(object):
             raise KeyError("{} {!r} does not serve HB Room '{}'.".format(kind, key, _room_name))
         del self._devices[key]
 
-    def replace(self, _devices, _room_name):
-        # type: (Iterable[Any], str) -> None
-        """Hold these devices instead, all or none: each is checked before any is stored."""
+    def holding(self, _devices, _room_name):
+        # type: (Iterable[Any], str) -> DeviceStore
+        """Return a new store of the same kind holding these devices. This one is unchanged, so a caller
+        replacing several stores can check them all before it changes any."""
         new = DeviceStore(self._held_class)
         for device in _devices:
             new.add(device, _room_name)
-        self._devices = new._devices
+        return new
 
     def duplicate(self, _room_name):
         # type: (str) -> DeviceStore

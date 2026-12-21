@@ -353,3 +353,50 @@ def test_a_registry_2_file_written_before_supportive_devices_moved_still_reads()
     rooms = Model.from_dict(data).rooms
     assert _held(rooms[0])[0].identifier == pump.identifier
     assert any(d is _held(rooms[0])[0] for d in _held(rooms[1]))
+
+
+# -----------------------------------------------------------------------------
+# -- Review round 1
+
+
+def _served_by_both():
+    hvac = _rooms("A")[0].properties.ph_hvac
+    pv = PhPhotovoltaicDevice()
+    pv.identifier = "roof"
+    hvac.add_supportive_device(_pump(identifier="pump"))
+    hvac.add_renewable_device(pv)
+    return hvac
+
+
+def _identifiers(hvac):
+    return [d.identifier for held in (hvac.supportive_devices, hvac.renewable_devices) for d in held]
+
+
+def test_a_room_load_that_fails_on_its_pv_links_changes_neither_kind_of_device():
+    hvac = _served_by_both()
+    room_dict = {"id_num": 0, "supportive_device_ids": ["q"], "renewable_device_ids": ["missing"]}
+
+    with pytest.raises(ValueError, match="'missing', which is not given"):
+        hvac.apply_properties_from_dict(room_dict, {"supportive_devices": {"q": _pump(identifier="q")}})
+    assert _identifiers(hvac) == ["pump", "roof"]
+
+
+def test_a_prefix_that_fails_on_a_pv_array_leaves_the_supportive_devices_in_place():
+    from honeybee_phhvac.renewable_devices import PhRenewableEnergyDevice
+
+    hvac = _served_by_both()
+    hvac.remove_renewable_device("roof")
+    base = PhRenewableEnergyDevice()  # -- duplicate() is not implemented on the base class
+    base.identifier = "base"
+    hvac.add_renewable_device(base)
+
+    with pytest.raises(NotImplementedError):
+        hvac.add_prefix("Bldg2")
+    assert _identifiers(hvac) == ["pump", "base"]
+
+
+def test_a_room_dict_with_both_links_and_embedded_devices_is_refused():
+    room_dict = {"id_num": 0, "supportive_device_ids": [], "supportive_devices": [_pump().to_dict()]}
+
+    with pytest.raises(ValueError, match="both 'supportive_device_ids' and 'supportive_devices'"):
+        RoomPhHvacProperties(None).apply_properties_from_dict(room_dict, {})
