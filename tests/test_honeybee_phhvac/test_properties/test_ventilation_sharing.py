@@ -547,16 +547,20 @@ def test_a_malformed_v2_hb_room_payload_is_refused_not_read_as_absent(payload):
         Model.from_dict(data)
 
 
-def test_one_duct_element_on_two_systems_is_refused():
+def test_two_systems_may_each_own_a_copy_of_one_source_duct():
+    # -- Ducts are owned by their system: one duct component reused on two systems gives
+    # -- each installation that duct.
     first = _system("ERV-1")
     second = _system("ERV-2")
     second.supply_ducting = [first.supply_ducting[0].duplicate()]
     rooms = _rooms("AB")
     rooms[0].properties.ph_hvac.set_ventilation_system(first)
     rooms[1].properties.ph_hvac.set_ventilation_system(second)
+    model = Model("m", rooms)
 
-    with pytest.raises(ValueError, match="belongs to two Ventilation Systems: 'ERV-1' on HB Room 'A' and 'ERV-2'"):
-        Model("m", rooms).properties.ph_hvac.ventilation_systems
+    assert len(model.properties.ph_hvac.ventilation_systems) == 2
+    loaded = _reload(model)
+    assert [len(_vent(r).supply_ducting) for r in loaded.rooms] == [1, 1]
 
 
 def test_a_duct_element_listing_one_segment_twice_is_refused():
@@ -566,6 +570,33 @@ def test_a_duct_element_listing_one_segment_twice_is_refused():
 
     with pytest.raises(ValueError, match="twice"):
         PhDuctElement.from_dict(d)
+
+
+def test_duct_segment_identifiers_1_and_text_1_are_one_segment_refused():
+    d = _duct(1).to_dict()
+    (seg,) = d["segments"].values()
+    d["segments"] = {"a": dict(seg, identifier=1), "b": dict(seg, identifier="1")}
+
+    with pytest.raises(ValueError, match="twice"):
+        PhDuctElement.from_dict(d)
+
+
+@pytest.mark.parametrize("drop", ["ph_hvac", "ph"])
+def test_a_null_model_extension_with_room_links_is_refused(drop):
+    data, _ = _v2_data()
+    data["properties"][drop] = None
+
+    with pytest.raises(Exception, match="no '{}' properties".format(drop)):
+        Model.from_dict(data)
+
+
+def test_v2_definition_listing_one_duct_twice_is_refused_on_load():
+    data, _ = _v2_data()
+    definition = data["properties"]["ph_hvac"]["ventilation_systems"][1]
+    definition["exhaust_ducting"][0]["identifier"] = definition["supply_ducting"][0]["identifier"]
+
+    with pytest.raises(Exception, match="more than once"):
+        Model.from_dict(data)
 
 
 @pytest.mark.parametrize("drop, link", [("ph_hvac", "ventilation_system_id"), ("ph", "ph_bldg_segment_id")])

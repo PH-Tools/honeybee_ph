@@ -425,13 +425,15 @@ class PhDuctElement(_base._PhHVACBase):
         new_obj = cls()
 
         for seg_dict in _input_dict["segments"].values():
-            if seg_dict["identifier"] in new_obj._segments:
+            segment = PhDuctSegment.from_dict(seg_dict)
+            # -- By the text identifier it is written under, so 1 and "1" are one segment, refused.
+            if segment.identifier in new_obj._segments:
                 raise ValueError(
                     "Duct Element '{}' lists Duct Segment {!r} twice.".format(
-                        _input_dict.get("display_name"), seg_dict["identifier"]
+                        _input_dict.get("display_name"), segment.identifier
                     )
                 )
-            new_obj._segments[seg_dict["identifier"]] = PhDuctSegment.from_dict(seg_dict)
+            new_obj._segments[segment.identifier] = segment
         new_obj.identifier = _input_dict["identifier"]
         new_obj.display_name = _input_dict["display_name"]
         new_obj.duct_type = _input_dict["duct_type"]

@@ -629,7 +629,6 @@ def distinct_ventilation_systems(_sources):
     """
     found = {}  # type: Dict[str, Tuple[PhVentilationSystem, str]]
     order = []  # type: List[str]
-    duct_owners = {}  # type: Dict[str, Tuple[PhVentilationSystem, str]]
     for source_name, system in _sources:
         if system is None:
             continue
@@ -638,7 +637,7 @@ def distinct_ventilation_systems(_sources):
         if first is None:
             found[system.identifier] = (system, source_name)
             order.append(system.identifier)
-            _check_duct_owners(system, source_name, duct_owners)
+            _check_ducts(system, source_name)
         elif not first[0].has_same_configuration(system):
             raise ValueError(
                 "Two different Ventilation Systems share the identifier '{}': '{}' on {} and '{}' on {} "
@@ -667,30 +666,20 @@ def check_ventilation_system_identifier(_system):
         raise ValueError("A Ventilation System needs a nonblank text identifier. Got: {!r}.".format(raw))
 
 
-def _check_duct_owners(_system, _source_name, _owners):
-    # type: (PhVentilationSystem, str, Dict[str, Tuple[PhVentilationSystem, str]]) -> None
-    """Raise if a Duct Element of this system already belongs to a different Ventilation System."""
-    ducts = list(_system.supply_ducting) + list(_system.exhaust_ducting)
-    repeated = sorted(set(d.identifier for d in ducts if [x.identifier for x in ducts].count(d.identifier) > 1))
+def _check_ducts(_system, _source_name):
+    # type: (PhVentilationSystem, str) -> None
+    """Raise if the system lists one Duct Element identifier more than once.
+
+    Ducts are owned by their system: two systems may each hold a copy of one source duct
+    (each installation then has that duct), but within one system an identifier is one duct.
+    """
+    identifiers = [d.identifier for d in list(_system.supply_ducting) + list(_system.exhaust_ducting)]
+    repeated = sorted(set(k for k in identifiers if identifiers.count(k) > 1))
     if repeated:
         raise ValueError(
             "Ventilation System '{}' on {} lists Duct Elements {} more than once. Give each duct its own "
             "identifier.".format(_system.display_name, _source_name, repeated)
         )
-    for duct in ducts:
-        owner = _owners.setdefault(duct.identifier, (_system, _source_name))
-        if owner[0].identifier != _system.identifier:
-            raise ValueError(
-                "Duct Element '{}' ({}) belongs to two Ventilation Systems: '{}' on {} and '{}' on {}. A duct is "
-                "part of one installation: give each system its own ducts.".format(
-                    duct.display_name,
-                    duct.identifier,
-                    owner[0].display_name,
-                    owner[1],
-                    _system.display_name,
-                    _source_name,
-                )
-            )
 
 
 def _differences(_a, _b):

@@ -403,7 +403,7 @@ def check_links_have_their_model_extension(data, extension, link_keys):
     Honeybee applies only the extensions a Model dict carries, so links whose Model
     extension is missing would otherwise load as no assignment at all.
     """
-    if extension in data.get("properties", {}):
+    if data.get("properties", {}).get(extension) is not None:
         return
     for rm in data.get("rooms", []):
         rm_ext = (rm.get("properties") or {}).get(extension) or {}

@@ -342,6 +342,7 @@ def _v2_ventilation_systems(hvac_dict, room_hvac_dicts):
         if raw_id in definitions:
             raise ValueError("The HB Model defines Ventilation System {!r} twice.".format(raw_id))
         definitions[raw_id] = PhVentilationSystem.from_dict(sys_dict)
+    distinct_ventilation_systems(("the HB Model", s) for s in definitions.values())  # -- Checks each one's ducts
 
     systems = []  # type: List[Optional[PhVentilationSystem]]
     used = set()
