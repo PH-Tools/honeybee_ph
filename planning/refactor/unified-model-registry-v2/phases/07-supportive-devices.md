@@ -1,0 +1,26 @@
+# 07 · Supportive Devices
+
+DATE: 2026-12-20
+STATUS: Scoped
+AUTHOR: Codex with Ed May
+ISSUE: [PHX #259](https://github.com/PH-Tools/PHX/issues/259), [PHX #267](https://github.com/PH-Tools/PHX/issues/267)
+
+[Tracker](../STATUS.md) · [Common gates and evidence record](../PLAN.md#repeat-for-each-numbered-entity) · [API migration](../RELEASE.md#deprecation-contract-for-every-entity)
+
+**Goal.** Separate duplicate references to a device from intentional aggregation of several devices. Preserve the load, operating hours and heat-gain profile of each physical unit.
+
+## Follow the device
+
+Create Supportive Device → Add Supportive Devices or Add Mech Systems → `ph_hvac.supportive_devices` → PHX original Room inputs → Supportive Device collection → optional grouping and gains.
+
+- **Honeybee-PH.** Trace `honeybee_phhvac/supportive_device.py` and both HVAC properties. Protect subtype, quantity, power, hours, use and gains. Preserve explicit zero, defaults and nested profiles. Check conflicting definitions before set insertion. Keep distinct equipment with identical specifications and one device referenced on multiple branches.
+- **Grasshopper.** Cover `hvac/create_supportive_device.py`, `add_supportive_devices.py` and `add_systems.py` under the same worker directory. Exercise both add paths with identical inputs, a subset, held upstream data, an empty branch and a bypass. Migrate direct mutation and list readers. Preserve any historical merge option and its default.
+- **PHX.** Inspect `create_variant.add_supportive_devices_from_hb_room`, `create_hvac.py` and `PhxSupportiveDeviceCollection` in `model/hvac/collection.py`. First identify unique physical inputs. Define legal groupings by subtype, use and compatible gain profiles. Record parent IDs on composite outputs. Validate final dictionary keys even when categories differed upstream. Build and validate a temporary result before replacement.
+
+## Prove it
+
+1. Reproduce #267 with a pump and OTHER sharing a device ID under different collection keys. Reverse order. Reject the conflict before loss or preserve both through an explicit destination mapping. Prove two different IDs of one type survive unmerged. Never let a default grouping change hide an identity bug.
+2. Reproduce #259 by forcing combination to fail after a valid first group. Assert original membership, field values and quantities remain unchanged. Re-run successfully, then import a second time. Carry the same failure test into renewable and exhaust reductions where applicable.
+3. As a unit check, two 10 W units operating 1,000 h/yr contribute 20 kWh/yr with no other modifiers. Repeating their assignment across five HB Rooms leaves 20. Distinct annual schedules with equal energy may still have different monthly or internal gains. Inspect power, hours, quantity, use and profiles with default, explicit merge and unmerged conversion. Reject unsupported reductions.
+
+Update the [tracker](../STATUS.md) with all three revisions, actual results and open questions. Keep the changes on the integration branches. Next after review — [Exhaust Ventilators](08-exhaust.md).

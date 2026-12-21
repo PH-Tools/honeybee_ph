@@ -1,9 +1,9 @@
 # Grasshopper compatibility and replay specification
 
 DATE: 2026-12-20
-STATUS: Requested
+STATUS: Scoped
 AUTHOR: Codex
-ISSUE: none (design review pending approval, related to [#75](https://github.com/PH-Tools/honeybee_ph/issues/75))
+ISSUE: [Honeybee-PH #75](https://github.com/PH-Tools/honeybee_ph/issues/75) (related)
 
 **Design target — reopen and recompute an existing definition without touching a wire.** Retain the HB Room pipeline from creation through HB Model. Resolve shared definitions when the complete group is available. This page describes worker contracts and a synthetic test to build after approval. The [baseline experiments](EVIDENCE.md) establish current behavior. A private production trace is indexed locally in the ignored evidence manifest. No client model or outputs are required to reproduce the tests below.
 
@@ -27,7 +27,7 @@ This is one valid order. Preserve the before/after alternatives below. There is 
 
 1. **Canvas.** Preserve component GUID, input and output order, parameter names and nicknames, type hints, optional states, defaults, item/list/tree access and path matching. Preserve list cardinality, null positions, branch paths, output types and runtime messages. Do not auto-flatten, graft, sort, trim empty branches or insert a new validator. Compare with the actual baseline for each valid input.
 2. **Embedded scripts.** Existing canvases may keep old wrappers even after installing new User Objects. Preserve module paths, symbols, constructor argument order, keyword names, return tuple shapes and `run()` behavior. Test script calls with older Bldg Segment summer-bypass arguments, missing newer certification options, legacy SHW constructors, old project-data signatures and old PV inputs. A new optional argument cannot displace an existing positional argument. Update installed workers first. Replacing a `.ghuser` alone does not update embedded code.
-3. **Python objects on wires.** Preserve Room-level property sets, iteration, writable public methods, segment dictionaries, child fields and geometry. Scripts may inspect data before Model creation, after a split, or after reload. A registry key alone on a wire would break them. Keep input and bypass graphs unchanged even when mutable nested fields are edited. Verify the property host against the actual returned object at every worker.
+3. **Python objects on wires.** Preserve Room-level access to resolved values, iteration, child fields and geometry. Migrate legacy writes and segment dictionary readers under the [deprecation policy](RELEASE.md). Scripts may inspect data before Model creation, after a split, or after reload. A registry key alone on a wire would break them. Keep input and bypass graphs unchanged even when mutable nested fields are edited. Verify the property host against the actual returned object at every worker.
 
 ## 2. Object paths and worker responsibilities
 
@@ -36,7 +36,7 @@ Paths below are relative to `honeybee_ph_rhino/gh_compo_io/` in `honeybee_grassh
 | Existing path | Worker contract behind the existing façade | Check through PHX |
 |---|---|---|
 | Site and Certification → Bldg Segment → HB Rooms | `building_segment.py` must still gather runs, apply one configuration to the selected group, and keep the original list shape. Preserve certification selection, defaults and legacy positional options. Group by segment ID. | One Variant per certified segment. Keep non-certified geometry for adjacency and shading. Compare Site, factors, setpoints, occupancy, case count and libraries. |
-| Geometry → Create Thermal Bridges → Add Thermal Bridges, on either side of Bldg Segment | `tb_create.py` and `tb_add.py` must normalize keys and preserve run IDs. A local addition on an isolated copy needs a record of which IDs are pending. The group query validates the established set and includes additions. Leave legacy dictionary reads and writes available. | Check one membership per run, effective length, ψL, quantities and fRsi with grouping both ways. No all-member run-reference lists. |
+| Geometry → Create Thermal Bridges → Add Thermal Bridges, on either side of Bldg Segment | `tb_create.py` and `tb_add.py` must normalize keys and preserve run IDs. Add returns an extended assignment for selected Rooms. Gather the union at Bldg Segment and retain sparse later additions. Warn on legacy dictionary access. | Check one membership per run, effective length, ψL, quantities and fRsi with grouping both ways. No all-member run-reference lists. |
 | Floor/edge calculations and Foundation Type → Create Foundation → Add Foundations | `foundations_create.py` and `foundations_add.py` keep geometric inputs separate from attachment. Preserve subtype and actual source interfaces even if one HB Room carries a Foundation computed from many. | One contribution per distinct interface. Compare computed areas, edge lengths and insulation. Reject target-incompatible multiplicity. |
 | PH Space tags → matching script or GH tree → selected Ventilator + exterior ducts → Ventilation System → Add Mech Systems | `hvac/add_systems.py` receives one system item for a list of HB Rooms. Keep matching upstream. A positional `None` leaves assignment unchanged and still passes conditioning. Preserve a system without ducts. A supplied system missing its required Ventilator must be diagnosed, never silently drop the HB Rooms. | Resolve each served PH Space via its host and the **system** ID. Preserve a distinct child Ventilator identity, duct geometry and numeric links per Variant. Unassigned PH Spaces remain unassigned. |
 | Heating, Heat Pumps + Cooling Params → conditioning list → Add Mech Systems | Preserve list matching across all branches, including null ventilation. Dispatch by concrete class. Preserve annual and monthly inputs, separate cooling modes, performance data and coverage. | Count each physical system once in scope. Compare the heating and cooling uses independently. Never infer installed capacity from the number of links. |
@@ -62,13 +62,13 @@ Use this independent six-HB-Room example for native and headless regression. The
 |---|---|
 | Add Mech Systems | Paths and HB Rooms retained. Three PH Spaces on V1, three on V2, one unassigned. C and D keep all conditioning. Six links each to H, HP1 and HP2. Three physical conditioning systems. |
 | Last merge | Original six identities, A alone carries the two Supportive Devices, B the dryer, C the DHW system, D the Foundation. No reshuffling by a collector. |
-| Segment and Model | One segment, two unique runs and one Foundation. R1 is established at grouping. R2 arrives through F. One list of two run IDs on S in the proposed wire format. |
+| Segment and Model | One segment, two unique runs and one Foundation. R1 is established at grouping. R2 arrives through F. Two membership lists, {R1} and {R1,R2}, with two physical definitions in compact output. |
 | Project data and move | Four taps, same system and child identities, same service map. A vertex originally at (3, 0, 0) becomes (13, 0, 0) on the translated output. Check every occurrence and all bypass inputs. |
 | PHX and output files | One certified Variant, 12 m effective length, 1.2 W/K and both fRsi values retained wherever supported. Seven renewable links, two arrays, 1,600 kWh/yr. No change on repeated import. Preserve per-device operating data. |
 
 ### Variations that can falsify the proposal
 
-- Move R2 before grouping or add it to every member. Repeat R1. Filter out E after grouping and retain R1. Drop F before post-group reconciliation and lose only its pending addition. After a full save **and reload**, remove F and retain both established runs. Verify the original live graph did not change on save.
+- Move R2 before grouping or add it to every member. Repeat R1. Filter out E after grouping and retain R1. Drop F and lose only R2, both before and after a v2 save and reload. Gather all six again before filtering and retain both runs. Verify the original live graph did not change on save.
 - Put both arrays on one carrier, all carriers or different carriers, with constant physical input. Removing the last P2 link must change the result. Move a claim to a second certified segment and require an error on duplicate credit. Repeat with one non-certified neighbor.
 - Also attach DHW to D and keep four taps. Create a truly separate identical system and expect eight. Remove C's link and keep D's. Give two distinct systems the same name. Test duplicate IDs with conflicting child or parent content.
 - Compare `None` on a previously assigned branch with an explicit removal operation. Repeat with an empty list, held input, disabled component and expired upstream list. Changing a selection must remove stale contributions on recompute. No global cache may keep the previous graph alive.

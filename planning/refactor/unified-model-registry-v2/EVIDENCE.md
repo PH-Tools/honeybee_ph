@@ -1,13 +1,15 @@
 # Registry review evidence
 
 DATE: 2026-12-20
-STATUS: Requested
+STATUS: In review
 AUTHOR: Codex
-ISSUE: none (design review pending approval, related to [#75](https://github.com/PH-Tools/honeybee_ph/issues/75))
+ISSUE: [Honeybee-PH #75](https://github.com/PH-Tools/honeybee_ph/issues/75) (related)
+
+> Historical baseline. [Current architecture](ARCHITECTURE.md) and the [execution tracker](STATUS.md) supersede earlier ownership and rollout recommendations.
 
 [Return to the design review](REVIEW.md)
 
-These are baseline observations. There is no v2 implementation in the packet. References to the PRD below describe the original draft, before the review. The new-format compatibility probes replaced selected fields in a real v1 Model dictionary using the PRD's reference keys, then invoked the current reader. They test the behavior of a deployed reader, not a proposed reader.
+These are baseline observations. For subsequent branch results see the [Thermal Bridge pilot](PROTOTYPE.md). References to the PRD below describe the original draft, before the review. The new-format compatibility probes replaced selected fields in a real v1 Model dictionary using the PRD's reference keys, then invoked the current reader. They test the behavior of a deployed reader, not a proposed reader.
 
 ## Scope
 

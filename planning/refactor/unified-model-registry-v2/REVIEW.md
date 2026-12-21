@@ -1,9 +1,11 @@
 # Honeybee-PH unified model registry review
 
 DATE: 2026-12-20
-STATUS: Requested
+STATUS: In review
 AUTHOR: Codex
-ISSUE: none (design review pending approval, related to [#75](https://github.com/PH-Tools/honeybee_ph/issues/75))
+ISSUE: [Honeybee-PH #75](https://github.com/PH-Tools/honeybee_ph/issues/75) (related)
+
+> Historical baseline. [Current architecture](ARCHITECTURE.md) and the [execution tracker](STATUS.md) supersede earlier ownership and rollout recommendations.
 
 **Original recommendation — revise before implementation.** Keep the model-level definitions and explicit references. Approve the independent PHX fixes for separate work. Hold the proposed release sequence, the shared default Building Segment, and the rule that every resource belongs on the HB Rooms.
 

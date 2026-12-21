@@ -1,0 +1,59 @@
+# Migration and coordinated 2.0 release
+
+DATE: 2026-12-20
+STATUS: Scoped
+AUTHOR: Codex with Ed May
+ISSUE: [Honeybee-PH #75](https://github.com/PH-Tools/honeybee_ph/issues/75) (related HVAC scope)
+
+**Recommend 2.0.0 across all three products.** [Semantic Versioning](https://semver.org/#spec-item-8) bases a major increment on incompatible public API changes. A new feature count is irrelevant. A compatible internal rewrite or deprecation on its own would not require a major release. Make the following compatibility boundaries explicit in each changelog.
+
+| Product | Breaking contract to document | What should still work |
+|---|---|---|
+| Honeybee-PH | Mutation through a shared dictionary or a child returned by a getter can no longer be assumed to work. A segment alone cannot enumerate new Room assignments. Prefixing can create a physical occurrence. | v1 HBJSON reads, documented standalone behavior, retained call signatures and guided migration of old access. |
+| PHX | The supported Honeybee-PH runtime moves to 2.x. Identity conflicts and ambiguous credit that once produced a partial result can now fail conversion. | Users may feed v1 HBJSON directly to the v2 stack. Keep bare Honeybee imports and unaffected non-Honeybee workflows. |
+| honeybee_grasshopper_ph | The supported installer, worker and Python object contracts change together. Scripts accessing old mutable values on wires need migration. | Existing standard definitions reopen with the same components, matching behavior and wires. |
+
+If a product ultimately supports its full v1 contract, synchronized numbering is a distribution decision for that product. Review the compatibility matrix before approving the major labels. The **package major**, **HBJSON format marker**, **saved component script version** and **prototype marker** are separate. No automatic major change for unrelated dependencies.
+
+## Deprecation contract for every entity
+
+Inventory every changed import, property, setter, collection mutation, constructor, return value, dictionary field and helper. Record old expression, current result, replacement, behavior difference, warning type, first version, planned retirement and tests in the phase. Record unchanged paths explicitly. Use the existing HVAC migration wording as precedent. `honeybee_energy_ph/hvac/_base.py` now raises an exception. For a supported transition use the pilot's caller-directed `FutureWarning`, with the correct stack level and a test for the caller location.
+
+- Give a concrete working replacement. Explain whether it returns a local assignment, group union or Model view. A legacy getter returning only old data must say so. Migrate internal and PHX readers first. Prevent an empty fallback from becoming a successful export.
+- Keep old positional signatures needed by embedded scripts and safe forwarding adapters throughout 2.x where feasible. Cover direct set or dictionary writes, including existing `.add(...)` calls that bypass setters. Never let an apparent write to a detached copy succeed silently. If the intent cannot be expressed safely, issue a migration diagnostic and refuse the operation before data loss. Do not suppress all warnings at module scope.
+- Show one useful GH runtime message per affected component or solve if the host filters Python warnings. Carry the same remedy into CLI and converter errors. Valid v1 file import should not flood users with warnings for internal adapter calls.
+- Document retirement separately, preferably at a later major after a migration window. No blanket removals in this refactor. The [Thermal Bridge example](REFERENCE.md#script-migration) illustrates why individual call sites need a scope decision.
+
+### Migration ledger to complete in each phase
+
+| Retiring call or field | Replacement and scope | Warning or refusal | First release / retirement | Regression evidence |
+|---|---|---|---|---|
+| `BldgSegment.thermal_bridges` read | `ThermalBridgeCollection.for_rooms(rooms)` for a selected group | `FutureWarning` identifies the legacy-only result and how to recover all assignments | Pilot, proposed 2.0 / undecided | Verify warning location, one retained carrier and a later subset addition |
+| `BldgSegment.add_new_thermal_bridge(tb)` | Assign `ph.thermal_bridges.with_added([tb])` to a duplicate | Warn on the old method and verify the replacement leaves the input unchanged | Pilot, proposed 2.0 / undecided | Cover direct scripts and saved worker calls |
+| `.exhaust_vent_devices.add(...)` | Migrate the actual worker and provide a supported per-Room addition path | Design a safe adapter or actionable refusal before changing the returned set | Phase 08 / undecided | Direct mutation must never appear successful while dropping a device |
+
+## Interchange matrix
+
+| Producer | Consumer | Required result |
+|---|---|---|
+| Archived v1 Model or standalone HB Room | Supported v2 reader and PHX | Preserve valid topology, assignments and numeric results. Diagnose contradictions with source paths. Never require users to resave in v1 first. |
+| Bare Honeybee or sparse historical extensions | v2 | Preserve the supported bare path, tolerate valid omission, reject a present broken reference. |
+| v2 live graph | Matching v2 PHX | Resolve original HB Room links before merge, repeat without mutation. |
+| v2 compact file | Matching fresh v2 process | One definition per typed ID and correct memberships after two JSON cycles. Verify file and live targets agree. |
+| v2 compatibility projection | Frozen v1 reader | Materialize genuine inline data and legacy segment dictionaries. Verify target results and document any loss of editing semantics. Refuse a requested lossless downgrade that cannot be represented. |
+| Reference-only output | Old or unknown reader | Stop before handoff or use a verified representable compatibility export. A v1 reader may report success with zero resources. |
+| Mixed runtime packages | Worker, installer or converter | Check supported versions and required capabilities at entry, report detected and required versions and the upgrade path. Fail before writing or returning a stale output. |
+
+Use compact output in controlled tests first. For a verified v2 pipeline, target the [PRD](PRD.md#5-proposed-wire-format-and-compatibility) abridged contract. Keep compatibility output for unknown recipients where representable. Decide the public default for generic `Model.to_dict()` and HB Dump Objects before release. Neither knows an independent file recipient. Use an explicit whole-Model policy for selecting the projection. Honeybee calls extension and HB Room serializers separately. Demonstrate that they agree without a global mode, including selective exports, duplicate Models and two documents in one interpreter. A version marker only helps a reader that understands it.
+
+## Publication interlock
+
+At the reviewed baselines Honeybee-PH and PHX publish automatically on shippable main merges. Both CI workflows support `bump:major` on the relevant PR. The GH release workflow is manually dispatched with `bump_level=major` and fetches the latest published versions before updating the component version and installer. PHX currently accepts `honeybee-ph>=1.33.102`. GH accepts `honeybee-ph>=1.33.77` and `PHX[all]>=1.61.14`. Existing unconstrained v1 consumers may resolve new packages unexpectedly. Changing future pins cannot repair historical distributions.
+
+1. **Before any merge**, build and test matched candidate wheels, installer inputs, exporter subprocess and GH artifact in isolation. Test supported ranges such as `>=2,<3` on the v2 consumers and exact tested artifacts for the installer. Exercise incompatible pairs in clean processes. Provide a known-good v1 constraints file for recovery. Include the PHX bare-install and Honeybee-PH downstream wheel checks. Preserve real tests of historical consumers.
+2. **Resolve the CI dependency cycle.** A PHX PR requiring unpublished Honeybee-PH 2 cannot rely on a default PyPI install. A Honeybee-PH PR tested solely against GH main may select incompatible 1.x dependencies. Use pinned candidate artifacts or reviewed sibling revisions in integration jobs. Keep the distinction between candidate and released artifacts visible. Rehearse a release hold or equivalent controlled staging if automatic publication could expose a broken pair. Stop the release if it cannot be made safe.
+3. **Review as one set.** Prepare three linked PRs. Record exact reviewed heads, tests, schema and downstream reader readiness. Freeze unrelated release traffic. Obtain the coordinated go-ahead only after all ten rows and the combined candidate pass. No per-entity merges to main.
+4. **Publish in dependency order.** Check the live workflow definitions and major labels before the first merge. Use the repository's guarded reviewed-head merge procedure. Publish Honeybee-PH, verify the actual wheel and metadata, then PHX against that wheel. Merge the ready GH branch and dispatch its major release only after verifying its resolved versions equal the approved set. Verify generated pins, installer, User Objects and subprocess. These actions are sequential across repositories. If any dependency changes, pause and retest. Never hand-edit generated version fields.
+5. **Verify and recover.** In a new host open an old canvas and run a v1 file through installed v2 PHX. Compare a known v2 export in a second process. Record versions, hashes and actual results. If a step fails, halt new writes and further publication, retain dual readers for stranded files, restore the previous compatible set in a clean environment and retain originals. Do not assume reverting a commit withdraws a published wheel. Fix forward with reviewed releases where necessary.
+
+After the install and rollback drills, update canonical context and migration docs in each repository. Close issues only against their own acceptance criteria. Archive the planning packet when the coordinated work is complete.

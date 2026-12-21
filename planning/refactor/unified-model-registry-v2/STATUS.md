@@ -1,42 +1,56 @@
-# Status of the Model registry proposal
+# Three-repository execution tracker
 
 DATE: 2026-12-20
-STATUS: Requested
-AUTHOR: Ed May, BLDGTYP, with Gemini and Codex
-ISSUE: none (design review pending approval, related to [#75](https://github.com/PH-Tools/honeybee_ph/issues/75))
+STATUS: Scoped
+AUTHOR: Codex with Ed May
+ISSUE: [Honeybee-PH #75](https://github.com/PH-Tools/honeybee_ph/issues/75) (related HVAC scope)
 
-**Requested · awaiting design review.** The [proposal](PRD.md) and [rollout](PLAN.md) have been revised. The [original review](REVIEW.md), [baseline experiments](EVIDENCE.md) and [Grasshopper replay specification](GRASSHOPPER.md) are included. No implementation, release, new tracking issue or workflow change. No candidate has been tested.
+**Next work is 00, baseline and branch setup.** The Thermal Bridge experiment is accepted as the pattern to develop. Its code lives on three [reference branches](REFERENCE.md). No production phase, version bump, release or merge has started. The table tracks production work independently of the pilot.
 
-## Decisions awaiting approval
+| Order | Scope | State | Honeybee-PH | Grasshopper | PHX | Evidence required to advance |
+|---|---|---|---|---|---|---|
+| Pilot | [Thermal Bridge reference](PROTOTYPE.md) | Implemented on branch | `97606ca` | `a74a518` | `eaadec3` | [Native tests](NATIVE-REPLAY.md#physical-copies-with-native-hb-move) and [limits](REFERENCE.md) |
+| 00 | [Reproduce and prepare](PLAN.md#00-prepare-three-isolated-checkouts) | Scoped | — | — | — | Match the reference, freeze v1 and agree the first three-way test |
+| 01 | [Thermal Bridges](phases/01-thermal-bridges.md) | Scoped | — | — | — | 3 → 6 → 9 runs under physical copies |
+| 02 | [Building Segments and Certification](phases/02-building-segments.md) | Scoped | — | — | — | Case membership, Site and neighbor shading |
+| 03 | [Foundations](phases/03-foundations.md) | Scoped | — | — | — | Each ground interface once |
+| 04 | [Ventilation Systems](phases/04-ventilation.md) | Scoped | — | — | — | PH Space service, duct and device IDs |
+| 05 | [Hot Water Systems](phases/05-hot-water.md) | Scoped | — | — | — | Four taps stay four through project data |
+| 06 | [PV and renewables](phases/06-renewables.md) | Scoped | — | — | — | Two arrays, 1,600 kWh/yr |
+| 07 | [Supportive Devices](phases/07-supportive-devices.md) | Scoped | — | — | — | Consumption, gains and safe grouping |
+| 08 | [Exhaust Ventilators](phases/08-exhaust.md) | Scoped | — | — | — | Per-unit versus total flow |
+| 09 | [Heating Systems](phases/09-heating.md) | Scoped | — | — | — | Coverage and mechanical key collisions |
+| 10 | [Heat Pump Systems and cooling](phases/10-heat-pumps.md) | Scoped | — | — | — | Heating and cooling uses, COP and modes |
+| 11 | [Integrated candidate](PLAN.md#11-complete-model-acceptance) | Scoped | — | — | — | Combined fixtures, old canvases, clean installs, validation and target files |
+| 12 | [Coordinated release](RELEASE.md) | Scoped | — | — | — | Three reviewed heads, release rehearsal, migration guide and rollback evidence |
 
-- [ ] **D1** Keep v1 segment initialization and explicit IDs. Defer regrouping.
-- [ ] **D2** Preserve logical identity through ordinary copies and isolate mutable data. Explicitly create new physical instances.
-- [ ] **D3** Use typed ID references with one run list per segment. Preserve service links and sparse attachments.
-- [ ] **D4** Reject corrupt structure at save. Diagnose unresolved claims and block them at both PHX boundaries.
-- [ ] **D5** Retain the writable segment run API. Prove the subset fix independently of the file format.
-- [ ] **D6** Correct PHX identity and atomic collection updates in 1.x independently.
+### Handoff rule
 
-**Before implementation** agree that old canvases must reopen without replacements or rewiring. Decide whether to start with baseline capture and independent corrections alone. After authorization, file a sanitized primary intake issue, scope the first change and prepare isolated worktrees. Approval of a pilot does not authorize new default writes.
+Mark only one production row `In progress`. Replace each dash with the reviewed commit and test result, or an explanation and test proving that the layer already works unchanged. Link the evidence record from the last column. Use `In review` pending review, `Blocked` for an unmet dependency, and `Implemented on branch` for a verified phase. Carry the preceding phase tests forward. **No row authorizes merging a feature branch.** Record the three final PRs, merged commits, package versions, installer artifact and clean verification separately at release.
 
-**Before any format change** settle the standalone pending-run representation, destination key policy, how cross-case plant shares are supplied, performance budgets, supported reader versions and fallback when the recipient is unknown. Require fresh-process evidence and a native replay. See [the decision rationale](PRD.md#8-decisions-for-review).
+| Working set | Honeybee-PH | Grasshopper | PHX |
+|---|---|---|---|
+| Integration base and branch | Pending | Pending | Pending |
+| Final PR and reviewed commit | Pending | Pending | Pending |
+| Released artifact and check | Pending | Pending | Pending |
 
-## Related work at review
+## Decision ledger
 
-| Issue | Relationship |
-|---|---|
-| [Honeybee-PH #75](https://github.com/PH-Tools/honeybee_ph/issues/75) | Open. Seven HVAC categories, referenced definitions, shared identity and standalone compatibility. Keep separate from default grouping. |
-| [Grasshopper #118](https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/118) | Open. Subset additions after grouping. Reproduce before and after, with a real retained bypass. |
-| [PHX #266](https://github.com/PH-Tools/PHX/issues/266) | Open. PV identity and repeated ingestion. |
-| [PHX #267](https://github.com/PH-Tools/PHX/issues/267) and [#259](https://github.com/PH-Tools/PHX/issues/259) | Open. Collection key collisions and failure atomicity. |
-| [PH-Composer #776](https://github.com/ph-composer/ph-composer-skp/issues/776) | Open. Preserve multiple arrays, source provenance, reporting and single-count output. The transitional adapter can remain. |
-| [PH-Composer #318](https://github.com/ph-composer/ph-composer-skp/issues/318) | Deferred. Normalized comparisons remain necessary. |
+| Decision | Direction after the pilot | Still to verify |
+|---|---|---|
+| D1 · Membership | Every modeled HB Room belongs to a Building Segment. Keep current per-Room default initialization and explicit groups. Bldg Segment may stay late in the graph. | No accidental grouping of unrelated defaults, documents or certification cases. |
+| D2 · Identity | Share protected values. Ordinary branches retain IDs. A nonblank Honeybee prefix creates new Thermal Bridge occurrences. | Decide owned versus shared children per entity. Mixed building copies still conflict on ventilation. |
+| D3 · Storage | Model definitions and typed links. A Thermal Bridge membership list can be shared across HB Rooms. Preserve sparse assignments and actual service. | Final schema, writer selection and dual-reader tests. |
+| D4 · Validation | Corrupt data fails early. PHX checks accounting before conversion. A suspicious prefix merits review. | [Validation callbacks](VALIDATION.md) remain a proposal. Decide how explicit PH checks present advisories. |
+| D5 · API | Deprecate legacy access with actionable warnings, examples and tests. Support old saved component calls. | Inventory callers and ensure the installed path cannot silently read empty legacy data. |
+| D6 · Sequence | Repair identity, key collisions and unsafe grouping in their owning phases. Test the whole set before any product merge. | Reconcile any fixes already shipped on main. Confirm [2.0 release policy](RELEASE.md) and control the publication window. |
 
-No issue closes on design approval. [The review](REVIEW.md#1-what-should-change) also records relevant prior fixes and precedents.
+## Issue map
+
+- [GH #118](https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/118) covers the post-gather Thermal Bridge conflict. [HB #75](https://github.com/PH-Tools/honeybee_ph/issues/75) covers seven HVAC categories, including shared identity after load. Those issues describe narrower acceptance criteria than this refactor. Track [#73](https://github.com/PH-Tools/honeybee_ph/issues/73) as historical segment evidence.
+- [PHX #266](https://github.com/PH-Tools/PHX/issues/266) covers PV identity. [PHX #267](https://github.com/PH-Tools/PHX/issues/267), [PHX #259](https://github.com/PH-Tools/PHX/issues/259) cover key collisions and destructive merging. Recheck open work before changing each path. Pair every PR with its actual issue scope. Do not close any issue on prototype evidence.
+- [PH-Composer #776](https://github.com/ph-composer/ph-composer-skp/issues/776) and [#318](https://github.com/ph-composer/ph-composer-skp/issues/318) are downstream checks. Keep client data out of the public record. Record an umbrella issue and missing companion issues here at implementation intake.
 
 ## Found outside this stage
 
-- Legacy PV area validation and explicit kW entry require a separate unit and façade decision.
-- PHX component grouping can retain total ψL while dropping a distinct fRsi. Check output limits separately.
-- Verify target-specific Foundation limits and warnings. The current cleanup message alone is insufficient.
-- Audit name-based grouping in downstream reports and extraction. Verify two identically named systems with distinct identities.
-- Inspect invalid Ventilation System handling in `hvac/add_systems.py`. A supplied object without a Ventilator reaches `continue` before the HB Room is appended. This differs from a valid empty input.
+Keep explicit PV capacity inputs, changes to implicit grouping, extensions to unsupported Heat Pump types, new accounting allocation rules and wide changes to merge defaults out of routine migration. Record evidence and decide scope before expanding a phase. A target limitation that would silently lose data still blocks that export. The production trace, complete Data Dam replay and external installers need independent verification.

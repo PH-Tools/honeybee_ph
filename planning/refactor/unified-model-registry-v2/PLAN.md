@@ -1,92 +1,80 @@
-# Proposed implementation sequence and verification
+# Execution plan for the implementing agent
 
 DATE: 2026-12-20
-STATUS: Requested
-AUTHOR: Ed May, BLDGTYP, with Gemini and Codex
-ISSUE: none (design review pending approval, related to [#75](https://github.com/PH-Tools/honeybee_ph/issues/75))
+STATUS: Scoped
+AUTHOR: Codex with Ed May
+ISSUE: [Honeybee-PH #75](https://github.com/PH-Tools/honeybee_ph/issues/75) (related HVAC scope)
 
-**Hold implementation.** This is a sequence for approval. Each stage should leave a usable v1 pipeline. Stop after the smaller changes if they resolve the operational failures and the remaining format benefit does not justify deployment risk. [PRD](PRD.md) defines behavior. [STATUS](STATUS.md) records choices. [Review](REVIEW.md) links the current code.
+Use the [tracker](STATUS.md) to select the first unfinished row. Carry one entity all the way through the three repositories before changing the next. The aim of each row is a demonstrable result in a real consumer. Keep branch heads synchronized and reviewable. Save the merge decision for the complete candidate.
 
-## 0. Freeze the baseline before touching a dependency
+## 00 Prepare three isolated checkouts
 
-After approval, create the intake issue and record each companion's scope. Use a separate worktree and `codex/` branch per changing repository, with isolated dependencies and no edits to shared checkouts, installed Ladybug Tools or production canvases. Record source commits, Python versions, paths of actually imported modules, package pins, GH embedded scripts and installed User Objects. Keep each product change independently reviewable. Schedule native replay on a disposable installation and model copy.
+1. Read each repository's local instructions, the glossary and the [prototype handoff](REFERENCE.md). Check its issues, main, outstanding PRs, active release runs and relevant installed versions. Document differences from the reviewed revisions. Preserve any other work in progress.
+2. Reproduce the small v1 failure and the matching pilot success in separate processes. Record the three base SHAs and three reference SHAs. Keep a frozen v1 reader, representative v1 files, known failing cases and unmodified saved definitions. Never let the candidate silently replace the baseline environment.
+3. Create **one new long-lived feature branch and worktree in each repo** from updated main. Suggested branch `codex/shared-collections-v2` in each. For example, from the parent of three clean repositories, with `V2_ROOT` set to a fresh directory outside them:
 
-Build a repeatable baseline from the [experiments](EVIDENCE.md), the [six-HB-Room replay](GRASSHOPPER.md#3-synthetic-replay-with-explicit-expected-results), legacy standalone HB Rooms, v1 Model files, bare Honeybee objects, an older saved canvas, a large private model and at least one contrasting workflow. Include a script-driven model with no Bldg Segment component and a multi-case example. Keep real assets and outputs private. Capture before editing dependencies.
+```sh
+for repo in honeybee_ph honeybee_grasshopper_ph PHX; do
+  git -C "$repo" fetch origin || exit 1
+  git -C "$repo" worktree add -b codex/shared-collections-v2 "$V2_ROOT/$repo" origin/main || exit 1
+done
+```
 
-Compare three views at every checkpoint.
+   Check existing worktrees first. Resume recorded branches on later sessions. Do not merge the prototype wholesale. Port tested changes deliberately, reviewing intervening code on main. Use an independent worktree or commit series for review within a phase if helpful. The cumulative three-branch set remains the release candidate.
+4. Use isolated project runtimes and Python 3.10 for Ladybug. Resolve all three sibling checkouts together, including the PHX subprocess. Verify package origins with `__file__` and wheel metadata. Repeat in clean wheel installs outside the checkouts. GH uses IronPython 2.7 and installed User Objects may embed older Python. Never deploy worktree files into the production installation to make tests pass.
+5. Capture the [six-Room replay](GRASSHOPPER.md#3-synthetic-replay-with-explicit-expected-results), a no-component Python Model, one sparse assignment, two certified segments plus an excluded neighbor, and a large synthetic case. Keep production exemplars and any licensed data private. Agree on cold solve, partial solve, save/load, peak memory, raw and compressed file budgets before comparison. Record measurements and allowed variance.
+6. Prove that CI can test matched candidate wheels **before** the first production PR. The existing consumer checks can select main or PyPI independently. Preserve old-reader tests as a separate explicit combination. Prepare the [release interlock](RELEASE.md) before any product merge.
 
-- **Authored graph** — ordered tree paths and HB Room IDs, per-Room segment, service, device and PH Space links, parent and child identities, local pending and established runs, effective configuration, geometry and metadata. Preserve explicit absence. Compare copied objects and upstream inputs.
-- **Converted graph** — certification membership, neighbors, Variants, simulated Zones, device and numeric references, original HB Room map, calculated usage, grouping options, provenance and warnings. Compare normalized relations across fresh solves and exact IDs across copies within a solve.
-- **Outputs** — actual HBJSON text after two round trips, target file records, PHPP write addresses and values, warnings and refusal behavior. Record intentional corrections separately. Freeze wall time, peak memory, compact and compressed size, cold solve, recompute and save/load cost on the same machine.
+## Repeat for each numbered entity
 
-**Exit** — a failing reproduction for each proposed correction, captured normal behavior for unaffected paths, and agreed performance budgets. An existing green suite cannot prove the new contracts.
-
-## 1. Correct current behavior independently of the format
-
-| Change set | Principal source locations | Required result on current inputs |
+| Step | Work required in the active phase | Evidence to preserve |
 |---|---|---|
-| PHX #266 | `PHX/from_HBJSON/create_hvac.py`, `create_variant.py`, `PHX/model/hvac/collection.py` | Preserve PV identity through construction and repeated ingestion. No PV aggregation on normal import. Keep public signatures. One array on 1, 2 or 10 HB Rooms stays one. Two arrays with different choices stay two. |
-| PHX #267 and #259 | Supportive and exhaust collection reductions and callers in those same files | Compute all outputs first. Detect incompatible grouping, key collisions and failures before replacing state. Keep original input intact on any failure. Preserve current merge defaults and resistance to repeated import. |
-| PHX service identity and side effects | `PHX/conversion.py`, `from_HBJSON/read_HBJSON_file.py`, `create_rooms.py`, `create_variant.py`, `create_hvac.py`, mechanical and distribution collections | Validate projected keys before insertion. Separate system and child identities, track numeric IDs per Variant, leave source objects unchanged. Two sessions and a subsequent save must agree for metric and nonmetric Models. |
-| Honeybee-PH copy and insertion | `honeybee_phhvac/hot_water_system.py`, `hot_water_devices.py`, `properties/room.py` in both extensions, HVAC base and child builders | A four-tap system copied onto two HB Rooms still has four taps. Independent plant yields eight. Editing a copied child cannot change the source. Check Foundation, Thermal Bridge, HVAC set and child insertions before overwrite. |
-| GH output hosts | `honeybee_ph_rhino/gh_compo_io/` workers listed in [the component map](GRASSHOPPER.md#2-object-paths-and-worker-responsibilities) | Duplicate once where safe, edit the destination's own property set and isolate supplied mutable objects. Check host, child IDs, null handling and branch cardinality before and after project data and Move. |
+| 1. Reproduce | Follow Create, Add, service and edits through a real saved definition, HB Model, live conversion, file conversion and one applicable target. Find all readers of the old API, including scripts and reports. | Failing fixture, source links, real before totals, current issue state and historical behavior to keep. |
+| 2. Define | Specify physical key, child ownership, link cardinality, ordering, absence, attribution, copy semantics, transforms, conflict and warning rules. Compare against the [architecture](ARCHITECTURE.md). | Small truth table and assigned reviewer for any accounting change. |
+| 3. Honeybee-PH | Introduce the protected value or collection, immutable editing operations, host-safe duplication and typed resolution. Implement v1 reads, standalone round trips, candidate writes, validation and deprecation tests together. | Golden dictionaries and actual JSON round trips, wrong-kind and conflict failures, parent and child identity tests. |
+| 4. Grasshopper | Adapt all existing workers for this entity including less obvious setters and older positional scripts. Keep component ports, GUIDs, access modes, output order and graph order. | Native older canvas and current components, split and bypass, recomputation, null and tree matching, warnings observed, upstream unchanged. |
+| 5. PHX | Resolve the original HB Room links before merge. Preserve certification partition and service. Validate final keys before updating. Test grouped and ungrouped outputs. | Both conversion routes, second import into the same destination, source unchanged, exported records or cell writes and refusal cases. |
+| 6. Integrate | Run all three gates and all completed phases. Repeat from fresh packages. Review the coordinated diffs as a set. Update sample, migration map, deprecations, docs and tracker. | Three commit IDs plus results. Review any difference in calculated quantities before the next entity. |
 
-Land corrections one at a time with v1 tests. For each one distinguish the demonstrated loss from related risks. A change to a historically wrong total requires an explicit before/after, migration note and sign-off. A fresh copier cannot infer which historical IDs belonged together.
+Inside each phase test old reader, new reader and converter combinations deliberately. Red tests for a later, unported category belong in the tracker with their exact scope. Do not disable an earlier test or mark a phase verified on a failed boundary. If a shared fix is necessary, make the smallest change with a regression in the consuming phase. Record unrelated discoveries separately.
 
-## 2. Prove the two smallest useful changes
+**Sequence reasoning.** Thermal Bridges establish the reference. Building Segments establish the certification boundary, then Foundations challenge sparse attachments. Ventilation exercises a service link and the known mixed-copy blocker. DHW stresses topology and fixes the copy path that also fails when applying PV. Renewables then test attribution. Supportive Devices and Exhaust Ventilators test two different grouping rules. Heating and Heat Pumps share the conditioning worker and final mechanical key space, so keep their cases adjacent but separate. See the [ten briefs](STATUS.md).
 
-### 2A. Fix the subset problem without requiring v2 interchange
+## Test gates at every checkpoint
 
-In `tb_add.py` track locally declared additions. In `building_segment.py` keep validated harvesting. In `honeybee_ph/properties/room.py` preserve the IDs of additions through standalone serialization, copy and transforms. One candidate stores the effective local dictionary on an isolated segment plus a separate set of pending IDs on the HB Room. Derive established membership by subtraction. An already-established same-ID addition is a no-op. Validate that pending IDs still exist and that run payloads agree. Treat conflicting direct dictionary edits as errors. Do not retain a second copy of each run.
+- Honeybee-PH runs `.venv/bin/python -m coverage run` and `.venv/bin/python -m coverage report`. Observe the current repository threshold and any stricter issue-specific criteria. GH and PHX each run `.venv/bin/python -m pytest tests/`. Also run each repository's formatter, lint, typing, public-file and packaging gates as applicable. Record skips, deselections and unavailable hosts.
+- For each entity compare zero, one, two and ten references, two equal-spec items under different IDs, conflicting definitions under one ID, order reversal, filters, both kinds of copy, and reloading twice. For geometry check a non-origin point after move, both rotations, reflection, scale and units conversion. Check actual quantities, not just object counts.
+- Preserve both standalone and Model paths. Test claims on two certified segments, missing or unassigned hosts, and a neighbor outside scope. Compare v1 and v2 at authored assignment, converted graph and final file boundaries. Test connected exporter errors and refuse stale outputs.
+- Run native checks in a disposable Rhino process with one empty unsaved document in metres and no project canvases. A second document in the same process is insufficient. Observe [native safety and limitations](NATIVE-REPLAY.md). Budget the real host and any required spreadsheet session before claiming a pass.
 
-In `honeybee_ph/properties/model.py` and `bldg_segment.py` collect a complete group before comparing segment definitions. Compare configuration and established runs independently of declared additions. Materialize a single canonical **v1** segment dictionary in writer output. Keep bare segment and standalone readers. Reuse the same group view in PHX before the first HB Room is selected for merging. Test HBPH+ and custom readers at local and complete-group boundaries. An old script reading just the first HB Room cannot discover a later addition on another branch. Provide the group accessor and migrate such reports.
+## Evidence record for each phase
 
-**Exit** — the GH #118 reproducer and before/after, bypass, filtering, conflicting edit and partial-move tests pass in native GH and through both PHX paths. No v2 reader prerequisite for the reconciled v1 Model. Reject a standalone downgrade if pending semantics would be lost. If this approach cannot distinguish edits safely, keep rejection for ambiguous changes and revise the ownership design before proceeding.
+Copy this outline into the phase brief as work proceeds. Link raw public fixtures and sanitized outputs or a private manifest entry.
 
-### 2B. Pilot #75 with writes still gated
+```text
+Date / phase / state / related issues
+HB, GH, PHX base and candidate commits / PRs
+Interpreter, package origins, installed scripts and versions
+Inputs and frozen baseline / expected intentional change
+API and warning migration / serializer modes / schema revision
+Live and file-based PHX results / final target evidence
+Native graph and performance results / earlier phases replayed
+Commands and results / known limitations / next owner and step
+```
 
-Use `honeybee_phhvac/properties/model.py` and `room.py` for Ventilation Systems, DHW and PV first. Together they test service, nested plant and a claim with many possible carriers. Prototype typed collection, legacy inline parsing, reference resolution, normalized comparisons, validation and post-load sharing. Use a small common utility in `honeybee_ph_utils` only for mechanics genuinely shared across extensions. Keep domain decisions in their own packages. No dependency from `honeybee_ph` to `honeybee_phhvac`.
+## Consumer checks before enabling reference-only files
 
-Exercise proposed output only through an isolated test adapter. Honeybee calls Model and HB Room serializers separately. Demonstrate one coherent choice of format across these calls, selective exports and direct serializer use. Avoid mutable global switches in Rhino. A safe candidate for opt-in v2 is a dedicated whole-Model exporter projecting a validated snapshot, with ordinary `Model.to_dict()` continuing to write v1 during transition. Measure the cost of building an intermediate v1 dictionary if used.
+The implementation belongs in the three tracked repositories. Include the following compatibility checks in the affected phase and rerun at integration. If another project needs a change, record the owner, required reader version and a fixture. Do not expand the three-repository change silently.
 
-**Exit** — demonstrate a meaningful payload or runtime benefit with equivalent assignments. Decide explicitly whether the additional wire change is justified. #118 may stop at 2A. #75 requires all seven categories before closure.
-
-## 3. Complete readers, adapters and schemas before enabling writers
-
-| Area | Files or consumers | Required work |
-|---|---|---|
-| Core | Both extensions' `properties/model.py` and `properties/room.py`, `honeybee_ph/bldg_segment.py`, `foundations.py`, `honeybee_energy_ph/construction/thermal_bridge.py` | Complete all seven HVAC lists and evaluate the Foundation and run projections independently. Preserve legacy constructors, copy paths and writable segment API. Support mixed legacy input and standalone HB Rooms. Wire `check_generic` and `check_all` to real host dispatch. |
-| Schema | `honeybee_ph_schema/ph.py` and `ph_hvac.py` | Replace permissive placeholders with versioned shapes, concrete subtype fixtures and negative cases. Generate examples from real objects. Check referential integrity in the resolver. |
-| PHX | `from_HBJSON/_certification_scope.py`, `create_project.py`, `cleanup.py`, `create_building.py`, `create_variant.py` and the entry points above | Resolve before merge and unit conversion. Preserve certified sets and all source HB Rooms. Use the effective segment runs and unique interfaces. Validate common mechanical and distribution keys. Retain recovery when no PH Spaces exist. |
-| Grasshopper and HBPH+ | Component workers, `write_metr_json.py`, `write_wuif_xml.py`, validation, reports including `reporting/build_thermal_bridges.py` | Keep old constructor calls, ports and data trees. Use group queries in complete reports. Propagate subprocess failures. Check both installed and embedded scripts. Rebuild changed User Objects through the normal export process only where the façade really changes. |
-| PH-Composer | Package pins, `thermal_bridge_sections.py`, `foundation_sections.py`, `mechanical_sections.py`, conformance and reports | Retain source Zone and run IDs, Foundation interfaces, single-carrier PV adapter and refusal semantics. Check saved input → HBJSON → reload → METr for multiple arrays. Keep normalized comparison. |
-| PH-Navigator and OpenPH | Honeybee extraction and PHX conversion consumers | Check equal display names with different IDs, one shared system, service and tap totals, and downstream results. Resolve name-based grouping before representing it as identity-safe. |
-
-Run the actual package resolver, GH requirements updater, installer and exporter subprocess in isolation. Record compatible ranges and import paths for each process. An open-ended minimum dependency can pull incompatible versions. Changing future pins cannot repair old installations.
-
-## 4. Interchange and recovery gates
-
-| Writer | Reader | Acceptance |
-|---|---|---|
-| Frozen v1 | Frozen v1 | Establish the historical baseline, including known defects. |
-| Frozen v1 | Dual reader | Preserve valid inputs, defaults, assignments, topology and readable standalone data. Diagnose impossible or ambiguous inputs without discarding either source. |
-| Dual writer in legacy mode | Frozen v1 | Generate real inline HVAC and Foundation data plus segment dictionaries. Check in a fresh old process and through target output. Refuse lossy representations. |
-| Explicit v2 | Dual reader | Verify all ten collections, typed links, shared identity, two cycles and export parity. Reject wrong category, null in plural lists, dangling, conflicting, malformed, orphan and unsupported definitions. |
-| Explicit v2 | Old or unknown reader | Do not send reference-only files down this path. Use verified v1 export or refuse before writing. The old reader itself may report success while losing data. |
-
-**Distribution rule.** A connected writer may choose v2 only after verifying the receiving process supports it. For files passed independently, keep v1 as the safe default and make v2 a deliberate compatible-reader choice. A marker, filename or release note cannot protect an old HBJSON reader by itself. Do not change default Honeybee serialization until there is a separate distribution decision. Never overwrite the only copy of an original.
-
-**Rollback drill.** Disable new writes first. Keep dual readers available for files already written. Reopen both versions, produce an explicit v1 export where representable, verify with a frozen reader and restore the previous compatible package set in a clean process. If a v2 feature cannot be represented, retain the original and report the incompatible fields. Do not strip unknown keys or silently substitute defaults.
-
-## 5. Verification and release decision
-
-| Layer | Required measurements and failure cases |
+| Boundary | Evidence before enabling output |
 |---|---|
-| Runtime and API | CPython 3.10 suites and repository gates, IronPython 2.7 import and native solve. No Python-3-only syntax or libraries in the GH runtime. Check direct legacy mutations and readers. |
-| Geometry and lifecycle | Whole and partial move, rotate, rotate XY, reflect, scale, feet ↔ metres. Compare non-origin coordinates of every occurrence and upstream graph, host references, metadata and intended sharing after load. Include Model combination and independent open documents. |
-| Legacy and malformed data | Tracked v1 corpus, synthetic all-category fixtures, missing extensions, old DHW tags, subtype dispatch, equipment migration, mixed fields, conflicting aliases, empty Model, bare Honeybee, selective exports, direct segment and standalone HB Room round trips. |
-| PHX | Live and file routes, metric and nonmetric, two imports, re-save unchanged source, one/many certified segments and shading neighbors. Exercise 1, 2 and 10 references. Keep dwellings and equal/unequal MEL allocations through real merge. |
-| Files and targets | Inspect WUFI XML and METr JSON device and service records, PHPP Areas/Ground writes and PPP limits. Check fRsi as well as ψL with component grouping on/off. Exercise exhaust and Supportive Device merging separately. Verify PHPP's multiple-Foundation refusal and confirm the actual WUFI limit before encoding any cap. Check target applications and workbook replay where relevant. |
-| Distribution and performance | Run the [native replay](GRASSHOPPER.md#4-native-release-gate) on old and clean installations. Compare cold solve, repeated edits, duplication, memory, raw/compressed payload and conversion time. Investigate regressions even if files shrink. |
+| Schema and Python consumers | Coordinate `honeybee_ph_schema/ph.py` and `ph_hvac.py` with the versioned shapes. Validate examples generated by real serializers and malformed files. Verify the resolver catches cross-record errors beyond shape checks. |
+| GH reports, HBPH+ and export workers | Audit complete-group reports including `reporting/build_thermal_bridges.py`. Exercise `write_metr_json.py`, `write_wuif_xml.py`, `write_PHPP.py` and `write_ppp.py` where applicable. Check the interpreter actually used, propagation of errors and absence of a stale success path. Preserve old script symbols and component GUIDs. Generate changed User Objects only through the supported GH workflow. Do not edit scraped `src/` files. |
+| PH-Composer | Exercise its segment, Foundation, mechanical and array adapters. Preserve source Zone and run IDs, normalized comparisons, standalone exports and sparse renewable links. Check a saved input through HBJSON, reload and METr. |
+| PH-Navigator, OpenPH and external scripts | Verify extraction and display for two equal names with different IDs, one central system and repeated links. Confirm tap and device totals. Never use name equality as proof of shared identity. |
 
-Record failures, host versions and measured differences against the frozen baseline. No release until the approved compatibility matrix passes, downstream owners can read the files, and recovery has been demonstrated. Do not suppress unrelated golden differences. Retiring the legacy segment API, changing PV inputs or implicit grouping, and changing defaults for file format or aggregation each require a separate decision.
+## 11 Complete Model acceptance
+
+Run all entities together after a clean install. Reproduce the original project-data tap change, mixed ventilation copy, PV identity loss and collection collisions against frozen input. Prove the corrected results in WUFI XML, METr JSON and applicable PHPP replay or other target. Include missing extensions and the bare Honeybee path. Confirm quantities, fRsi, system and child IDs, source-to-target references, allocations and warnings, including unchanged loads and occupancy. Check v1 templates and saved definitions without replacements or rewiring. Measure the large case again. Rehearse failure and recovery.
+
+Only a reviewed candidate across all three heads can enter [phase 12](RELEASE.md). A change to any head after approval requires review of the delta and affected cross-repo evidence before the coordinated release.
