@@ -3,7 +3,7 @@
 DATE: 2026-12-20
 STATUS: Scoped
 AUTHOR: Codex with Ed May
-ISSUE: To file before phase 01 starts · [required procedure](../ISSUES.md)
+ISSUE: [#202](https://github.com/PH-Tools/honeybee_ph/issues/202)
 
 [Tracker](../STATUS.md) · [Common gates and evidence record](../PLAN.md#repeat-for-each-numbered-entity) · [API migration](../RELEASE.md#deprecation-contract-for-every-entity)
 

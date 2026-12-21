@@ -7,13 +7,13 @@ ISSUE: [Honeybee-PH #75](https://github.com/PH-Tools/honeybee_ph/issues/75) (rel
 
 **First action at kickoff.** Create the umbrella and the new phase 00 issue. Follow the [GitHub issue checklist and template](ISSUES.md) before beginning each phase. Link the parent, predecessor, related problem reports, plan and any companion issues in both directions. The phase issue column must contain a real URL before its row can start.
 
-**Umbrella issue** · [#199](https://github.com/PH-Tools/honeybee_ph/issues/199). **Phase 00 is in progress** ([#200](https://github.com/PH-Tools/honeybee_ph/issues/200)). The Thermal Bridge experiment is accepted as the pattern to develop. Its three branch tips are preserved in [local Git bundles](REFERENCE.md). No production phase, version bump, release or merge has started. The table tracks production work independently of the pilot.
+**Umbrella issue** · [#199](https://github.com/PH-Tools/honeybee_ph/issues/199). **Phase 00 is implemented on the integration branches** ([#200](https://github.com/PH-Tools/honeybee_ph/issues/200)). **Next work is 01, Thermal Bridges** ([#202](https://github.com/PH-Tools/honeybee_ph/issues/202)). The Thermal Bridge experiment is accepted as the pattern to develop. Its three branch tips are preserved in [local Git bundles](REFERENCE.md). No production phase, version bump, release or merge has started. The table tracks production work independently of the pilot.
 
 | Order | Scope | Phase issue | State | Honeybee-PH | Grasshopper | PHX | Evidence required to advance |
 |---|---|---|---|---|---|---|---|
 | Pilot | [Thermal Bridge reference](PROTOTYPE.md) | Prior experiment | Complete | `97606ca` | `a74a518` | `eaadec3` | [Native tests](NATIVE-REPLAY.md#physical-copies-with-native-hb-move) and [limits](REFERENCE.md) |
-| 00 | [Reproduce and prepare](PLAN.md#00-prepare-three-isolated-checkouts) | [#200](https://github.com/PH-Tools/honeybee_ph/issues/200) | In progress | — | — | — | Match the reference, freeze v1 and agree the first three-way test |
-| 01 | [Thermal Bridges](phases/01-thermal-bridges.md) | To file | Scoped | — | — | — | 3 → 6 → 9 runs under physical copies |
+| 00 | [Reproduce and prepare](PLAN.md#00-prepare-three-isolated-checkouts) | [#200](https://github.com/PH-Tools/honeybee_ph/issues/200) | Implemented on branch | `4b75ebc` · 1572 passed, 3 xfailed, 83% | `dfc4301` · 175 passed, 1 xfailed | `cdb21ea` · 1903 passed, 11 skipped, 2 xfailed | [Phase 00 record](PLAN.md#phase-00-record) |
+| 01 | [Thermal Bridges](phases/01-thermal-bridges.md) | [#202](https://github.com/PH-Tools/honeybee_ph/issues/202) | Scoped | — | — | — | 3 → 6 → 9 runs under physical copies |
 | 02 | [Building Segments and Certification](phases/02-building-segments.md) | To file | Scoped | — | — | — | Case membership, Site and neighbor shading |
 | 03 | [Foundations](phases/03-foundations.md) | To file | Scoped | — | — | — | Each ground interface once |
 | 04 | [Ventilation Systems](phases/04-ventilation.md) | To file | Scoped | — | — | — | PH Space service, duct and device IDs |
@@ -33,6 +33,8 @@ Agreed with Ed May at kickoff, 2026-12-20.
 - **Branch.** `refactor/shared-collections-v2` in all three repositories, cut from `origin/main`. Each lives in its own worktree in a directory outside the repositories, so local deploy tooling never copies candidate code into a production Rhino installation.
 - **Phase PRs.** One PR per phase per repository, from a short phase branch into `refactor/shared-collections-v2`. Review, then merge into the integration branch only. `main` receives nothing from this work before phase 12.
 - **Planning updates.** This packet stays on `main` and is updated there as phases advance. Planning-only pushes do not trigger a release.
+- **CI.** Pushes and PRs to the integration branch run each repository's CI against the same branch of its siblings, installed from GitHub, never PyPI. Merge a phase's PRs in dependency order: Honeybee-PH, then PHX, then Grasshopper.
+- **Known v1 failures.** Each is a test that raises `KnownV1Failure` only on its exact v1 signature, marked `xfail(strict=True, raises=KnownV1Failure)` with the owning phase. When the phase fixes it, strict xfail fails the run, and the phase removes the marker.
 
 ### Handoff rule
 
@@ -40,7 +42,7 @@ For each phase replace `To file` with the new issue link. Record the next issue 
 
 | Working set | Honeybee-PH | Grasshopper | PHX |
 |---|---|---|---|
-| Integration base and branch | Pending | Pending | Pending |
+| Integration base and branch | `af8e650` → `refactor/shared-collections-v2` | `5b35bb9` → `refactor/shared-collections-v2` | `3d22a10` → `refactor/shared-collections-v2` |
 | Final PR and reviewed commit | Pending | Pending | Pending |
 | Released artifact and check | Pending | Pending | Pending |
 

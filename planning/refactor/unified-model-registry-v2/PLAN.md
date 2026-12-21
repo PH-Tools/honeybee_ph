@@ -29,6 +29,29 @@ done
 5. Capture the [six-Room replay](GRASSHOPPER.md#3-synthetic-replay-with-explicit-expected-results), a no-component Python Model, one sparse assignment, two certified segments plus an excluded neighbor, and a large synthetic case. Keep production exemplars and any licensed data private. Agree on cold solve, partial solve, save/load, peak memory, raw and compressed file budgets before comparison. Record measurements and allowed variance.
 6. Prove that CI can test matched candidate wheels **before** the first production PR. The existing consumer checks can select main or PyPI independently. Preserve old-reader tests as a separate explicit combination. Prepare the [release interlock](RELEASE.md) before any product merge.
 
+### Phase 00 record
+
+Date 2026-12-21 · Implemented on branch · [#200](https://github.com/PH-Tools/honeybee_ph/issues/200) (closed) · parent [#199](https://github.com/PH-Tools/honeybee_ph/issues/199) · next [#202](https://github.com/PH-Tools/honeybee_ph/issues/202).
+
+| Repo | Base | Integration head | PR | Result |
+|---|---|---|---|---|
+| Honeybee-PH | `af8e650` | `4b75ebc` | [#201](https://github.com/PH-Tools/honeybee_ph/pull/201) | 1572 passed, 3 xfailed, 83% coverage |
+| PHX | `3d22a10` | `cdb21ea` | [PHX #277](https://github.com/PH-Tools/PHX/pull/277) | 1903 passed, 11 skipped, 1 deselected, 2 xfailed |
+| Grasshopper | `5b35bb9` | `dfc4301` | [GH #119](https://github.com/PH-Tools/honeybee_grasshopper_ph/pull/119) | 175 passed, 1 xfailed |
+
+- **Runtime.** Python 3.10.18. honeybee-core 1.64.68 in the Honeybee-PH lock, 1.64.93 for PHX and Grasshopper. Each worktree's environment resolves the sibling worktrees; origins checked with `__file__`. Grasshopper reads package data through `python_package_path`, so its environment links the sibling packages into site-packages rather than using an editable install.
+- **Pilot.** The three bundle heads restored detached. Focused tests pass 40 + 6 + 10 = 56 of 56.
+- **Frozen v1 failures.** Six tests: [GH #118](https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/118) segment conflict (01); shared Ventilation System written per HB Room (04); shared Hot Water System written per HB Room (05); HB Room duplicate mints a new Hot Water System ID and aliases its heater (05); `Model.duplicate()` turns 4 taps into 8 (05); PV loses its source ID, so a repeated import gives two devices and 2,000 kWh ([PHX #266](https://github.com/PH-Tools/PHX/issues/266), 06). The #118 test passes against the pilot.
+- **Scale baseline.** `scripts/shared_collections_benchmark.py` in Honeybee-PH, with tracemalloc on, so compare runs on one machine only.
+
+| Case | `to_dict` | `from_dict` | duplicate | move 10 m | HBJSON raw / gzip | Peak traced |
+|---|---|---|---|---|---|---|
+| 315 HB Rooms × 113 shared runs | 0.25 s | 0.57 s | 1.70 s | 2.71 s | 1.48 MB / 52 kB | 61 MB |
+| 100 HB Rooms × 7 shared HVAC | 0.07 s | 0.19 s | 0.25 s | 0.21 s | 0.90 MB / 26 kB | 13 MB |
+
+- **Review.** Codex `gpt-6.3-astra`, verified by Claude Sonnet: 2 P2 and 3 P3 across the three PRs, all fixed. The Grasshopper release workflow is now limited to `main`.
+- **Deferred.** The six-Room fixture's expected results are v2 outcomes, so it grows entity by entity from phase 01. Native Rhino checks start with the phase 01 replay. No budget for allowed variance yet; phase 01 compares against the numbers above.
+
 ## Repeat for each numbered entity
 
 **Issue gate.** Before step 1 open a new [phase issue](ISSUES.md). Link it to the umbrella, predecessor, relevant reports and any companion issues. Add reciprocal links and update the tracker and phase brief. Resume the same ticket for the rest of that phase.
