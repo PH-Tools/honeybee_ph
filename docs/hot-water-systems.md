@@ -69,9 +69,11 @@ system. Both system type names, `PhHvacHotWaterSystemPh` and
 `PhHvacHotWaterSystemAbridged`, still read. The reader loads v1 files, where
 every HB Room embeds a full copy: equal copies become one shared system and
 different copies under one identifier are refused. v1 gave every copied HB Room
-a copy of its system under a new identifier; nothing in such a file tells that
-copy from a second installation with equal settings, so each identifier stays
-one system. Export the HB Model again from this version to count it once.
+a copy of its system under a new identifier with the same pipes. A pipe belongs
+to one system, so v1 systems equal in everything but their identifier that list
+the same Trunk or recirculation pipe load as one installation. Systems without
+pipes stay separate: a plant and tap count copied to each dwelling may be one
+installation each.
 
 **PHX.** Each certified Building Segment's Variant gets the distinct systems
 serving its HB Rooms, including HB Rooms without PH Spaces, and sums their tap
