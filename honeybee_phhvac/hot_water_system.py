@@ -756,8 +756,9 @@ def _children(_system):
     for heater in _system.heaters:
         yield "heater", heater, []
     pipes = []  # type: List[hwp.PhHvacPipeElement]
-    for trunk in _system.distribution_piping:
-        yield "trunk", trunk, []
+    trunks = list(_system.distribution_piping)
+    for trunk in trunks:
+        yield "trunk", trunk, trunks  # -- Stored under another key, a file keeps one
         pipes.append(trunk.pipe_element)
         for branch in trunk.branches:
             yield "branch", branch, trunk.branches
@@ -765,8 +766,10 @@ def _children(_system):
             for fixture in branch.fixtures:
                 yield "pipe", fixture, branch.fixtures
                 pipes.append(fixture)
-    pipes.extend(_system.recirc_piping)
-    for pipe in pipes:
+    recirc = list(_system.recirc_piping)
+    for pipe in recirc:
+        yield "recirculation pipe", pipe, recirc
+    for pipe in pipes + recirc:
         yield "pipe", pipe, []
         for segment in pipe.segments:
             yield "pipe segment", segment, []
@@ -785,11 +788,14 @@ def _check_children(_system, _source_name):
     first = {}  # type: Dict[str, Dict[str, Any]]
     conflicts = set()
     repeated = set()
+    counted = set()  # type: set
     for kind, child, siblings in _children(_system):
         if first.setdefault(child.identifier, child.to_dict()) != child.to_dict():
             conflicts.add(child.identifier)
-        if sum(1 for c in siblings if c.identifier == child.identifier) > 1:
-            repeated.add("{} {}".format(kind, child.identifier))
+        if siblings and id(siblings) not in counted:  # -- Each list once
+            counted.add(id(siblings))
+            ids = [c.identifier for c in siblings]
+            repeated.update("{} {}".format(kind, i) for i in set(ids) if ids.count(i) > 1)
     if conflicts:
         raise ValueError(
             "Hot Water System '{}' on {} holds different tanks, heaters or pipes under the identifiers {}. "
@@ -797,10 +803,9 @@ def _check_children(_system, _source_name):
         )
     if repeated:
         raise ValueError(
-            "Hot Water System '{}' on {} lists the same {} twice in one Trunk or Branch. A saved file keeps "
-            "only one: give each its own identifier, or list it once.".format(
-                _system.display_name, _source_name, ", ".join(sorted(repeated))
-            )
+            "Hot Water System '{}' on {} lists the same {} twice in one Trunk or Branch, or among its "
+            "Trunks or recirculation pipes. A saved file keeps only one: give each its own identifier, or "
+            "list it once.".format(_system.display_name, _source_name, ", ".join(sorted(repeated)))
         )
 
 

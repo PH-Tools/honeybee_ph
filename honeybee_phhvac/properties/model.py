@@ -52,8 +52,18 @@ except NameError:
 class _SharedSystemCategory(object):
     """How one kind of shared system (one per HB Room, at most) is stored in an HB Model dict."""
 
-    def __init__(self, kind, registry_key, link_key, inline_key, system_class, distinct, merge_v1_copies=None):
-        # type: (str, str, str, str, type, Callable, Optional[Callable]) -> None
+    def __init__(
+        self,
+        kind,
+        registry_key,
+        link_key,
+        inline_key,
+        system_class,
+        distinct,
+        merge_v1_copies=None,
+        migrated_late=False,
+    ):
+        # type: (str, str, str, str, type, Callable, Optional[Callable], bool) -> None
         self.kind = kind  # -- The name in messages, such as 'Hot Water System'
         self.registry_key = registry_key  # -- The Model's list of definitions (v2)
         self.link_key = link_key  # -- Each abridged HB Room's link (v2)
@@ -62,6 +72,9 @@ class _SharedSystemCategory(object):
         self.distinct = distinct  # -- distinct_*_systems: refuses two different systems under one identifier
         # -- Repairs a v1 defect that saved one installation under several identifiers, or None.
         self.merge_v1_copies = merge_v1_copies
+        # -- Moved to the Model after registry 2 was first written, so a registry 2 file without
+        # -- its Model list still embeds it on each HB Room (integration-branch files only).
+        self.migrated_late = migrated_late
 
 
 VENTILATION_SYSTEMS = _SharedSystemCategory(
@@ -80,6 +93,7 @@ HOT_WATER_SYSTEMS = _SharedSystemCategory(
     PhHotWaterSystem,
     distinct_hot_water_systems,
     merge_v1_hot_water_copies,
+    migrated_late=True,
 )
 SHARED_SYSTEM_CATEGORIES = (VENTILATION_SYSTEMS, HOT_WATER_SYSTEMS)
 
@@ -255,7 +269,7 @@ class ModelPhHvacProperties(object):
             if category.registry_key in hvac_dict:
                 raise ValueError("This HB Model has Model {}s but no 'registry_version'.".format(category.kind))
             systems = _v1_systems(category, room_hvac_dicts)
-        elif category.registry_key not in hvac_dict:
+        elif category.migrated_late and category.registry_key not in hvac_dict:
             # -- Written while only some categories were migrated (registry 2 files from the
             # -- integration branch before this category moved): it is still embedded per HB Room.
             systems = _v1_systems(category, room_hvac_dicts)

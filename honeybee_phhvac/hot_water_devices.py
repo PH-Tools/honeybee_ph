@@ -400,6 +400,7 @@ class PhHvacHotWaterHeaterDistrict(PhHvacHotWaterHeater):
 
         new_obj.identifier = _input_dict["identifier"]
         new_obj.display_name = _input_dict["display_name"]
+        new_obj.user_data = _input_dict.get("user_data", {})
         new_obj.percent_coverage = _input_dict["percent_coverage"]
         new_obj.in_conditioned_space = _input_dict["in_conditioned_space"]
 

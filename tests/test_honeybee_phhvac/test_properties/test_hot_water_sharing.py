@@ -628,3 +628,62 @@ def test_rotate_reflect_and_units_move_every_pipe_with_the_hb_rooms():
     feet = list(_hw(model.rooms[0]).distribution_piping)[0].pipe_element
     assert feet.length == pytest.approx(3.0 / 0.3048)
     assert feet.segments[0].diameter_mm == pytest.approx(12.7)
+
+
+# -----------------------------------------------------------------------------
+# -- Review round 2
+
+
+def test_one_trunk_stored_twice_under_different_keys_is_refused():
+    system = _system()
+    trunk = list(system.distribution_piping)[0]
+    system.add_distribution_piping(trunk, _key="another-key")
+
+    with pytest.raises(ValueError, match="among its Trunks"):
+        distinct_hot_water_systems([("A", system)])
+
+
+def test_a_registry_2_file_missing_its_ventilation_list_is_still_refused():
+    data = _v2_data()
+    _hvac(data).pop("ventilation_systems")
+
+    with pytest.raises(Exception, match="no 'ventilation_system_id'|must link"):
+        for rm in data["rooms"]:
+            rm["properties"]["ph_hvac"].pop("ventilation_system_id")
+        Model.from_dict(data)
+
+
+def test_a_district_heater_keeps_its_user_data_through_hbjson():
+    from honeybee_phhvac.hot_water_devices import PhHvacHotWaterHeaterBuilder, PhHvacHotWaterHeaterDistrict
+
+    heater = PhHvacHotWaterHeaterDistrict()
+    heater.user_data = {"source": "plant"}
+
+    assert PhHvacHotWaterHeaterBuilder.from_dict(heater.to_dict()).user_data == {"source": "plant"}
+
+
+def test_three_hb_rooms_sharing_ventilation_and_hot_water_keep_one_definition_each():
+    # -- The #75 combined regression: one definition per category, identical resolved references.
+    from honeybee_phhvac.ventilation import PhVentilationSystem, Ventilator
+
+    ventilator = Ventilator()
+    ventilator.sensible_heat_recovery = 0.8
+    vent = PhVentilationSystem.balanced_hrv(ventilator, display_name="ERV").as_read_only()
+    model = _model(_system())
+    for room in model.rooms:
+        room.properties.ph_hvac.set_ventilation_system(vent)
+
+    data = _json(model)
+    reloaded = Model.from_dict(data)
+
+    hvac = _hvac(data)
+    assert [len(hvac["ventilation_systems"]), len(hvac["hot_water_systems"])] == [1, 1]
+    rooms = [r["properties"]["ph_hvac"] for r in data["rooms"]]
+    assert all(r["ventilation_system_id"] == vent.identifier for r in rooms)
+    assert all(r["hot_water_system_id"] == _hw(model.rooms[0]).identifier for r in rooms)
+    for attr in ("ventilation_system", "hot_water_system"):
+        held = [getattr(r.properties.ph_hvac, attr) for r in reloaded.rooms]
+        assert all(h is held[0] for h in held) and held[0].is_read_only
+    standalone = Room.from_dict(reloaded.rooms[2].to_dict())  # -- Complete standalone data
+    assert standalone.properties.ph_hvac.hot_water_system.number_tap_points == 4
+    assert standalone.properties.ph_hvac.ventilation_system.has_same_configuration(vent)
