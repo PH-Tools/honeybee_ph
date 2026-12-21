@@ -12,28 +12,9 @@ except ImportError:
     pass  # IronPython 2.7
 
 try:
-    from honeybee_phhvac import _base, _shared_systems
+    from honeybee_phhvac import _shared_systems
 except ImportError as e:
     raise ImportError("\nFailed to import honeybee_phhvac:\n\t{}".format(e))
-
-try:
-    from honeybee_ph_utils.identifiers import derived_id
-    from honeybee_ph_utils.read_only import ReadOnlyError, is_read_only, make_read_only
-except ImportError as e:
-    raise ImportError("\nFailed to import honeybee_ph_utils:\n\t{}".format(e))
-
-try:
-    _TEXT = basestring  # type: ignore
-except NameError:
-    _TEXT = str
-
-
-READ_ONLY_MESSAGE = (
-    "This Renewable Energy Device is read-only: the HB Rooms it serves share it. To change it, edit a "
-    "copy and assign it to each of those HB Rooms in its place: dev = device.duplicate(); (edit dev); "
-    "ph_hvac.remove_renewable_device(device); ph_hvac.add_renewable_device(dev). A separate array "
-    "needs a new device with its own identifier."
-)
 
 
 class UnknownPhRenewableEnergyTypeError(Exception):
@@ -51,13 +32,16 @@ class UnknownPhRenewableEnergyTypeError(Exception):
         super(UnknownPhRenewableEnergyTypeError, self).__init__(self.msg)
 
 
-class PhRenewableEnergyDevice(_base._PhHVACBase):
+class PhRenewableEnergyDevice(_shared_systems.SharedDevice):
     """Base class for all HBPH Renewable Energy Systems (PV, etc).
 
     Attributes:
         device_typename (str): Class name string identifying the device type for serialization.
         percent_coverage (float): Fraction of energy demand covered by this device (0.0-1.0).
     """
+
+    KIND = "Renewable Energy Device"
+    NOUN = "renewable_device"
 
     def __init__(self):
         super(PhRenewableEnergyDevice, self).__init__()
@@ -103,10 +87,6 @@ class PhRenewableEnergyDevice(_base._PhHVACBase):
     def from_dict(cls, _input_dict):
         # type: (Dict) -> PhRenewableEnergyDevice
         raise NotImplementedError("Error: from_dict() called on BaseClass.")
-
-    def __lt__(self, other):
-        # type: (PhRenewableEnergyDevice) -> bool
-        return self.identifier < other.identifier
 
     def move(self, moving_vec3D):
         """Move the device's elements along a vector.
@@ -192,58 +172,6 @@ class PhRenewableEnergyDevice(_base._PhHVACBase):
         # type: () -> PhPhotovoltaicDevice
         raise NotImplementedError("Error: duplicate() called on BaseClass.")
 
-    @property
-    def is_read_only(self):
-        # type: () -> bool
-        """True for a device held by HB Rooms. duplicate() returns an editable copy."""
-        return is_read_only(self)
-
-    def as_read_only(self):
-        # type: () -> PhRenewableEnergyDevice
-        """Return a read-only device that HB Rooms can share: this one if it already is, else a copy.
-
-        The copy keeps the identifier and shares nothing with this device, which stays editable.
-        """
-        if self.is_read_only:
-            return self
-        return make_read_only(deepcopy(self), READ_ONLY_MESSAGE)
-
-    def durable_dict(self):
-        # type: () -> Dict[str, Any]
-        """The device's dict: what identity compares."""
-        return self.to_dict()
-
-    def has_same_configuration(self, other):
-        # type: (PhRenewableEnergyDevice) -> bool
-        """True if the two devices are the same installation: same type, identifier and settings."""
-        if self is other:
-            return True
-        return type(self) is type(other) and self.durable_dict() == other.durable_dict()
-
-    def prefixed(self, prefix):
-        # type: (str) -> PhRenewableEnergyDevice
-        """Return a new physical installation copied from this one, its identifier derived from the prefix.
-
-        HB Rooms copied with the same prefix derive the same identifier, so a device shared
-        before the copy stays shared after it. A blank prefix returns this device: the copy
-        is the same installation (a design option, or a label).
-
-        Arguments:
-        ----------
-            * prefix (str): The Honeybee prefix of the copied HB Rooms.
-
-        Returns:
-        --------
-            * PhRenewableEnergyDevice: The new, editable device, or this one for a blank prefix.
-        """
-        if not isinstance(prefix, _TEXT):
-            raise TypeError("Expected a text prefix for a Renewable Energy Device. Got: {!r}.".format(prefix))
-        if not prefix.strip():
-            return self
-        new_obj = self.duplicate()
-        new_obj.identifier = derived_id("renewable_device", prefix, self.identifier)
-        return new_obj
-
 
 # -----------------------------------------------------------------------------
 # Renewable Energy Device Types
@@ -327,33 +255,10 @@ class PhPhotovoltaicDevice(PhRenewableEnergyDevice):
 # -----------------------------------------------------------------------------
 
 
-HELD_SET_MESSAGE = (
-    "An HB Room's renewable_devices is read-only: the HB Rooms an array serves share it. Use "
-    "ph_hvac.add_renewable_device(device) and ph_hvac.remove_renewable_device(device) instead."
-)
+class HeldRenewableDevices(_shared_systems.HeldDevices):
+    """The read-only set of Renewable Energy Devices an HB Room holds."""
 
-
-def _refuse_held_set_change(self, *args, **kwargs):
-    raise ReadOnlyError(HELD_SET_MESSAGE)
-
-
-class HeldRenewableDevices(frozenset):
-    """The read-only set of Renewable Energy Devices an HB Room holds. Changing it names the methods to use."""
-
-    add = remove = discard = clear = pop = update = _refuse_held_set_change
-    difference_update = intersection_update = symmetric_difference_update = _refuse_held_set_change
-
-
-def check_renewable_device_identifier(_device):
-    # type: (PhRenewableEnergyDevice) -> None
-    """Raise if the object is not a Renewable Energy Device, or its identifier is not nonblank text (or a UUID)."""
-    _shared_systems.check_system_identifier(_device, PhRenewableEnergyDevice, "Renewable Energy Device")
-
-
-def _no_children(_device, _source_name):
-    # type: (PhRenewableEnergyDevice, str) -> None
-    """A Renewable Energy Device holds no child objects."""
-    return None
+    DEVICE_CLASS = PhRenewableEnergyDevice
 
 
 def distinct_renewable_devices(_sources):
@@ -373,7 +278,7 @@ def distinct_renewable_devices(_sources):
     --------
         * List[PhRenewableEnergyDevice]: The distinct devices.
     """
-    return _shared_systems.distinct_systems(_sources, PhRenewableEnergyDevice, "Renewable Energy Device", _no_children)
+    return _shared_systems.distinct_devices(_sources, PhRenewableEnergyDevice)
 
 
 class PhRenewableEnergyDeviceBuilder(object):

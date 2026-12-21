@@ -3,15 +3,15 @@
 
 """Honeybee-PH-HVAC-Equipment: Aux. Energy Supportive Devices."""
 
-from copy import copy
+from copy import deepcopy
 
 try:
-    from typing import Any, Dict
+    from typing import Any, Dict, Iterable, List, Optional, Tuple
 except ImportError:
     pass  # IronPython 2.7
 
 try:
-    from honeybee_phhvac import _base
+    from honeybee_phhvac import _shared_systems
 except ImportError as e:
     raise ImportError("\nFailed to import honeybee_phhvac:\n\t{}".format(e))
 
@@ -41,7 +41,7 @@ def default_ihg_usage_profile(device_type):
     return _DEFAULT_IHG_USAGE_PROFILE_BY_DEVICE_TYPE.get(device_type, IHG_USAGE_PROFILE_ALL_YEAR)
 
 
-class PhSupportiveDevice(_base._PhHVACBase):
+class PhSupportiveDevice(_shared_systems.SharedDevice):
     """Auxiliary energy supportive device for Passive House HVAC systems.
 
     Attributes:
@@ -54,6 +54,9 @@ class PhSupportiveDevice(_base._PhHVACBase):
         ihg_utilization_factor (float): Fraction of energy that becomes internal heat gain inside the envelope (0.0-1.0).
         ihg_usage_profile (int): PHPP season/block the device's IHG lands in (1=all-year, 2=winter, 3=summer, 4=none/DHW).
     """
+
+    KIND = "Supportive Device"
+    NOUN = "supportive_device"
 
     def __init__(self):
         # type: () -> None
@@ -137,10 +140,6 @@ class PhSupportiveDevice(_base._PhHVACBase):
         new_obj.check_dict_type(_input_dict)
         new_obj.base_attrs_from_dict(_input_dict)
         return new_obj
-
-    def __lt__(self, other):
-        # type: (PhSupportiveDevice) -> bool
-        return self.identifier < other.identifier
 
     def __str__(self):
         return "{}(display_name={!r}, device_type={!r}, quantity={!r})".format(
@@ -238,7 +237,7 @@ class PhSupportiveDevice(_base._PhHVACBase):
         obj = PhSupportiveDevice()
         obj.identifier = self.identifier
         obj.display_name = self.display_name
-        obj.user_data = copy(self.user_data)
+        obj.user_data = deepcopy(self.user_data)  # -- Shares nothing with a read-only source
         obj.device_type = self.device_type
         obj.quantity = self.quantity
         obj.in_conditioned_space = self.in_conditioned_space
@@ -247,3 +246,29 @@ class PhSupportiveDevice(_base._PhHVACBase):
         obj.ihg_utilization_factor = self.ihg_utilization_factor
         obj.ihg_usage_profile = self.ihg_usage_profile
         return obj
+
+
+class HeldSupportiveDevices(_shared_systems.HeldDevices):
+    """The read-only set of Supportive Devices an HB Room holds."""
+
+    DEVICE_CLASS = PhSupportiveDevice
+
+
+def distinct_supportive_devices(_sources):
+    # type: (Iterable[Tuple[str, Optional[PhSupportiveDevice]]]) -> List[PhSupportiveDevice]
+    """Return one Supportive Device per identifier, in the order the sources first use them.
+
+    The same identifier on several HB Rooms is one installation (of its 'quantity' of units)
+    serving all of them. Raise ValueError if two different devices share an identifier,
+    before either is chosen. Equal devices under different identifiers stay separate.
+
+    Arguments:
+    ----------
+        * _sources (Iterable[Tuple[str, Optional[PhSupportiveDevice]]]): Each source's
+            name (for messages, such as an HB Room's display name) with its device.
+
+    Returns:
+    --------
+        * List[PhSupportiveDevice]: The distinct devices.
+    """
+    return _shared_systems.distinct_devices(_sources, PhSupportiveDevice)

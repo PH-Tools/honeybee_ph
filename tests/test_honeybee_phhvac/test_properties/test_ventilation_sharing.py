@@ -261,6 +261,7 @@ def test_v2_writes_each_system_once_and_links_every_hb_room():
         "ventilation_systems",
         "hot_water_systems",
         "renewable_devices",
+        "supportive_devices",
     }
 
 
