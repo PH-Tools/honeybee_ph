@@ -1,9 +1,9 @@
 # 09 · Heating Systems
 
 DATE: 2026-12-20
-STATUS: Scoped
+STATUS: In progress
 AUTHOR: Codex with Ed May
-ISSUE: To file before phase 09 starts · [required procedure](../ISSUES.md)
+ISSUE: [#221](https://github.com/PH-Tools/honeybee_ph/issues/221) · [required procedure](../ISSUES.md)
 
 [Tracker](../STATUS.md) · [Common gates and evidence record](../PLAN.md#repeat-for-each-numbered-entity) · [API migration](../RELEASE.md#deprecation-contract-for-every-entity)
 
