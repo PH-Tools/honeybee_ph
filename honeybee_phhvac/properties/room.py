@@ -205,9 +205,7 @@ class RoomPhHvacProperties(object):
             self._hot_water_system = None
             return
         # -- Checked here too, so a standalone HB Room never saves a system its file would truncate.
-        hot_water_system.check_hot_water_system_identifier(_hot_water_system)
-        if not _hot_water_system.is_read_only:  # -- A held system was checked when it was frozen
-            hot_water_system.check_hot_water_system(_hot_water_system, "HB Room '{}'".format(self._host_name()))
+        hot_water_system.check_hot_water_system(_hot_water_system, "HB Room '{}'".format(self._host_name()))
         self._hot_water_system = _hot_water_system.as_read_only()
 
     def _host_name(self):

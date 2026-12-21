@@ -59,13 +59,13 @@ def distinct_systems(_sources, _system_class, _kind, _check_children):
     """
     found = {}  # type: Dict[str, Tuple[Any, str]]
     order = []  # type: List[str]
-    checked = set()  # type: set
+    checked = []  # type: List[Any] # -- Held, so a generated copy's id is never reused while we run
     for source_name, system in _sources:
         if system is None:
             continue
         check_system_identifier(system, _system_class, _kind)
-        if id(system) not in checked:  # -- A shared object is checked once
-            checked.add(id(system))
+        if not any(system is c for c in checked):  # -- A shared object is checked once
+            checked.append(system)
             _check_children(system, source_name)
         first = found.get(system.identifier)
         if first is None:

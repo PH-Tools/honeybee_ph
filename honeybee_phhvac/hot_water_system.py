@@ -4,6 +4,7 @@
 """Honeybee-PH-HVAC: Hot Water System."""
 
 from copy import deepcopy
+from math import fsum
 from uuid import uuid4
 
 try:
@@ -135,7 +136,7 @@ class PhHotWaterSystem(Freezable):
     def total_recirc_pipe_length(self):
         # type: () -> float
         """Returns the total length of all recirculation piping."""
-        return sum(_.length for _ in self._recirc_piping.values())
+        return fsum(_.length for _ in self._recirc_piping.values())  # -- Exact: the same in any pipe order
 
     @property
     def recirc_temp(self):
@@ -143,7 +144,7 @@ class PhHotWaterSystem(Freezable):
         """Return the length weighted average of recirculation piping temperatures"""
         if not self._recirc_piping or self.total_recirc_pipe_length == 0:
             return 60.0
-        return sum([v.water_temp_c * v.length for v in self._recirc_piping.values()]) / self.total_recirc_pipe_length
+        return fsum([v.water_temp_c * v.length for v in self._recirc_piping.values()]) / self.total_recirc_pipe_length
 
     @property
     def recirc_hours(self):
@@ -154,7 +155,7 @@ class PhHotWaterSystem(Freezable):
         # -- Rounded, not truncated: a float sum of 24 h pipes can come to 23.999...
         return int(
             round(
-                sum([v.daily_period * v.length for v in self._recirc_piping.values()]) / self.total_recirc_pipe_length
+                fsum([v.daily_period * v.length for v in self._recirc_piping.values()]) / self.total_recirc_pipe_length
             )
         )
 
@@ -771,8 +772,9 @@ def _children(_system):
         yield "recirculation pipe", pipe, recirc
     for pipe in pipes + recirc:
         yield "pipe", pipe, []
-        for segment in pipe.segments:
-            yield "pipe segment", segment, []
+        segments = pipe.segments
+        for segment in segments:
+            yield "pipe segment", segment, segments
 
 
 def _check_children(_system, _source_name):

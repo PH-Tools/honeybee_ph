@@ -687,3 +687,48 @@ def test_three_hb_rooms_sharing_ventilation_and_hot_water_keep_one_definition_ea
     standalone = Room.from_dict(reloaded.rooms[2].to_dict())  # -- Complete standalone data
     assert standalone.properties.ph_hvac.hot_water_system.number_tap_points == 4
     assert standalone.properties.ph_hvac.ventilation_system.has_same_configuration(vent)
+
+
+# -----------------------------------------------------------------------------
+# -- Review round 3
+
+
+def test_a_read_only_system_is_still_checked_when_assigned():
+    with pytest.raises(ValueError, match="twice in one Trunk or Branch"):
+        _rooms("A")[0].properties.ph_hvac.set_hot_water_system(_repeat_first_fixture(_system()).as_read_only())
+
+
+def test_recirculation_hours_do_not_depend_on_pipe_order():
+    hours = []
+    for order in ((0.1, 0.2, 0.3), (0.3, 0.2, 0.1)):
+        system = PhHotWaterSystem()
+        for length in order:
+            pipe = _pipe(length)
+            pipe.segments[0].daily_period = 12.5
+            system.add_recirc_piping(pipe)
+        hours.append((system.recirc_hours, system.recirc_temp))
+
+    assert hours[0] == hours[1]
+
+
+def test_one_segment_twice_in_a_pipe_is_refused():
+    system = _system()
+    pipe = list(system.recirc_piping)[0]
+    (first,) = pipe.segments
+    extra = first.duplicate()
+    extra.identifier = "temporary"
+    pipe.add_segment(extra)
+    extra.identifier = first.identifier  # -- Renamed after it was stored: a file keeps one
+
+    with pytest.raises(ValueError, match="twice"):
+        distinct_hot_water_systems([("A", system)])
+
+
+def test_an_equal_replacement_never_hides_a_stored_childs_conflict():
+    system = _system()
+    trunk = list(system.distribution_piping)[0]
+    _repeat_first_fixture(system)
+    system.add_distribution_piping(trunk.duplicate())  # -- Serializes equal; the stored Trunk stays
+
+    with pytest.raises(ValueError, match="twice in one Trunk or Branch"):
+        distinct_hot_water_systems([("A", system)])

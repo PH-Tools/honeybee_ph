@@ -39,15 +39,17 @@ def insert_keyed(_store, _key, _child, _kind):
     # type: (Dict[str, Any], str, Any, str) -> None
     """Store a child under its key, refusing a different child already stored under it.
 
-    An equal child (the same pipe added twice) replaces the stored one. A different one
-    would silently overwrite it, so it is refused.
+    An equal child (the same pipe added twice) leaves the stored one in place, so a later
+    check still sees everything it holds. A different one would silently overwrite it, so it
+    is refused.
     """
     existing = _store.get(_key)
-    if existing is not None and existing is not _child and existing.to_dict() != _child.to_dict():
+    if existing is None:
+        _store[_key] = _child
+    elif existing is not _child and existing.to_dict() != _child.to_dict():
         raise ValueError(
             "Two different {} share the identifier {!r}. Give each its own identifier.".format(_kind, _key)
         )
-    _store[_key] = _child
 
 
 # -- Piping  Enums ------------------------------------------------------------
