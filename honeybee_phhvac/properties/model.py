@@ -21,7 +21,11 @@ except ImportError as e:
 try:
     from honeybee_phhvac.heat_pumps import PhHeatPumpSystemBuilder
     from honeybee_phhvac.heating import PhHeatingSystemBuilder
-    from honeybee_phhvac.hot_water_system import PhHotWaterSystem, distinct_hot_water_systems
+    from honeybee_phhvac.hot_water_system import (
+        PhHotWaterSystem,
+        distinct_hot_water_systems,
+        merge_v1_hot_water_copies,
+    )
     from honeybee_phhvac.renewable_devices import PhRenewableEnergyDeviceBuilder
     from honeybee_phhvac.supportive_device import PhSupportiveDevice
     from honeybee_phhvac.ventilation import PhExhaustDeviceBuilder, PhVentilationSystem, distinct_ventilation_systems
@@ -48,14 +52,16 @@ except NameError:
 class _SharedSystemCategory(object):
     """How one kind of shared system (one per HB Room, at most) is stored in an HB Model dict."""
 
-    def __init__(self, kind, registry_key, link_key, inline_key, system_class, distinct):
-        # type: (str, str, str, str, type, Callable) -> None
+    def __init__(self, kind, registry_key, link_key, inline_key, system_class, distinct, merge_v1_copies=None):
+        # type: (str, str, str, str, type, Callable, Optional[Callable]) -> None
         self.kind = kind  # -- The name in messages, such as 'Hot Water System'
         self.registry_key = registry_key  # -- The Model's list of definitions (v2)
         self.link_key = link_key  # -- Each abridged HB Room's link (v2)
         self.inline_key = inline_key  # -- Each HB Room's embedded system (v1, and standalone HB Rooms)
         self.system_class = system_class
         self.distinct = distinct  # -- distinct_*_systems: refuses two different systems under one identifier
+        # -- Repairs a v1 defect that saved one installation under several identifiers, or None.
+        self.merge_v1_copies = merge_v1_copies
 
 
 VENTILATION_SYSTEMS = _SharedSystemCategory(
@@ -73,6 +79,7 @@ HOT_WATER_SYSTEMS = _SharedSystemCategory(
     "hot_water_system",
     PhHotWaterSystem,
     distinct_hot_water_systems,
+    merge_v1_hot_water_copies,
 )
 SHARED_SYSTEM_CATEGORIES = (VENTILATION_SYSTEMS, HOT_WATER_SYSTEMS)
 
@@ -271,9 +278,8 @@ class ModelPhHvacProperties(object):
         # type: (Dict[str, Any], List[Optional[Dict[str, Any]]]) -> List[Optional[PhHotWaterSystem]]
         """Return the Hot Water System of each HB Room in a Model 'ph_hvac' dict (see load_room_systems_from_dict).
 
-        A v1 file may hold one physical system under several identifiers (v1 gave each copied HB
-        Room a copy with a new identifier). Nothing in the file tells such a copy from a separate
-        installation with equal settings, so each identifier stays one system.
+        A v1 file may hold one installation under several identifiers: v1 gave each copied HB
+        Room a copy with a new identifier (see merge_v1_hot_water_copies).
         """
         return cls.load_room_systems_from_dict(HOT_WATER_SYSTEMS, hvac_dict, room_hvac_dicts)
 
@@ -337,7 +343,7 @@ class ModelPhHvacProperties(object):
             (VENTILATION_SYSTEMS, rm_ventilation_systems),
             (HOT_WATER_SYSTEMS, rm_hot_water_systems),
         ):
-            mechanical_systems[category.registry_key] = dict((s.identifier, s) for s in rm_systems if s)
+            mechanical_systems[category.registry_key] = _systems_by_room_key(category, room_ph_dicts, rm_systems)
 
         # -------------------------------------------------------------------------------
         # -- Pass the Mechanical Devices to the Rooms
@@ -386,6 +392,22 @@ def _registry_version(hvac_dict):
     return version
 
 
+def _systems_by_room_key(category, room_hvac_dicts, rm_systems):
+    # type: (_SharedSystemCategory, List[Optional[Dict[str, Any]]], List[Optional[Any]]) -> Dict[str, Any]
+    """Map the identifier each HB Room dict names (its link, or its v1 embedded copy's) to its loaded system.
+
+    A merged v1 copy (see merge_v1_hot_water_copies) is reached by the identifier its HB Room still names.
+    """
+    by_key = {}  # type: Dict[str, Any]
+    for rm_dict, system in zip(room_hvac_dicts, rm_systems):
+        if system is None:
+            continue
+        rm_dict = rm_dict or {}
+        key = rm_dict.get(category.link_key) or (rm_dict.get(category.inline_key) or {}).get("identifier")
+        by_key[key or system.identifier] = system
+    return by_key
+
+
 def _v1_systems(category, room_hvac_dicts):
     # type: (_SharedSystemCategory, List[Optional[Dict[str, Any]]]) -> List[Optional[Any]]
     """Read the full system each v1 HB Room embeds. Copies of one identifier must agree, once loaded."""
@@ -401,6 +423,8 @@ def _v1_systems(category, room_hvac_dicts):
         systems.append(system)
         sources.append(("HB Room {} in the file".format(i), system))
     category.distinct(sources)  # -- Refuses different copies under one identifier
+    if category.merge_v1_copies is not None:
+        systems = category.merge_v1_copies(systems)
     return systems
 
 

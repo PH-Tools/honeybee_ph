@@ -441,16 +441,34 @@ def test_v1_embedded_copies_load_as_one_shared_system():
     assert _hw(rooms[0]) is _hw(rooms[1]) and _hw(rooms[0]).is_read_only
 
 
-def test_v1_systems_under_different_identifiers_stay_separate_installations():
-    # -- v1 gave a copied HB Room a new system identifier. Nothing in the file tells such a copy
-    # -- from a second installation with equal settings, so each identifier is one system.
+def test_v1_copies_listing_the_same_pipes_under_new_identifiers_load_as_one_system():
+    # -- v1 gave a copied HB Room a new system identifier and the same pipes. A pipe belongs to
+    # -- one system, so equal systems listing the same pipes are one installation.
     data = _as_v1(_v2_data())
-    data["rooms"][1]["properties"]["ph_hvac"]["hot_water_system"]["identifier"] = "second-installation"
+    copied = data["rooms"][1]["properties"]["ph_hvac"]["hot_water_system"]
+    copied["identifier"] = "minted-by-v1-room-duplicate"
+    copied["id_num"] = 3
+
+    model = Model.from_dict(data)
+
+    assert _hw(model.rooms[0]) is _hw(model.rooms[1])
+    assert _taps(model) == 4
+    assert len(_hvac(_json(model))["hot_water_systems"]) == 1
+
+
+def test_v1_systems_without_pipes_under_different_identifiers_stay_separate():
+    # -- A plant and tap count copied to each dwelling may be one installation each.
+    plant = _system()
+    plant.clear_distribution_piping()
+    plant.clear_recirc_piping()
+    plant.number_tap_points = 2
+    data = _as_v1(_json(_model(plant, "AB")))
+    data["rooms"][1]["properties"]["ph_hvac"]["hot_water_system"]["identifier"] = "second-dwelling"
 
     model = Model.from_dict(data)
 
     assert _hw(model.rooms[0]) is not _hw(model.rooms[1])
-    assert _taps(model) == 8
+    assert _taps(model) == 4
 
 
 def test_a_registry_2_file_written_before_hot_water_moved_still_reads_embedded_systems():

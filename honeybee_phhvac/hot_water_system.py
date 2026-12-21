@@ -148,11 +148,14 @@ class PhHotWaterSystem(Freezable):
     @property
     def recirc_hours(self):
         # type: () -> int
-        """Return the length-weighted average of recirculation piping hours."""
+        """Return the length-weighted average of recirculation piping hours, to the nearest hour."""
         if not self._recirc_piping or self.total_recirc_pipe_length == 0:
             return 24
+        # -- Rounded, not truncated: a float sum of 24 h pipes can come to 23.999...
         return int(
-            sum([v.daily_period * v.length for v in self._recirc_piping.values()]) / self.total_recirc_pipe_length
+            round(
+                sum([v.daily_period * v.length for v in self._recirc_piping.values()]) / self.total_recirc_pipe_length
+            )
         )
 
     @property
@@ -799,3 +802,47 @@ def _check_children(_system, _source_name):
                 _system.display_name, _source_name, ", ".join(sorted(repeated))
             )
         )
+
+
+def _pipe_identifiers(_system):
+    # type: (PhHotWaterSystem) -> set
+    """The identifiers of the system's Trunks and recirculation pipes."""
+    return set(t.identifier for t in _system.distribution_piping) | set(p.identifier for p in _system.recirc_piping)
+
+
+def merge_v1_hot_water_copies(_systems):
+    # type: (List[Optional[PhHotWaterSystem]]) -> List[Optional[PhHotWaterSystem]]
+    """Load v1 copies of one installation saved under several identifiers as the first of them.
+
+    v1 gave every copied HB Room (Room.duplicate, Model.duplicate and the components built
+    on them) a copy of its Hot Water System with a new identifier and the same pipes. A pipe
+    belongs to one system, so systems that list the same Trunk or recirculation pipe and are
+    equal in all but their identifier are one installation. Systems without pipes stay
+    separate: a plant and tap count copied to each dwelling may be one installation each.
+
+    Arguments:
+    ----------
+        * _systems (List[Optional[PhHotWaterSystem]]): Each v1 HB Room's system, or None.
+
+    Returns:
+    --------
+        * List[Optional[PhHotWaterSystem]]: The same list, each copy replaced by its first.
+    """
+    firsts = []  # type: List[Tuple[Dict[str, Any], PhHotWaterSystem]]
+    replacement = {}  # type: Dict[str, PhHotWaterSystem]
+    for system in _systems:
+        if system is None or system.identifier in replacement:
+            continue
+        replacement[system.identifier] = system
+        pipes = _pipe_identifiers(system)
+        if not pipes:
+            continue
+        content = system.durable_dict()
+        content.pop("identifier", None)
+        for first_content, first in firsts:
+            if pipes & _pipe_identifiers(first) and first_content == content:
+                replacement[system.identifier] = first
+                break
+        else:
+            firsts.append((content, system))
+    return [replacement[s.identifier] if s is not None else None for s in _systems]
