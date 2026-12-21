@@ -218,19 +218,28 @@ def test_all_ten_categories_load_from_a_v1_file(ten_categories):
     assert _json(loaded) == data
 
 
-@pytest.mark.parametrize("removed", [["ph"], ["ph_hvac"], ["ph", "ph_hvac"]])
-def test_a_file_without_an_extension_keeps_the_other_one(ten_categories, removed):
-    """As written by a host where that extension is not installed, or left out with 'included_prop'."""
-    data = _json(ten_categories)
-    for properties in [data["properties"]] + [room["properties"] for room in data["rooms"]]:
-        for extension in removed:
-            del properties[extension]
+@pytest.mark.parametrize("kept", [["ph"], ["ph_hvac"], []])
+def test_a_file_without_an_extension_keeps_the_other_one(ten_categories, kept):
+    """As written by a host without that extension, or by one that left it out with 'included_prop'."""
+    source = [room.properties for room in ten_categories.rooms]
+    data = json.loads(json.dumps(ten_categories.to_dict(included_prop=["energy"] + kept)))
+    assert {"ph", "ph_hvac"} & set(data["properties"]) == set(kept)
 
-    loaded = Model.from_dict(data)
-    a, b, _ = [room.properties for room in loaded.rooms]
-    assert len(loaded.rooms) == 3
-    assert (len(b.ph.thermal_bridges), len(b.ph.ph_foundations)) == ((0, 0) if "ph" in removed else (2, 1))
+    rooms = [room.properties for room in Model.from_dict(data).rooms]
+    a, b, c = [room.ph for room in rooms]
+    if "ph" in kept:
+        assert a.ph_bldg_segment is b.ph_bldg_segment is c.ph_bldg_segment
+        assert a.ph_bldg_segment.identifier == source[0].ph.ph_bldg_segment.identifier
+        assert [sorted(p.thermal_bridges) for p in (a, b, c)] == [sorted(p.ph.thermal_bridges) for p in source]
+        assert a.thermal_bridges is c.thermal_bridges
+        assert [[f.identifier for f in p.ph_foundations] for p in (a, b, c)] == [[], ["slab"], []]
+    else:  # -- No Building Segment in the file: each HB Room keeps its own default one, as in v1
+        assert len({p.ph_bldg_segment.identifier for p in (a, b, c)}) == 3
+        assert all(len(p.thermal_bridges) == 0 and p.ph_foundations == [] for p in (a, b, c))
     for category in SHARED_SYSTEM_CATEGORIES:
-        assert len(_held(loaded.rooms[1], category)) == (0 if "ph_hvac" in removed else 1), category.kind
-    if "ph" in removed:  # -- No Building Segment in the file: each HB Room keeps its own default one, as in v1
-        assert a.ph.ph_bldg_segment.identifier != b.ph.ph_bldg_segment.identifier
+        held = [_held(room.host, category) for room in rooms]
+        if "ph_hvac" in kept:
+            assert held[0][0] is held[1][0] and held[2] == [], category.kind
+            assert held[0][0].identifier == _held(source[0].host, category)[0].identifier
+        else:
+            assert held == [[], [], []], category.kind
