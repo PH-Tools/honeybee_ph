@@ -3,9 +3,13 @@
 DATE: 2026-12-20
 STATUS: Scoped
 AUTHOR: Codex with Ed May
-ISSUE: [HB #75](https://github.com/PH-Tools/honeybee_ph/issues/75)
+ISSUE: To file before phase 04 starts · [required procedure](../ISSUES.md)
 
 [Tracker](../STATUS.md) · [Common gates and evidence record](../PLAN.md#repeat-for-each-numbered-entity) · [API migration](../RELEASE.md#deprecation-contract-for-every-entity)
+
+**Before starting.** File a new phase 04 GitHub issue, link the umbrella, phase 03 and the source issues below, then record its URL above and in the [tracker](../STATUS.md). Add the reciprocal links before starting technical work.
+
+**Why this phase matters.** [HB #113](https://github.com/PH-Tools/honeybee_ph/issues/113) records the decision to retain one system per HB Room. [GH #43](https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/43) shows the risk of losing a ventilation assignment during a Room merge. [PHX #207](https://github.com/PH-Tools/PHX/issues/207) covers systems on Rooms with no PH Spaces. Preserve all three constraints in the [HB #75](https://github.com/PH-Tools/honeybee_ph/issues/75) collector.
 
 **Goal.** Preserve the service graph. An HB Room may have zero or one Ventilation System. Its PH Spaces resolve that service through their host. The system, selected Ventilator, ducts and target numeric device reference have different meanings.
 

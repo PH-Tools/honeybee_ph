@@ -3,9 +3,13 @@
 DATE: 2026-12-20
 STATUS: Scoped
 AUTHOR: Codex with Ed May
-ISSUE: none (Foundation coverage belongs to the coordinated refactor, with no separate intake yet)
+ISSUE: To file before phase 03 starts · [required procedure](../ISSUES.md)
 
 [Tracker](../STATUS.md) · [Common gates and evidence record](../PLAN.md#repeat-for-each-numbered-entity) · [API migration](../RELEASE.md#deprecation-contract-for-every-entity)
+
+**Before starting.** File a new phase 03 GitHub issue, link the umbrella, phase 02 and the source issues below, then record its URL above and in the [tracker](../STATUS.md). Add the reciprocal links before starting technical work.
+
+**Why this phase matters.** [HB #182](https://github.com/PH-Tools/honeybee_ph/issues/182) and [HB #186](https://github.com/PH-Tools/honeybee_ph/issues/186) document Foundation metadata aliasing on duplicate and deserialization respectively. [GH #82](https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/82) illustrates a related loss of explicit zero at creation. Check zero against absence before blaming the reader.
 
 **Goal.** A Foundation represents a ground interface. It may derive from several floor surfaces while traveling on a single HB Room. Preserve the supplying links independently of the geometry inputs.
 

@@ -3,9 +3,13 @@
 DATE: 2026-12-20
 STATUS: Scoped
 AUTHOR: Codex with Ed May
-ISSUE: [HB #75](https://github.com/PH-Tools/honeybee_ph/issues/75)
+ISSUE: To file before phase 05 starts · [required procedure](../ISSUES.md)
 
 [Tracker](../STATUS.md) · [Common gates and evidence record](../PLAN.md#repeat-for-each-numbered-entity) · [API migration](../RELEASE.md#deprecation-contract-for-every-entity)
+
+**Before starting.** File a new phase 05 GitHub issue, link the umbrella, phase 04 and the source issues below, then record its URL above and in the [tracker](../STATUS.md). Add the reciprocal links before starting technical work.
+
+**Why this phase matters.** [PHX #208](https://github.com/PH-Tools/PHX/issues/208) describes last-system-wins tap counting. [PHX #203](https://github.com/PH-Tools/PHX/issues/203) and [GH #53](https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/53) concern missing systems or tanks on Rooms without PH Spaces. [HB #135](https://github.com/PH-Tools/honeybee_ph/issues/135), [GH #106](https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/106) and [PHX #188](https://github.com/PH-Tools/PHX/issues/188) trace the piping method through all three layers. Verify the currently supported method and separate any requested component expansion.
 
 **Goal.** Keep four taps on one shared Hot Water System through all copy paths. Distinct physical systems with equal settings can each contribute four. Preserve separate assignments to the Honeybee-Energy service hot water model.
 

@@ -3,9 +3,13 @@
 DATE: 2026-12-20
 STATUS: Scoped
 AUTHOR: Codex with Ed May
-ISSUE: [HB #75](https://github.com/PH-Tools/honeybee_ph/issues/75)
+ISSUE: To file before phase 10 starts · [required procedure](../ISSUES.md)
 
 [Tracker](../STATUS.md) · [Common gates and evidence record](../PLAN.md#repeat-for-each-numbered-entity) · [API migration](../RELEASE.md#deprecation-contract-for-every-entity)
+
+**Before starting.** File a new phase 10 GitHub issue, link the umbrella, phase 09 and the source issues below, then record its URL above and in the [tracker](../STATUS.md). Add the reciprocal links before starting technical work.
+
+**Why this phase matters.** [PHX #207](https://github.com/PH-Tools/PHX/issues/207) covers missing Heat Pump assignments. [PHX #106](https://github.com/PH-Tools/PHX/issues/106) and [PHX #235](https://github.com/PH-Tools/PHX/issues/235) illustrate how splitting a large cooling system can break identity or change dehumidification. Check a supported split at the actual WUFI boundary alongside the [HB #75](https://github.com/PH-Tools/honeybee_ph/issues/75) serialization tests.
 
 **Goal.** One Heat Pump System may supply heating and cooling. The system, its performance data, enabled Cooling Params and uses must survive as a coherent graph. Complete the seven-category HVAC read and write path here.
 

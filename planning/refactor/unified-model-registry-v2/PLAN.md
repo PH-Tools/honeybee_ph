@@ -9,6 +9,10 @@ Use the [tracker](STATUS.md) to select the first unfinished row. Carry one entit
 
 ## 00 Prepare three isolated checkouts
 
+**Phase 00 issue** · To file. Create the umbrella and a separate new phase 00 issue using the [issue checklist](ISSUES.md). Record the URLs here and in the tracker before setup.
+
+Read [GH #118](https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/118) for the failing subset operation, [HB #75](https://github.com/PH-Tools/honeybee_ph/issues/75) for the seven shared HVAC categories, and [PHX #266](https://github.com/PH-Tools/PHX/issues/266) for an identity error that survives a successful read. Freeze examples of all three before changing dependencies.
+
 1. Read each repository's local instructions, the glossary and the [prototype handoff](REFERENCE.md). Check its issues, main, outstanding PRs, active release runs and relevant installed versions. Document differences from the reviewed revisions. Preserve any other work in progress.
 2. Reproduce the small v1 failure and the matching pilot success in separate processes. Record the three base SHAs and three reference SHAs. Keep a frozen v1 reader, representative v1 files, known failing cases and unmodified saved definitions. Never let the candidate silently replace the baseline environment.
 3. Create **one new long-lived feature branch and worktree in each repo** from updated main. Suggested branch `codex/shared-collections-v2` in each. For example, from the parent of three clean repositories, with `V2_ROOT` set to a fresh directory outside them:
@@ -26,6 +30,8 @@ done
 6. Prove that CI can test matched candidate wheels **before** the first production PR. The existing consumer checks can select main or PyPI independently. Preserve old-reader tests as a separate explicit combination. Prepare the [release interlock](RELEASE.md) before any product merge.
 
 ## Repeat for each numbered entity
+
+**Issue gate.** Before step 1 open a new [phase issue](ISSUES.md). Link it to the umbrella, predecessor, relevant reports and any companion issues. Add reciprocal links and update the tracker and phase brief. Resume the same ticket for the rest of that phase.
 
 | Step | Work required in the active phase | Evidence to preserve |
 |---|---|---|
@@ -52,7 +58,7 @@ Inside each phase test old reader, new reader and converter combinations deliber
 Copy this outline into the phase brief as work proceeds. Link raw public fixtures and sanitized outputs or a private manifest entry.
 
 ```text
-Date / phase / state / related issues
+Date / phase / state / phase issue / parent / previous and next / related issues
 HB, GH, PHX base and candidate commits / PRs
 Interpreter, package origins, installed scripts and versions
 Inputs and frozen baseline / expected intentional change
@@ -74,6 +80,10 @@ The implementation belongs in the three tracked repositories. Include the follow
 | PH-Navigator, OpenPH and external scripts | Verify extraction and display for two equal names with different IDs, one central system and repeated links. Confirm tap and device totals. Never use name equality as proof of shared identity. |
 
 ## 11 Complete Model acceptance
+
+**Phase 11 issue** · To file. [Create a new issue](ISSUES.md) before integrated testing. Link the parent, phase 10, all ten implementation results and related reports. Record the reciprocal URLs here and in the tracker.
+
+Replay [GH #118](https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/118), the complete [HB #75](https://github.com/PH-Tools/honeybee_ph/issues/75) acceptance criteria and the repeated-import and destructive-merge examples in [PHX #266](https://github.com/PH-Tools/PHX/issues/266), [PHX #267](https://github.com/PH-Tools/PHX/issues/267) and [PHX #259](https://github.com/PH-Tools/PHX/issues/259) through the matched candidate. A fixed ticket is a regression case, not proof of this build.
 
 Run all entities together after a clean install. Reproduce the original project-data tap change, mixed ventilation copy, PV identity loss and collection collisions against frozen input. Prove the corrected results in WUFI XML, METr JSON and applicable PHPP replay or other target. Include missing extensions and the bare Honeybee path. Confirm quantities, fRsi, system and child IDs, source-to-target references, allocations and warnings, including unchanged loads and occupancy. Check v1 templates and saved definitions without replacements or rewiring. Measure the large case again. Rehearse failure and recovery.
 

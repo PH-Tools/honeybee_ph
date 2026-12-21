@@ -5,28 +5,30 @@ STATUS: Scoped
 AUTHOR: Codex with Ed May
 ISSUE: [Honeybee-PH #75](https://github.com/PH-Tools/honeybee_ph/issues/75) (related HVAC scope)
 
-**Next work is 00, baseline and branch setup.** The Thermal Bridge experiment is accepted as the pattern to develop. Its code lives on three [reference branches](REFERENCE.md). No production phase, version bump, release or merge has started. The table tracks production work independently of the pilot.
+**First action at kickoff.** Create the umbrella and the new phase 00 issue. Follow the [GitHub issue checklist and template](ISSUES.md) before beginning each phase. Link the parent, predecessor, related problem reports, plan and any companion issues in both directions. The phase issue column must contain a real URL before its row can start.
 
-| Order | Scope | State | Honeybee-PH | Grasshopper | PHX | Evidence required to advance |
-|---|---|---|---|---|---|---|
-| Pilot | [Thermal Bridge reference](PROTOTYPE.md) | Implemented on branch | `97606ca` | `a74a518` | `eaadec3` | [Native tests](NATIVE-REPLAY.md#physical-copies-with-native-hb-move) and [limits](REFERENCE.md) |
-| 00 | [Reproduce and prepare](PLAN.md#00-prepare-three-isolated-checkouts) | Scoped | — | — | — | Match the reference, freeze v1 and agree the first three-way test |
-| 01 | [Thermal Bridges](phases/01-thermal-bridges.md) | Scoped | — | — | — | 3 → 6 → 9 runs under physical copies |
-| 02 | [Building Segments and Certification](phases/02-building-segments.md) | Scoped | — | — | — | Case membership, Site and neighbor shading |
-| 03 | [Foundations](phases/03-foundations.md) | Scoped | — | — | — | Each ground interface once |
-| 04 | [Ventilation Systems](phases/04-ventilation.md) | Scoped | — | — | — | PH Space service, duct and device IDs |
-| 05 | [Hot Water Systems](phases/05-hot-water.md) | Scoped | — | — | — | Four taps stay four through project data |
-| 06 | [PV and renewables](phases/06-renewables.md) | Scoped | — | — | — | Two arrays, 1,600 kWh/yr |
-| 07 | [Supportive Devices](phases/07-supportive-devices.md) | Scoped | — | — | — | Consumption, gains and safe grouping |
-| 08 | [Exhaust Ventilators](phases/08-exhaust.md) | Scoped | — | — | — | Per-unit versus total flow |
-| 09 | [Heating Systems](phases/09-heating.md) | Scoped | — | — | — | Coverage and mechanical key collisions |
-| 10 | [Heat Pump Systems and cooling](phases/10-heat-pumps.md) | Scoped | — | — | — | Heating and cooling uses, COP and modes |
-| 11 | [Integrated candidate](PLAN.md#11-complete-model-acceptance) | Scoped | — | — | — | Combined fixtures, old canvases, clean installs, validation and target files |
-| 12 | [Coordinated release](RELEASE.md) | Scoped | — | — | — | Three reviewed heads, release rehearsal, migration guide and rollback evidence |
+**Umbrella issue** · To file at kickoff. **Next work is 00, baseline and branch setup.** The Thermal Bridge experiment is accepted as the pattern to develop. Its code lives on three [reference branches](REFERENCE.md). No production phase, version bump, release or merge has started. The table tracks production work independently of the pilot.
+
+| Order | Scope | Phase issue | State | Honeybee-PH | Grasshopper | PHX | Evidence required to advance |
+|---|---|---|---|---|---|---|---|
+| Pilot | [Thermal Bridge reference](PROTOTYPE.md) | Prior experiment | Implemented on branch | `97606ca` | `a74a518` | `eaadec3` | [Native tests](NATIVE-REPLAY.md#physical-copies-with-native-hb-move) and [limits](REFERENCE.md) |
+| 00 | [Reproduce and prepare](PLAN.md#00-prepare-three-isolated-checkouts) | To file | Scoped | — | — | — | Match the reference, freeze v1 and agree the first three-way test |
+| 01 | [Thermal Bridges](phases/01-thermal-bridges.md) | To file | Scoped | — | — | — | 3 → 6 → 9 runs under physical copies |
+| 02 | [Building Segments and Certification](phases/02-building-segments.md) | To file | Scoped | — | — | — | Case membership, Site and neighbor shading |
+| 03 | [Foundations](phases/03-foundations.md) | To file | Scoped | — | — | — | Each ground interface once |
+| 04 | [Ventilation Systems](phases/04-ventilation.md) | To file | Scoped | — | — | — | PH Space service, duct and device IDs |
+| 05 | [Hot Water Systems](phases/05-hot-water.md) | To file | Scoped | — | — | — | Four taps stay four through project data |
+| 06 | [PV and renewables](phases/06-renewables.md) | To file | Scoped | — | — | — | Two arrays, 1,600 kWh/yr |
+| 07 | [Supportive Devices](phases/07-supportive-devices.md) | To file | Scoped | — | — | — | Consumption, gains and safe grouping |
+| 08 | [Exhaust Ventilators](phases/08-exhaust.md) | To file | Scoped | — | — | — | Per-unit versus total flow |
+| 09 | [Heating Systems](phases/09-heating.md) | To file | Scoped | — | — | — | Coverage and mechanical key collisions |
+| 10 | [Heat Pump Systems and cooling](phases/10-heat-pumps.md) | To file | Scoped | — | — | — | Heating and cooling uses, COP and modes |
+| 11 | [Integrated candidate](PLAN.md#11-complete-model-acceptance) | To file | Scoped | — | — | — | Combined fixtures, old canvases, clean installs, validation and target files |
+| 12 | [Coordinated release](RELEASE.md) | To file | Scoped | — | — | — | Three reviewed heads, release rehearsal, migration guide and rollback evidence |
 
 ### Handoff rule
 
-Mark only one production row `In progress`. Replace each dash with the reviewed commit and test result, or an explanation and test proving that the layer already works unchanged. Link the evidence record from the last column. Use `In review` pending review, `Blocked` for an unmet dependency, and `Implemented on branch` for a verified phase. Carry the preceding phase tests forward. **No row authorizes merging a feature branch.** Record the three final PRs, merged commits, package versions, installer artifact and clean verification separately at release.
+For each phase replace `To file` with the new issue link. Record the next issue on its predecessor when it opens. Mark only one production row `In progress`. Replace each dash with the reviewed commit and test result, or an explanation and test proving that the layer already works unchanged. Link the evidence record from the last column. Use `In review` pending review, `Blocked` for an unmet dependency, and `Implemented on branch` for a verified phase. Carry the preceding phase tests forward. **No row authorizes merging a feature branch.** Record the three final PRs, merged commits, package versions, installer artifact and clean verification separately at release.
 
 | Working set | Honeybee-PH | Grasshopper | PHX |
 |---|---|---|---|
@@ -47,9 +49,11 @@ Mark only one production row `In progress`. Replace each dash with the reviewed 
 
 ## Issue map
 
+See the [phase-by-phase problem reports](ISSUES.md#problem-reports-and-regression-precedents) for the reason to reproduce each case. Keep these references distinct from the new phase issues.
+
 - [GH #118](https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/118) covers the post-gather Thermal Bridge conflict. [HB #75](https://github.com/PH-Tools/honeybee_ph/issues/75) covers seven HVAC categories, including shared identity after load. Those issues describe narrower acceptance criteria than this refactor. Track [#73](https://github.com/PH-Tools/honeybee_ph/issues/73) as historical segment evidence.
 - [PHX #266](https://github.com/PH-Tools/PHX/issues/266) covers PV identity. [PHX #267](https://github.com/PH-Tools/PHX/issues/267), [PHX #259](https://github.com/PH-Tools/PHX/issues/259) cover key collisions and destructive merging. Recheck open work before changing each path. Pair every PR with its actual issue scope. Do not close any issue on prototype evidence.
-- [PH-Composer #776](https://github.com/ph-composer/ph-composer-skp/issues/776) and [#318](https://github.com/ph-composer/ph-composer-skp/issues/318) are downstream checks. Keep client data out of the public record. Record an umbrella issue and missing companion issues here at implementation intake.
+- [PH-Composer #776](https://github.com/ph-composer/ph-composer-skp/issues/776) and [#318](https://github.com/ph-composer/ph-composer-skp/issues/318) are downstream checks. Keep client data out of the public record. Record relevant companion issues alongside the parent.
 
 ## Found outside this stage
 

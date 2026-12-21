@@ -3,9 +3,13 @@
 DATE: 2026-12-20
 STATUS: Scoped
 AUTHOR: Codex with Ed May
-ISSUE: [GH #118](https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/118)
+ISSUE: To file before phase 01 starts · [required procedure](../ISSUES.md)
 
 [Tracker](../STATUS.md) · [Common gates and evidence record](../PLAN.md#repeat-for-each-numbered-entity) · [API migration](../RELEASE.md#deprecation-contract-for-every-entity)
+
+**Before starting.** File a new phase 01 GitHub issue, link the umbrella, phase 00 and the source issues below, then record its URL above and in the [tracker](../STATUS.md). Add the reciprocal links before starting technical work.
+
+**Why this phase matters.** [GH #118](https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/118) documents how adding a run to just one branch produces two different segment dictionaries with the same ID. [HB #73](https://github.com/PH-Tools/honeybee_ph/issues/73) is the historical abridged segment loss. Protect the fix for that loss while separating run membership from configuration.
 
 **Goal.** Reproduce the [pilot](../REFERENCE.md) on current integration bases and harden it for users. This is the first production adaptation. The experiment alone does not meet the rollout gates.
 

@@ -3,9 +3,13 @@
 DATE: 2026-12-20
 STATUS: Scoped
 AUTHOR: Codex with Ed May
-ISSUE: [PHX #259](https://github.com/PH-Tools/PHX/issues/259), [PHX #267](https://github.com/PH-Tools/PHX/issues/267)
+ISSUE: To file before phase 07 starts · [required procedure](../ISSUES.md)
 
 [Tracker](../STATUS.md) · [Common gates and evidence record](../PLAN.md#repeat-for-each-numbered-entity) · [API migration](../RELEASE.md#deprecation-contract-for-every-entity)
+
+**Before starting.** File a new phase 07 GitHub issue, link the umbrella, phase 06 and the source issues below, then record its URL above and in the [tracker](../STATUS.md). Add the reciprocal links before starting technical work.
+
+**Why this phase matters.** [PHX #267](https://github.com/PH-Tools/PHX/issues/267) documents overwriting one type with another after grouping. [PHX #259](https://github.com/PH-Tools/PHX/issues/259) shows that a failed reduction can erase the input. [PHX #258](https://github.com/PH-Tools/PHX/issues/258) records the separate issue of identity during mechanical device addition. Require preservation on both success and failure.
 
 **Goal.** Separate duplicate references to a device from intentional aggregation of several devices. Preserve the load, operating hours and heat-gain profile of each physical unit.
 

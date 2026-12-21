@@ -3,9 +3,13 @@
 DATE: 2026-12-20
 STATUS: Scoped
 AUTHOR: Codex with Ed May
-ISSUE: [PHX #266](https://github.com/PH-Tools/PHX/issues/266)
+ISSUE: To file before phase 06 starts · [required procedure](../ISSUES.md)
 
 [Tracker](../STATUS.md) · [Common gates and evidence record](../PLAN.md#repeat-for-each-numbered-entity) · [API migration](../RELEASE.md#deprecation-contract-for-every-entity)
+
+**Before starting.** File a new phase 06 GitHub issue, link the umbrella, phase 05 and the source issues below, then record its URL above and in the [tracker](../STATUS.md). Add the reciprocal links before starting technical work.
+
+**Why this phase matters.** [PHX #266](https://github.com/PH-Tools/PHX/issues/266) identifies the source ID lost when building a PV device. [PHX #259](https://github.com/PH-Tools/PHX/issues/259) covers destructive collection merging. In addition to the [HB #75](https://github.com/PH-Tools/honeybee_ph/issues/75) wire change, assert repeat ingestion and failure recovery directly in PHX.
 
 **Goal.** One array assigned repeatedly stays one physical array. Equal-spec arrays with separate IDs remain independently reportable. A carrier identifies where a definition enters the graph. It does not determine generation credit.
 

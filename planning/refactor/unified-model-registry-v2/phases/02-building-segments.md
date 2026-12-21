@@ -3,9 +3,13 @@
 DATE: 2026-12-20
 STATUS: Scoped
 AUTHOR: Codex with Ed May
-ISSUE: [HB #73](https://github.com/PH-Tools/honeybee_ph/issues/73)
+ISSUE: To file before phase 02 starts · [required procedure](../ISSUES.md)
 
 [Tracker](../STATUS.md) · [Common gates and evidence record](../PLAN.md#repeat-for-each-numbered-entity) · [API migration](../RELEASE.md#deprecation-contract-for-every-entity)
+
+**Before starting.** File a new phase 02 GitHub issue, link the umbrella, phase 01 and the source issues below, then record its URL above and in the [tracker](../STATUS.md). Add the reciprocal links before starting technical work.
+
+**Why this phase matters.** [HB #177](https://github.com/PH-Tools/honeybee_ph/issues/177) describes duplicated segments with identical IDs. [HB #184](https://github.com/PH-Tools/honeybee_ph/issues/184) and [HB #161](https://github.com/PH-Tools/honeybee_ph/issues/161) record nested aliasing of factors, metadata and certification enums. [PHX #269](https://github.com/PH-Tools/PHX/issues/269) gives the downstream certification partition. Keep these regression cases distinct from deliberate creation of a new assessment.
 
 **Goal.** Protect shared Building Segment configuration while retaining real certification membership. One HB Room has one segment. Two unrelated default segments with equal values remain distinct.
 

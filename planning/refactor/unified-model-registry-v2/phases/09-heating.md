@@ -3,9 +3,13 @@
 DATE: 2026-12-20
 STATUS: Scoped
 AUTHOR: Codex with Ed May
-ISSUE: [HB #75](https://github.com/PH-Tools/honeybee_ph/issues/75)
+ISSUE: To file before phase 09 starts · [required procedure](../ISSUES.md)
 
 [Tracker](../STATUS.md) · [Common gates and evidence record](../PLAN.md#repeat-for-each-numbered-entity) · [API migration](../RELEASE.md#deprecation-contract-for-every-entity)
+
+**Before starting.** File a new phase 09 GitHub issue, link the umbrella, phase 08 and the source issues below, then record its URL above and in the [tracker](../STATUS.md). Add the reciprocal links before starting technical work.
+
+**Why this phase matters.** [HB #75](https://github.com/PH-Tools/honeybee_ph/issues/75) requires shared system references. [PHX #207](https://github.com/PH-Tools/PHX/issues/207) documents omitted heating when PH Spaces are absent. [PHX #258](https://github.com/PH-Tools/PHX/issues/258) gives a precedent for losing identity when devices combine. Also reproduce the [cross-category key collision](../EVIDENCE.md#focused-experiments) separately.
 
 **Goal.** Represent each physical heater once in scope while retaining every served Room. Repeated assignment of a shared system must not multiply its coverage.
 

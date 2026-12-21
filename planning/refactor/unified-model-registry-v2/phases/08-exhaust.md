@@ -3,9 +3,13 @@
 DATE: 2026-12-20
 STATUS: Scoped
 AUTHOR: Codex with Ed May
-ISSUE: [PHX #267](https://github.com/PH-Tools/PHX/issues/267)
+ISSUE: To file before phase 08 starts · [required procedure](../ISSUES.md)
 
 [Tracker](../STATUS.md) · [Common gates and evidence record](../PLAN.md#repeat-for-each-numbered-entity) · [API migration](../RELEASE.md#deprecation-contract-for-every-entity)
+
+**Before starting.** File a new phase 08 GitHub issue, link the umbrella, phase 07 and the source issues below, then record its URL above and in the [tracker](../STATUS.md). Add the reciprocal links before starting technical work.
+
+**Why this phase matters.** [PHX #177](https://github.com/PH-Tools/PHX/issues/177) and [PHX #172](https://github.com/PH-Tools/PHX/issues/172) describe lost quantity and incorrect Zone assignment. [PHX #224](https://github.com/PH-Tools/PHX/issues/224) raises the per-unit flow issue for grouped hoods and dryers. [PHX #267](https://github.com/PH-Tools/PHX/issues/267) covers collisions after grouping. A correct record count alone would miss several of these failures.
 
 **Goal.** Preserve local exhaust and its actual simulated Zone eligibility. A dryer or range hood remains distinct from a fresh-air Ventilation System and from a Supportive Device.
 

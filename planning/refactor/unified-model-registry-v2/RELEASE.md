@@ -5,6 +5,10 @@ STATUS: Scoped
 AUTHOR: Codex with Ed May
 ISSUE: [Honeybee-PH #75](https://github.com/PH-Tools/honeybee_ph/issues/75) (related HVAC scope)
 
+**Phase 12 issue** · To file. Before starting release execution, [create and link a new issue](ISSUES.md) for phase 12. Include the umbrella, phase 11, all three final PRs and the source reports. Record the reciprocal links here and in the tracker.
+
+Use [HB #73](https://github.com/PH-Tools/honeybee_ph/issues/73) and [HB #75](https://github.com/PH-Tools/honeybee_ph/issues/75) to explain why a valid-looking file can be incomplete. Verify [GH #118](https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/118) against saved scripts and [PHX #266](https://github.com/PH-Tools/PHX/issues/266) against the actual released converter before closing the rollout.
+
 **Recommend 2.0.0 across all three products.** [Semantic Versioning](https://semver.org/#spec-item-8) bases a major increment on incompatible public API changes. A new feature count is irrelevant. A compatible internal rewrite or deprecation on its own would not require a major release. Make the following compatibility boundaries explicit in each changelog.
 
 | Product | Breaking contract to document | What should still work |
