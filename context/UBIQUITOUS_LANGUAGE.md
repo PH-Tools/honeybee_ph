@@ -91,6 +91,7 @@ from how the modeler chose to split Rooms. See [decision 0002](decisions/0002-dw
 | **Install Type** | A named window-installation condition (`PhApertureInstallType`) carrying a psi-install value and a source note. | install condition, install detail, psi type |
 | **Psi-Install** | The linear thermal transmittance of the window-to-wall installation, assigned per aperture per edge and inheriting the Frame Element default when unassigned. | install psi, perimeter psi, install bridge |
 | **Thermal Bridge** | A linear heat-loss path with 3D geometry, a psi-value, an fRsi value, and a group type. | TB, junction, detail |
+| **Thermal Bridge Collection** | The immutable set of Thermal Bridges assigned to an HB Room (`room.properties.ph.thermal_bridges`), shareable by many HB Rooms. Its identifier is derived from its runs' identifiers. | TB list, TB dict, segment thermal bridges |
 | **Psi-value** | Linear thermal transmittance, W/mK. | psi, linear U-value |
 | **Chi-value** | Point thermal transmittance, W/K. | chi, point bridge |
 | **fRsi** | The temperature factor at the interior surface, used for the hygiene/condensation check. | f-factor, surface factor, temp factor |
@@ -163,7 +164,8 @@ from how the modeler chose to split Rooms. See [decision 0002](decisions/0002-dw
 
 - A **Room** hosts zero or more **Spaces**, exactly one **Building Segment** reference, and at most one **Ventilation System**.
 - A **Space** contains one or more **Space Volumes**; each Space Volume has one **Space Floor**; each Space Floor has one or more **Floor Segments**.
-- A **Building Segment** has exactly one **Site**, one **PHI Certification**, one **Phius Certification**, one **Setpoints**, and zero or more **Thermal Bridges**.
+- A **Building Segment** has exactly one **Site**, one **PHI Certification**, one **Phius Certification** and one **Setpoints**.
+- A **Room** has exactly one **Thermal Bridge Collection**, often shared with other Rooms. Building Segments hold no Thermal Bridges.
 - A **Site** has exactly one **Location** and one **Climate**; a **Climate** has zero or one **Provenance**.
 - A **Ventilation System** has exactly one **Ventilator** and zero or more **Duct Elements**; a Room may not have more than one Ventilation System ([decision 0001](decisions/0001-no-multiple-ventilation-systems-per-room.md)).
 - A **Dwelling** is shared by one or more **Rooms**; a single Room may represent several dwellings via `num_dwellings > 1`.

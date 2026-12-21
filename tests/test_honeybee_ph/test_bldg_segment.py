@@ -9,6 +9,7 @@ from honeybee_ph.bldg_segment import (
     PhSummerVentilationExtractSystemControl,
     PhVentilationSummerBypassMode,
     PhWindExposureType,
+    SegmentThermalBridgesRemovedError,
     SetPoints,
     SummerVentilation,
 )
@@ -228,18 +229,30 @@ def test_default_bdg_segment_round_trip():
     assert o2.to_dict() == o1.to_dict()
 
 
-def test_bdg_segment_round_trip_w_tbs():
+def test_bdg_segment_thermal_bridge_api_raises_with_replacement():
     o1 = BldgSegment()
-
-    # -- Add a new TB
     tb_geom = LineSegment3D.from_end_points(Point3D(0, 0, 0), Point3D(10, 0, 0))
     tb1 = PhThermalBridge(_identifier="test", _geometry=tb_geom)
-    o1.add_new_thermal_bridge(tb1)
 
-    d1 = o1.to_dict()
-    o2 = BldgSegment.from_dict(d1)
+    with pytest.raises(SegmentThermalBridgesRemovedError, match="room.properties.ph.thermal_bridges"):
+        o1.add_new_thermal_bridge(tb1)
+    with pytest.raises(SegmentThermalBridgesRemovedError, match="with_added"):
+        o1.thermal_bridges
+    with pytest.raises(SegmentThermalBridgesRemovedError):
+        o1.thermal_bridges = {}
+    # -- Not an AttributeError: CPython's hasattr() must not report a segment without runs.
+    with pytest.raises(SegmentThermalBridgesRemovedError):
+        hasattr(o1, "thermal_bridges")
 
-    assert o2.to_dict() == o1.to_dict()
+
+def test_bdg_segment_ignores_v1_thermal_bridges_and_stops_writing_them():
+    tb_geom = LineSegment3D.from_end_points(Point3D(0, 0, 0), Point3D(10, 0, 0))
+    v1 = BldgSegment().to_dict()
+    v1["thermal_bridges"] = {"test": PhThermalBridge(_identifier="test", _geometry=tb_geom).to_dict()}
+
+    o2 = BldgSegment.from_dict(v1)
+
+    assert "thermal_bridges" not in o2.to_dict()
 
 
 def test_bdg_segment_round_trip_w_user_data():
@@ -257,19 +270,6 @@ def test_bdg_segment_round_trip_w_user_data():
 
 def test_default_bdg_segment_duplicate():
     o1 = BldgSegment()
-    o2 = o1.duplicate()
-
-    assert o1.to_dict() == o2.to_dict()
-
-
-def test_bdg_segment_w_tbs_duplicate():
-    o1 = BldgSegment()
-
-    # -- Add a new TB
-    tb_geom = LineSegment3D.from_end_points(Point3D(0, 0, 0), Point3D(10, 0, 0))
-    tb1 = PhThermalBridge(_identifier="test", _geometry=tb_geom)
-    o1.add_new_thermal_bridge(tb1)
-
     o2 = o1.duplicate()
 
     assert o1.to_dict() == o2.to_dict()

@@ -54,11 +54,26 @@ jobs:
       - uses: actions/checkout@v6
         with:
           path: honeybee_ph
+      - name: Choose the Grasshopper branch
+        id: siblings
+        if: (github.base_ref || github.ref_name) == env.INTEGRATION_BRANCH
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+        run: |
+          # -- Prefer the sibling branch named like this PR's head (a phase branch), else the integration branch.
+          sibling_ref() {
+            if [ -n "$HEAD_REF" ] && git ls-remote --exit-code "https://github.com/PH-Tools/$1" "refs/heads/$HEAD_REF" > /dev/null; then
+              echo "$HEAD_REF"
+            else
+              echo "$INTEGRATION_BRANCH"
+            fi
+          }
+          echo "grasshopper=$(sibling_ref honeybee_grasshopper_ph)" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v6
         with:
           repository: PH-Tools/honeybee_grasshopper_ph
           path: honeybee_grasshopper_ph
-          ref: ${{ (github.base_ref || github.ref_name) == env.INTEGRATION_BRANCH && env.INTEGRATION_BRANCH || '' }}
+          ref: ${{ steps.siblings.outputs.grasshopper }}
       - uses: actions/setup-python@v6
         with:
           python-version: "3.10"
@@ -67,9 +82,20 @@ jobs:
           pip wheel --no-deps --wheel-dir "${RUNNER_TEMP}/pr-wheel" ./honeybee_ph
           pip install "${RUNNER_TEMP}"/pr-wheel/honeybee_ph-*.whl -r honeybee_grasshopper_ph/requirements.txt honeybee-radiance "git+https://github.com/PH-Tools/PH_GH_Component_IO.git" pytest
           pip install --force-reinstall --no-deps "${RUNNER_TEMP}"/pr-wheel/honeybee_ph-*.whl
-      - name: Install the integration branch of the sibling repositories
+      - name: Install the matching branch of the sibling repositories
         if: (github.base_ref || github.ref_name) == env.INTEGRATION_BRANCH
-        run: pip install --no-deps --force-reinstall "PHX @ git+https://github.com/PH-Tools/PHX@${{ env.INTEGRATION_BRANCH }}"
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+        run: |
+          # -- Prefer the sibling branch named like this PR's head (a phase branch), else the integration branch.
+          sibling_ref() {
+            if [ -n "$HEAD_REF" ] && git ls-remote --exit-code "https://github.com/PH-Tools/$1" "refs/heads/$HEAD_REF" > /dev/null; then
+              echo "$HEAD_REF"
+            else
+              echo "$INTEGRATION_BRANCH"
+            fi
+          }
+          pip install --no-deps --force-reinstall "PHX @ git+https://github.com/PH-Tools/PHX@$(sibling_ref PHX)"
       - name: Verify PR honeybee_ph wheel is active
         working-directory: honeybee_grasshopper_ph
         run: |

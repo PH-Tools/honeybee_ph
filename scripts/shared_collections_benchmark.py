@@ -4,10 +4,15 @@
 Two synthetic Models, built from scratch on every run:
 
 * ``thermal_bridges``: 315 HB Rooms in one Building Segment sharing 113 runs.
+* ``no_thermal_bridges``: the same 315 HB Rooms with no runs, as a control.
 * ``hvac``: 100 HB Rooms sharing one each of the seven PH-HVAC categories.
 
-For each, the script times build, serialization, JSON reload, duplicate and
-a 10 m move, and reports raw and gzip HBJSON size and peak traced memory.
+For each, the script times build, serialization, JSON reload, duplicate, a
+10 m move and writing the moved copy, and reports raw and gzip HBJSON size,
+peak traced memory and the number of Thermal Bridge moves. The Thermal Bridge
+case also times reading the same Model as a v1 file, and copying it one HB Room
+at a time as the Grasshopper HB Move component does (duplicate, move, prefix),
+then writing the result.
 Run it with the repository interpreter from the repository root:
 
     .venv/bin/python scripts/shared_collections_benchmark.py
@@ -36,6 +41,7 @@ from ladybug_geometry.geometry3d.pointvector import Point3D, Vector3D
 
 from honeybee_energy_ph.construction.thermal_bridge import PhThermalBridge
 from honeybee_ph.bldg_segment import BldgSegment
+from honeybee_ph.thermal_bridge_collection import ThermalBridgeCollection
 from honeybee_phhvac.heat_pumps import PhHeatPumpAnnual
 from honeybee_phhvac.heating import PhHeatingDirectElectric
 from honeybee_phhvac.hot_water_devices import PhHvacHotWaterHeaterElectric, PhHvacHotWaterTank
@@ -53,17 +59,43 @@ def _rooms(count: int) -> list[Room]:
     ]
 
 
-def thermal_bridge_model() -> Model:
-    """315 HB Rooms, one Building Segment, 113 shared 3 m runs (v1 segment dictionary)."""
-    segment = BldgSegment()
-    for i in range(113):
+def thermal_bridge_model(run_count: int = 113) -> Model:
+    """315 HB Rooms, one Building Segment, all sharing one collection of 3 m runs."""
+    runs = []
+    for i in range(run_count):
         run = PhThermalBridge("TB{}".format(i), LineSegment3D.from_end_points(Point3D(0, i, 0), Point3D(3, i, 0)))
         run.psi_value = 0.10
-        segment.add_new_thermal_bridge(run)
+        runs.append(run)
+    collection = ThermalBridgeCollection(runs)
+    segment = BldgSegment()
     rooms = _rooms(315)
     for room in rooms:
         room.properties.ph.ph_bldg_segment = segment
+        room.properties.ph.thermal_bridges = collection
     return Model("thermal_bridges", rooms)
+
+
+def as_v1(data: dict) -> dict:
+    """Rewrite a v2 Model dict as Honeybee-PH 1.x stored it: runs on the segment."""
+    ph = data["properties"]["ph"]
+    runs = {d["identifier"]: d for d in ph.pop("thermal_bridges")}
+    del ph["thermal_bridge_collections"], ph["registry_version"]
+    for segment in ph["bldg_segments"]:
+        segment["thermal_bridges"] = runs
+    for room in data["rooms"]:
+        del room["properties"]["ph"]["thermal_bridge_collection_id"]
+    return data
+
+
+def copy_room_by_room(model: Model) -> Model:
+    """Copy each HB Room as the HB Move component does: duplicate, move, then prefix."""
+    rooms = []
+    for room in model.rooms:
+        new_room = room.duplicate()
+        new_room.move(Vector3D(100, 0, 0))
+        new_room.add_prefix("B")
+        rooms.append(new_room)
+    return Model("copied", rooms)
 
 
 def hvac_model() -> Model:
@@ -105,7 +137,19 @@ def _timed(step: Callable[[], object]) -> tuple[object, float]:
     return result, round(time.perf_counter() - start, 4)
 
 
-def measure(build: Callable[[], Model]) -> dict:
+_MOVES = [0]
+_original_move = PhThermalBridge.move
+
+
+def _counted_move(self, moving_vec3D):
+    _MOVES[0] += 1
+    return _original_move(self, moving_vec3D)
+
+
+PhThermalBridge.move = _counted_move  # type: ignore[method-assign]
+
+
+def measure(build: Callable[[], Model], thermal_bridges: bool = False) -> dict:
     """Time each boundary and trace peak memory across the whole sequence."""
     gc.collect()
     tracemalloc.start()
@@ -114,30 +158,49 @@ def measure(build: Callable[[], Model]) -> dict:
     text, t_dumps = _timed(lambda: json.dumps(data))
     _, t_from_dict = _timed(lambda: Model.from_dict(json.loads(text)))
     copy, t_duplicate = _timed(model.duplicate)
+    _MOVES[0] = 0
     _, t_move = _timed(lambda: copy.move(Vector3D(10, 0, 0)))
+    moves = _MOVES[0]
+    _, peak_to_move = tracemalloc.get_traced_memory()  # -- Same steps as the phase 00 baseline
+    _, t_moved_to_dict = _timed(copy.to_dict)
+    seconds = {
+        "build": t_build,
+        "to_dict": t_to_dict,
+        "json_dumps": t_dumps,
+        "from_dict": t_from_dict,
+        "duplicate": t_duplicate,
+        "move_10m": t_move,
+        "moved_to_dict": t_moved_to_dict,
+    }
+    if thermal_bridges:
+        v1_text = json.dumps(as_v1(json.loads(text)))
+        _, seconds["v1_from_dict"] = _timed(lambda: Model.from_dict(json.loads(v1_text)))
+        _MOVES[0] = 0
+        copied, seconds["room_by_room_copy"] = _timed(lambda: copy_room_by_room(model))
+        room_by_room_moves = _MOVES[0]
+        _, seconds["room_by_room_to_dict"] = _timed(copied.to_dict)
     _, peak = tracemalloc.get_traced_memory()
     tracemalloc.stop()
     raw = text.encode("utf-8")
-    return {
+    result = {
         "rooms": len(model.rooms),
-        "seconds": {
-            "build": t_build,
-            "to_dict": t_to_dict,
-            "json_dumps": t_dumps,
-            "from_dict": t_from_dict,
-            "duplicate": t_duplicate,
-            "move_10m": t_move,
-        },
+        "seconds": seconds,
+        "thermal_bridge_moves": moves,
         "hbjson_bytes": {"raw": len(raw), "gzip": len(gzip.compress(raw, 6))},
         "peak_traced_mb": round(peak / 1e6, 1),
+        "peak_traced_mb_to_move": round(peak_to_move / 1e6, 1),
     }
+    if thermal_bridges:
+        result["room_by_room_thermal_bridge_moves"] = room_by_room_moves
+    return result
 
 
 def main() -> None:
     results = {
         "python": sys.version.split()[0],
         "platform": platform.platform(),
-        "thermal_bridges": measure(thermal_bridge_model),
+        "thermal_bridges": measure(thermal_bridge_model, thermal_bridges=True),
+        "no_thermal_bridges": measure(lambda: thermal_bridge_model(0)),
         "hvac": measure(hvac_model),
     }
     print(json.dumps(results, indent=2))
