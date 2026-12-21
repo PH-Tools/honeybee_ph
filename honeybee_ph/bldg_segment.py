@@ -3,7 +3,6 @@
 
 """Building 'Segment' Level Data Attributes"""
 
-import uuid
 import warnings
 from copy import copy, deepcopy
 
@@ -22,6 +21,7 @@ try:
     from honeybee_ph import _base, phi, phius, site
     from honeybee_ph_standards.sourcefactors import factors
     from honeybee_ph_utils import enumerables
+    from honeybee_ph_utils.identifiers import without_nested_identifiers
     from honeybee_ph_utils.read_only import is_read_only, make_read_only
 except ImportError as e:
     raise ImportError("\nFailed to import honeybee_ph:\n\t{}".format(e))
@@ -416,7 +416,7 @@ class BldgSegment(_base._Base):
         """
         if self is other:
             return True
-        return _durable(self.to_dict()) == _durable(other.to_dict())
+        return without_nested_identifiers(self.to_dict()) == without_nested_identifiers(other.to_dict())
 
     @property
     def summer_hrv_bypass_mode(self):
@@ -631,39 +631,6 @@ class BldgSegment(_base._Base):
 
 ## --------------------------------------------------------------------------------------
 ## -- Membership
-
-
-# -- Free-form JSON the user or a converter wrote: compared exactly as written.
-_OPAQUE_KEYS = ("user_data", "assumptions")
-
-
-def _is_generated(_identifier):
-    # type: (Any) -> bool
-    """True for a UUID, which Honeybee-PH generates when a file gives no identifier."""
-    try:
-        uuid.UUID(str(_identifier))
-        return True
-    except ValueError:
-        return False
-
-
-def _durable(_value, _top=True):
-    # type: (Any, bool) -> Any
-    """Return a Building Segment dict without the identifiers of its nested Honeybee-PH objects.
-
-    A nested Honeybee-PH object's dict is recognized by its 'user_data' key. Free-form
-    data ('user_data', climate 'assumptions') is kept exactly as written.
-    """
-    if isinstance(_value, dict):
-        d = dict((k, v if k in _OPAQUE_KEYS else _durable(v, False)) for k, v in _value.items())
-        if not _top and "user_data" in d and "identifier" in d:
-            child_id = d.pop("identifier")
-            if "display_name" in d and d["display_name"] == child_id and _is_generated(child_id):
-                del d["display_name"]  # -- A name that only repeats the generated identifier
-        return d
-    if isinstance(_value, (list, tuple)):
-        return [_durable(v, False) for v in _value]
-    return _value
 
 
 def new_read_only_bldg_segment(_segment=None):
