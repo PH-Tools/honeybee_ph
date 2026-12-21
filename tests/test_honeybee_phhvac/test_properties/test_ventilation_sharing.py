@@ -253,7 +253,7 @@ def test_v2_writes_each_system_once_and_links_every_hb_room():
     assert links == [first.identifier] * 3 + [second.identifier] * 2 + [None]
     assert all("ventilation_system" not in r["properties"]["ph_hvac"] for r in data["rooms"])
     # -- The other HVAC categories are still embedded on each HB Room until their own phases.
-    assert set(hvac) == {"type", "registry_version", "ventilation_systems"}
+    assert set(hvac) == {"type", "registry_version", "ventilation_systems", "hot_water_systems"}
 
 
 def test_v2_reload_twice_gives_one_shared_object_per_system_and_the_same_file():
@@ -330,12 +330,13 @@ def test_strict_v2_reader_refuses_broken_links_and_definitions(corrupt, message)
 def _as_v1(data):
     """Rewrite a v2 dict the way v1 wrote it: a full system on every HB Room, nothing at the Model."""
     hvac = data["properties"]["ph_hvac"]
-    definitions = dict((d["identifier"], d) for d in hvac.pop("ventilation_systems"))
     hvac.pop("registry_version")
-    for rm in data["rooms"]:
-        rm_hvac = rm["properties"]["ph_hvac"]
-        key = rm_hvac.pop("ventilation_system_id")
-        rm_hvac["ventilation_system"] = copy.deepcopy(definitions[key]) if key else None
+    for category in ("ventilation_system", "hot_water_system"):
+        definitions = dict((d["identifier"], d) for d in hvac.pop(category + "s"))
+        for rm in data["rooms"]:
+            rm_hvac = rm["properties"]["ph_hvac"]
+            key = rm_hvac.pop(category + "_id")
+            rm_hvac[category] = copy.deepcopy(definitions[key]) if key else None
     return data
 
 

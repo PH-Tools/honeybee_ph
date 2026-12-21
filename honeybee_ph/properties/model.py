@@ -342,7 +342,7 @@ class ModelPhProperties(object):
             * None
         """
         assert "ph" in data["properties"], "Dictionary possesses no ModelPhProperties?"
-        check_links_have_their_model_extension(data, "ph_hvac", ("ventilation_system_id",))
+        check_links_have_their_model_extension(data, "ph_hvac", ("ventilation_system_id", "hot_water_system_id"))
 
         # collect lists of .ph property dictionaries at the sub-model level (room, face, etc)
         (

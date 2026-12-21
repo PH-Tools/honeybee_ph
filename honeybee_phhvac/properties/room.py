@@ -26,7 +26,7 @@ except ImportError as e:
     raise ImportError("\nFailed to import honeybee_ph:\n\t{}".format(e))
 
 try:
-    from honeybee_phhvac import ventilation
+    from honeybee_phhvac import hot_water_system, ventilation
     from honeybee_phhvac.heat_pumps import PhHeatPumpSystem, PhHeatPumpSystemBuilder
     from honeybee_phhvac.heating import PhHeatingSystem, PhHeatingSystemBuilder
     from honeybee_phhvac.hot_water_system import PhHotWaterSystem
@@ -59,7 +59,7 @@ class RoomPhHvacProperties(object):
         self._exhaust_vent_devices = set()  # type: set[_ExhaustVentilatorBase]
         self._supportive_devices = set()  # type: set[PhSupportiveDevice]
         self._renewable_devices = set()  # type: set[PhRenewableEnergyDevice]
-        self._hot_water_system = None  # type: Optional[PhHotWaterSystem]
+        self._hot_water_system = None  # type: Optional[PhHotWaterSystem] # -- Read-only, shared
 
     @property
     def host(self):
@@ -110,6 +110,15 @@ class RoomPhHvacProperties(object):
     @property
     def hot_water_system(self):
         # type: () -> Optional[PhHotWaterSystem]
+        """The read-only Hot Water System serving this HB Room, or None.
+
+        HB Rooms served by one system share it. To change it, assign an edited copy to
+        each of them: sys = ph_hvac.hot_water_system.duplicate(); (edit sys);
+        ph_hvac.set_hot_water_system(sys).
+        """
+        if self._hot_water_system is not None and not self._hot_water_system.is_read_only:
+            # -- After copy.deepcopy() of an HB Room: protect the copy in place (see ventilation_system).
+            self._hot_water_system = make_read_only(self._hot_water_system, hot_water_system.READ_ONLY_MESSAGE)
         return self._hot_water_system
 
     def set_ventilation_system(self, _ventilation_system):
@@ -125,17 +134,22 @@ class RoomPhHvacProperties(object):
         ventilation.check_ventilation_system_identifier(_ventilation_system)
         self._ventilation_system = _ventilation_system.as_read_only()
 
-    def _transform_ventilation_system(self, method, *args):
+    def _transform_shared_systems(self, method, *args):
         # type: (str, Any) -> None
-        """Replace the system with a transformed, read-only copy. Identifiers are kept."""
-        if self.ventilation_system is None:
-            return
-        moved = getattr(self.ventilation_system, method)(*args)
-        self._ventilation_system = make_read_only(moved, ventilation.READ_ONLY_MESSAGE)
+        """Replace the shared Ventilation and Hot Water Systems with transformed, read-only copies.
+
+        Identifiers are kept, so HB Rooms transformed together still link to one system when saved.
+        """
+        if self.ventilation_system is not None:
+            moved = getattr(self.ventilation_system, method)(*args)
+            self._ventilation_system = make_read_only(moved, ventilation.READ_ONLY_MESSAGE)
+        if self.hot_water_system is not None:
+            moved = getattr(self.hot_water_system, method)(*args)
+            self._hot_water_system = make_read_only(moved, hot_water_system.READ_ONLY_MESSAGE)
 
     def add_prefix(self, prefix):
         # type: (str) -> None
-        """Make this HB Room's Ventilation System a new physical installation, named by the prefix.
+        """Make this HB Room's Ventilation and Hot Water Systems new physical installations, named by the prefix.
 
         Called by Honeybee's Room.add_prefix. Every HB Room copied with the same prefix
         derives the same new identifiers, so a system shared before the copy stays shared
@@ -147,6 +161,8 @@ class RoomPhHvacProperties(object):
         """
         if self.ventilation_system is not None:
             self.set_ventilation_system(self.ventilation_system.prefixed(prefix))
+        if self.hot_water_system is not None:
+            self.set_hot_water_system(self.hot_water_system.prefixed(prefix))
 
     def add_heating_system(self, _heating_system):
         # type: (Optional[PhHeatingSystem]) -> None
@@ -180,8 +196,16 @@ class RoomPhHvacProperties(object):
 
     def set_hot_water_system(self, _hot_water_system):
         # type: (Optional[PhHotWaterSystem]) -> None
-        """Set the Hot Water System serving the Room."""
-        self._hot_water_system = _hot_water_system
+        """Set the Hot Water System serving this HB Room, or None for none.
+
+        An editable system is copied, so later edits to it never reach this HB Room. Assign
+        the same system (or a read-only one) to every HB Room it serves.
+        """
+        if _hot_water_system is None:
+            self._hot_water_system = None
+            return
+        hot_water_system.check_hot_water_system_identifier(_hot_water_system)
+        self._hot_water_system = _hot_water_system.as_read_only()
 
     def clear_systems(self):
         """Clear all the HVAC Systems from the Room."""
@@ -226,7 +250,11 @@ class RoomPhHvacProperties(object):
             device.to_dict() for device in sorted([_ for _ in self.renewable_devices if _ is not None])
         ]
 
-        d["hot_water_system"] = self.hot_water_system.to_dict() if self.hot_water_system else None
+        if abridged:
+            # -- Resolved against the Model's 'hot_water_systems'
+            d["hot_water_system_id"] = self.hot_water_system.identifier if self.hot_water_system else None
+        else:
+            d["hot_water_system"] = self.hot_water_system.to_dict() if self.hot_water_system else None
 
         return {"ph_hvac": d}
 
@@ -241,8 +269,11 @@ class RoomPhHvacProperties(object):
         new_prop = cls(host)
         new_prop.id_num = _input_dict.get("id_num", 0)
 
-        if "ventilation_system_id" in _input_dict:
-            raise ValueError("A Ventilation System reference needs its HB Model. Save a standalone HB Room unabridged.")
+        for link, kind in (("ventilation_system_id", "Ventilation"), ("hot_water_system_id", "Hot Water")):
+            if link in _input_dict:
+                raise ValueError(
+                    "A {} System reference needs its HB Model. Save a standalone HB Room unabridged.".format(kind)
+                )
         vent_sys_dict = _input_dict.get("ventilation_system")
         if vent_sys_dict:
             new_prop.set_ventilation_system(PhVentilationSystem.from_dict(vent_sys_dict))
@@ -277,9 +308,9 @@ class RoomPhHvacProperties(object):
         # type: (Dict[str, Any], Dict[str, dict[str, Any]], list, dict) -> None
         """Apply properties from a RoomPhHvacPropertiesAbridged dictionary.
 
-        The HB Model loader then sets the Ventilation System, which a v2 abridged
-        dictionary only refers to by 'ventilation_system_id'. The lookup here serves
-        older direct callers.
+        The HB Model loader then sets the Ventilation and Hot Water Systems, which a v2
+        abridged dictionary only refers to by 'ventilation_system_id' and
+        'hot_water_system_id'. The lookups here serve older direct callers.
         """
         self.id_num = room_prop_dict["id_num"]
 
@@ -292,7 +323,7 @@ class RoomPhHvacProperties(object):
         supportive_device_ids = [sys.get("identifier") for sys in room_prop_dict.get("supportive_devices", [])]
         renewable_device_ids = [sys.get("identifier") for sys in room_prop_dict.get("renewable_devices", [])]
         hot_water_sys_dict = room_prop_dict.get("hot_water_system", {}) or {}
-        hot_water_sys_id = hot_water_sys_dict.get("identifier", None)
+        hot_water_sys_id = room_prop_dict.get("hot_water_system_id", hot_water_sys_dict.get("identifier", None))
 
         # -- Pull out the actual mechanical systems from the dictionary and apply them to the Properties
         vent_systems = mech_systems.get("ventilation_systems", {})
@@ -315,7 +346,10 @@ class RoomPhHvacProperties(object):
         for sys in (mech_systems.get("renewable_devices", {}).get(_id) for _id in renewable_device_ids):
             self.add_renewable_device(sys)
 
-        self.set_hot_water_system(mech_systems.get("hot_water_systems", {}).get(hot_water_sys_id, None))
+        hot_water_systems = mech_systems.get("hot_water_systems", {})
+        if hot_water_sys_id is not None and hot_water_sys_id not in hot_water_systems:
+            raise ValueError("An HB Room links to Hot Water System {!r}, which is not given.".format(hot_water_sys_id))
+        self.set_hot_water_system(hot_water_systems.get(hot_water_sys_id))
 
         return None
 
@@ -347,7 +381,7 @@ class RoomPhHvacProperties(object):
         for renewable_device in self.renewable_devices:
             new_obj.add_renewable_device(renewable_device.duplicate())
 
-        new_obj.set_hot_water_system(self.hot_water_system.duplicate() if self.hot_water_system else None)
+        new_obj._hot_water_system = self.hot_water_system  # -- Read-only, so shared
 
         return new_obj
 
@@ -365,7 +399,7 @@ class RoomPhHvacProperties(object):
         Args:
             move_vec3D: A Vector3D with the direction and distance to move the ray.
         """
-        self._transform_ventilation_system("move", move_vec3D)
+        self._transform_shared_systems("move", move_vec3D)
 
         # Not Implemented
         # for sys in self._heating_systems:
@@ -382,9 +416,6 @@ class RoomPhHvacProperties(object):
 
         # for sys in self._renewable_devices:
         #     sys.move(move_vec3D)
-
-        if self._hot_water_system:
-            self.set_hot_water_system(self._hot_water_system.move(move_vec3D))
 
     def rotate(self, axis_vec3D, angle_degrees, origin_pt3D):
         """Rotate the Room's HVAC Systems by a certain angle around an axis and origin.
@@ -406,7 +437,7 @@ class RoomPhHvacProperties(object):
             angle_degrees: An angle for rotation in degrees.
             origin_pt3D: A Point3D for the origin around which the object will be rotated.
         """
-        self._transform_ventilation_system("rotate", axis_vec3D, angle_degrees, origin_pt3D)
+        self._transform_shared_systems("rotate", axis_vec3D, angle_degrees, origin_pt3D)
 
         # Not Implemented
         # for sys in self._heating_systems:
@@ -423,9 +454,6 @@ class RoomPhHvacProperties(object):
 
         # for sys in self._renewable_devices:
         #     sys.rotate(axis_vec3D, angle_degrees, origin_pt3D)
-
-        if self._hot_water_system:
-            self.set_hot_water_system(self._hot_water_system.rotate(axis_vec3D, angle_degrees, origin_pt3D))
 
     def rotate_xy(self, angle_degree, origin_pt3D):
         # type: (float, Point3D) -> None
@@ -443,7 +471,7 @@ class RoomPhHvacProperties(object):
             angle_degree: An angle in degrees.
             origin_pt3D: A Point3D for the origin around which the object will be rotated.
         """
-        self._transform_ventilation_system("rotate_xy", angle_degree, origin_pt3D)
+        self._transform_shared_systems("rotate_xy", angle_degree, origin_pt3D)
 
         # Not Implemented
         # for sys in self._heating_systems:
@@ -460,9 +488,6 @@ class RoomPhHvacProperties(object):
 
         # for sys in self._renewable_devices:
         #     sys.rotate_xy(angle_degree, origin_pt3D)
-
-        if self._hot_water_system:
-            self.set_hot_water_system(self._hot_water_system.rotate_xy(angle_degree, origin_pt3D))
 
     def reflect(self, plane):
         # type: (Plane) -> None
@@ -479,7 +504,7 @@ class RoomPhHvacProperties(object):
         Args:
             plane: A Plane object representing the plane across which the object will be reflected.
         """
-        self._transform_ventilation_system("reflect", plane.n, plane.o)
+        self._transform_shared_systems("reflect", plane.n, plane.o)
 
         # Not Implemented
         # for sys in self._heating_systems:
@@ -496,9 +521,6 @@ class RoomPhHvacProperties(object):
 
         # for sys in self._renewable_devices:
         #     sys.reflect(plane.n, plane.o)
-
-        if self._hot_water_system:
-            self.set_hot_water_system(self._hot_water_system.reflect(plane.n, plane.o))
 
     def scale(self, scale_factor, origin_pt3D=None):
         """Scale the Room's HVAC Systems by a factor from an origin point.
@@ -516,7 +538,7 @@ class RoomPhHvacProperties(object):
             origin_pt3D: A Point3D representing the origin from which to scale.
                 If None, it will be scaled from the World origin (0, 0, 0).
         """
-        self._transform_ventilation_system("scale", scale_factor, origin_pt3D)
+        self._transform_shared_systems("scale", scale_factor, origin_pt3D)
 
         # Not Implemented
         # for sys in self._heating_systems:
@@ -533,9 +555,6 @@ class RoomPhHvacProperties(object):
 
         # for sys in self._renewable_devices:
         #     sys.scale(scale_factor, origin_pt3D)
-
-        if self._hot_water_system:
-            self.set_hot_water_system(self._hot_water_system.scale(scale_factor, origin_pt3D))
 
     def __str__(self):
         # type: () -> str

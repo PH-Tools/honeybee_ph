@@ -330,12 +330,21 @@ def test_scale_system_with_single_recirc_element():
 
 
 def test_add_without_explicit_tap_points_does_not_mutate_left_operand():
-    d = hws.PhHotWaterSystem().to_dict()
-    d["number_tap_points"] = 0
-    a = hws.PhHotWaterSystem.from_dict(d)
+    a = hws.PhHotWaterSystem()
     b = hws.PhHotWaterSystem()
 
     c = a + b
 
-    assert a.to_dict()["number_tap_points"] == 0
+    assert a.to_dict()["number_tap_points"] is None
     assert c.to_dict()["number_tap_points"] is None
+
+
+def test_add_keeps_an_explicit_zero_tap_count():
+    d = hws.PhHotWaterSystem().to_dict()
+    d["number_tap_points"] = 0
+    a = hws.PhHotWaterSystem.from_dict(d)
+
+    c = a + hws.PhHotWaterSystem()
+
+    assert a.to_dict()["number_tap_points"] == 0
+    assert c.to_dict()["number_tap_points"] == 0
