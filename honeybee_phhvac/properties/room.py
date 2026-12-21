@@ -4,7 +4,7 @@
 """HB-Room Passive-House-HVAC-Equipment Properties."""
 
 try:
-    from typing import Any, Dict, List, Optional, Set
+    from typing import Any, Callable, Dict, Iterable, List, Optional, Set
 except ImportError:
     pass  # Python2.7
 
@@ -49,6 +49,10 @@ class RoomPhHvacProperties_FromDictError(Exception):
         super(RoomPhHvacProperties_FromDictError, self).__init__(self.msg)
 
 
+# -- The attributes holding a DeviceStore: the devices of which any number may serve an HB Room.
+_DEVICE_STORES = ("_exhaust_vent_devices", "_supportive_devices", "_renewable_devices")
+
+
 class RoomPhHvacProperties(object):
     def __init__(self, _host):
         # type: (Optional[RoomProperties]) -> None
@@ -57,8 +61,8 @@ class RoomPhHvacProperties(object):
         self._ventilation_system = None  # type: Optional[PhVentilationSystem] # -- Read-only, shared
         self._heating_systems = set()  # type: set[PhHeatingSystem]
         self._heat_pump_systems = set()  # type: set[PhHeatPumpSystem]
-        self._exhaust_vent_devices = set()  # type: set[_ExhaustVentilatorBase]
         # -- Read-only, shared:
+        self._exhaust_vent_devices = DeviceStore(ventilation.HeldExhaustVentDevices)
         self._supportive_devices = DeviceStore(supportive_device.HeldSupportiveDevices)
         self._renewable_devices = DeviceStore(renewable_devices.HeldRenewableDevices)
         self._hot_water_system = None  # type: Optional[PhHotWaterSystem] # -- Read-only, shared
@@ -96,8 +100,13 @@ class RoomPhHvacProperties(object):
 
     @property
     def exhaust_vent_devices(self):
-        # type: () -> Set[_ExhaustVentilatorBase]
-        return self._exhaust_vent_devices
+        # type: () -> ventilation.HeldExhaustVentDevices
+        """The read-only Exhaust Ventilators (dryers, kitchen hoods, user-defined fans) serving this HB Room.
+
+        HB Rooms served by one device share it. Use add_exhaust_vent_device() and
+        remove_exhaust_vent_device() to change which devices serve this HB Room.
+        """
+        return self._exhaust_vent_devices.view(self._host_name())
 
     @property
     def supportive_devices(self):
@@ -150,7 +159,7 @@ class RoomPhHvacProperties(object):
         # type: (str, Any) -> None
         """Replace the shared Ventilation and Hot Water Systems with transformed, read-only copies.
 
-        Supportive and Renewable Energy Devices hold no geometry, so they stay as they are.
+        Exhaust, Supportive and Renewable Energy Devices hold no geometry, so they stay as they are.
 
         Identifiers are kept, so HB Rooms transformed together still link to one system when saved.
         """
@@ -161,10 +170,27 @@ class RoomPhHvacProperties(object):
             moved = getattr(self.hot_water_system, method)(*args)
             self._hot_water_system = make_read_only(moved, hot_water_system.READ_ONLY_MESSAGE)
 
+    def _new_device_stores(self, _devices_for):
+        # type: (Callable[[DeviceStore], Iterable[Any]]) -> Dict[str, DeviceStore]
+        """Return a new store of each kind, holding the devices _devices_for(this HB Room's store) gives.
+
+        This HB Room is unchanged, so every kind is checked before _set_device_stores() replaces any.
+        """
+        stores = {}
+        for name in _DEVICE_STORES:
+            store = getattr(self, name)
+            stores[name] = store.holding(_devices_for(store), self._host_name())
+        return stores
+
+    def _set_device_stores(self, _stores):
+        # type: (Dict[str, DeviceStore]) -> None
+        for name in _DEVICE_STORES:
+            setattr(self, name, _stores[name])
+
     def add_prefix(self, prefix):
         # type: (str) -> None
-        """Make this HB Room's Ventilation and Hot Water Systems and its Supportive and Renewable Energy
-        Devices new physical installations, named by the prefix.
+        """Make this HB Room's Ventilation and Hot Water Systems and its Exhaust, Supportive and Renewable
+        Energy Devices new physical installations, named by the prefix.
 
         Called by Honeybee's Room.add_prefix. Every HB Room copied with the same prefix
         derives the same new identifiers, so a system shared before the copy stays shared
@@ -175,15 +201,14 @@ class RoomPhHvacProperties(object):
             * prefix (str): The Honeybee prefix of the copied HB Room.
         """
         # -- Every device is copied and checked before anything on this HB Room changes.
-        supportive, renewable = [
-            store.holding([d.prefixed(prefix) for d in sorted(store.view(self._host_name()))], self._host_name())
-            for store in (self._supportive_devices, self._renewable_devices)
-        ]
+        stores = self._new_device_stores(
+            lambda store: [d.prefixed(prefix) for d in sorted(store.view(self._host_name()))]
+        )
         if self.ventilation_system is not None:
             self.set_ventilation_system(self.ventilation_system.prefixed(prefix))
         if self.hot_water_system is not None:
             self.set_hot_water_system(self.hot_water_system.prefixed(prefix))
-        self._supportive_devices, self._renewable_devices = supportive, renewable
+        self._set_device_stores(stores)
 
     def add_heating_system(self, _heating_system):
         # type: (Optional[PhHeatingSystem]) -> None
@@ -199,9 +224,19 @@ class RoomPhHvacProperties(object):
 
     def add_exhaust_vent_device(self, _exhaust_vent_device):
         # type: (Optional[_ExhaustVentilatorBase]) -> None
-        """Add an Exhaust Vent Device serving the Room."""
-        if _exhaust_vent_device:
-            self._exhaust_vent_devices.add(_exhaust_vent_device)
+        """Add an Exhaust Ventilator serving this HB Room. None adds nothing.
+
+        Shared, copied and refused as add_supportive_device() does.
+        """
+        self._exhaust_vent_devices.add(_exhaust_vent_device, self._host_name())
+
+    def remove_exhaust_vent_device(self, _exhaust_vent_device):
+        # type: (Any) -> None
+        """Stop an Exhaust Ventilator (or the one with this identifier) serving this HB Room.
+
+        The device keeps serving any other HB Room. Raises KeyError if it does not serve this one.
+        """
+        self._exhaust_vent_devices.remove(_exhaust_vent_device, self._host_name())
 
     def add_supportive_device(self, _supportive_device):
         # type: (Optional[PhSupportiveDevice]) -> None
@@ -260,9 +295,7 @@ class RoomPhHvacProperties(object):
         self._ventilation_system = None
         self._heating_systems.clear()
         self._heat_pump_systems.clear()
-        self._exhaust_vent_devices.clear()
-        self._supportive_devices = self._supportive_devices.holding([], self._host_name())
-        self._renewable_devices = self._renewable_devices.holding([], self._host_name())
+        self._set_device_stores(self._new_device_stores(lambda store: []))
         self._hot_water_system = None
 
     def to_dict(self, abridged=False):
@@ -286,15 +319,13 @@ class RoomPhHvacProperties(object):
 
         d["heat_pump_systems"] = [sys.to_dict() for sys in sorted([_ for _ in self.heat_pump_systems if _ is not None])]
 
-        d["exhaust_vent_devices"] = [
-            sys.to_dict() for sys in sorted([_ for _ in self.exhaust_vent_devices if _ is not None])
-        ]
-
         if abridged:
-            # -- Resolved against the Model's 'supportive_devices' and 'renewable_devices'
+            # -- Resolved against the Model's 'exhaust_vent_devices', 'supportive_devices' and 'renewable_devices'
+            d["exhaust_vent_device_ids"] = sorted(device.identifier for device in self.exhaust_vent_devices)
             d["supportive_device_ids"] = sorted(device.identifier for device in self.supportive_devices)
             d["renewable_device_ids"] = sorted(device.identifier for device in self.renewable_devices)
         else:
+            d["exhaust_vent_devices"] = [device.to_dict() for device in sorted(self.exhaust_vent_devices)]
             d["supportive_devices"] = [device.to_dict() for device in sorted(self.supportive_devices)]
             d["renewable_devices"] = [device.to_dict() for device in sorted(self.renewable_devices)]
 
@@ -320,6 +351,7 @@ class RoomPhHvacProperties(object):
         for link, kind in (
             ("ventilation_system_id", "Ventilation System"),
             ("hot_water_system_id", "Hot Water System"),
+            ("exhaust_vent_device_ids", "Exhaust Ventilator"),
             ("supportive_device_ids", "Supportive Device"),
             ("renewable_device_ids", "Renewable Energy Device"),
         ):
@@ -362,17 +394,16 @@ class RoomPhHvacProperties(object):
 
         The HB Model loader then sets the Ventilation and Hot Water Systems, which a v2
         abridged dictionary only refers to by 'ventilation_system_id' and
-        'hot_water_system_id'. The lookups here serve older direct callers. Supportive
-        and Renewable Energy Devices are found by 'supportive_device_ids' and
-        'renewable_device_ids' (v2) or the identifiers of the embedded devices (v1);
-        every one must be given.
+        'hot_water_system_id'. The lookups here serve older direct callers. Exhaust,
+        Supportive and Renewable Energy Devices are found by 'exhaust_vent_device_ids',
+        'supportive_device_ids' and 'renewable_device_ids' (v2) or the identifiers of the
+        embedded devices (v1); every one must be given.
         """
         # -- The dict lists every device serving this HB Room, so they replace any it had. All are
         # -- checked before anything on this HB Room changes.
-        supportive, renewable = [
-            store.holding(_linked_devices(store.device_class, room_prop_dict, mech_systems), self._host_name())
-            for store in (self._supportive_devices, self._renewable_devices)
-        ]
+        stores = self._new_device_stores(
+            lambda store: _linked_devices(store.device_class, room_prop_dict, mech_systems)
+        )
         self.id_num = room_prop_dict["id_num"]
 
         # -- Find the identifiers for each of the room's mechanical systems
@@ -380,7 +411,6 @@ class RoomPhHvacProperties(object):
         vent_system_id = room_prop_dict.get("ventilation_system_id", vent_sys_dict.get("identifier", None))
         heating_system_ids = [sys.get("identifier") for sys in room_prop_dict.get("heating_systems", [])]
         heat_pump_system_ids = [sys.get("identifier") for sys in room_prop_dict.get("heat_pump_systems", [])]
-        exhaust_vent_ids = [sys.get("identifier") for sys in room_prop_dict.get("exhaust_vent_devices", [])]
         hot_water_sys_dict = room_prop_dict.get("hot_water_system", {}) or {}
         hot_water_sys_id = room_prop_dict.get("hot_water_system_id", hot_water_sys_dict.get("identifier", None))
 
@@ -396,14 +426,11 @@ class RoomPhHvacProperties(object):
         for sys in (mech_systems.get("heat_pump_systems", {}).get(_id) for _id in heat_pump_system_ids):
             self.add_heat_pump_system(sys)
 
-        for sys in (mech_systems.get("exhaust_vent_devices", {}).get(_id) for _id in exhaust_vent_ids):
-            self.add_exhaust_vent_device(sys)
-
         hot_water_systems = mech_systems.get("hot_water_systems", {})
         if hot_water_sys_id is not None and hot_water_sys_id not in hot_water_systems:
             raise ValueError("An HB Room links to Hot Water System {!r}, which is not given.".format(hot_water_sys_id))
         self.set_hot_water_system(hot_water_systems.get(hot_water_sys_id))
-        self._supportive_devices, self._renewable_devices = supportive, renewable
+        self._set_device_stores(stores)
 
         return None
 
@@ -426,11 +453,9 @@ class RoomPhHvacProperties(object):
         for heat_pump_sys in self.heat_pump_systems:
             new_obj.add_heat_pump_system(heat_pump_sys.duplicate())
 
-        for exhaust_device in self.exhaust_vent_devices:
-            new_obj.add_exhaust_vent_device(exhaust_device.duplicate())
-
-        new_obj._supportive_devices = self._supportive_devices.duplicate(self._host_name())
-        new_obj._renewable_devices = self._renewable_devices.duplicate(self._host_name())
+        new_obj._set_device_stores(
+            dict((name, getattr(self, name).duplicate(self._host_name())) for name in _DEVICE_STORES)
+        )
         new_obj._hot_water_system = self.hot_water_system  # -- Read-only, so shared
 
         return new_obj
@@ -674,11 +699,11 @@ def get_ventilation_system_from_space(_space):
 
 
 def get_exhaust_vent_devices_from_space(_hph_space):
-    # type: (space.Space) -> Set[_ExhaustVentilatorBase]
+    # type: (space.Space) -> ventilation.HeldExhaustVentDevices
     """Return a set of all the ExhaustVentilators found on a space's host HB Room."""
     hvac_prop_ph = get_ph_hvac_from_space(_hph_space)
     if not hvac_prop_ph:
-        return set()
+        return ventilation.HeldExhaustVentDevices()
     return hvac_prop_ph.exhaust_vent_devices
 
 
