@@ -3,6 +3,7 @@
 
 """Building 'Segment' Level Data Attributes"""
 
+import uuid
 import warnings
 from copy import copy, deepcopy
 
@@ -636,6 +637,16 @@ class BldgSegment(_base._Base):
 _OPAQUE_KEYS = ("user_data", "assumptions")
 
 
+def _is_generated(_identifier):
+    # type: (Any) -> bool
+    """True for a UUID, which Honeybee-PH generates when a file gives no identifier."""
+    try:
+        uuid.UUID(str(_identifier))
+        return True
+    except ValueError:
+        return False
+
+
 def _durable(_value, _top=True):
     # type: (Any, bool) -> Any
     """Return a Building Segment dict without the identifiers of its nested Honeybee-PH objects.
@@ -647,7 +658,7 @@ def _durable(_value, _top=True):
         d = dict((k, v if k in _OPAQUE_KEYS else _durable(v, False)) for k, v in _value.items())
         if not _top and "user_data" in d and "identifier" in d:
             child_id = d.pop("identifier")
-            if "display_name" in d and d["display_name"] == child_id:
+            if "display_name" in d and d["display_name"] == child_id and _is_generated(child_id):
                 del d["display_name"]  # -- A name that only repeats the generated identifier
         return d
     if isinstance(_value, (list, tuple)):

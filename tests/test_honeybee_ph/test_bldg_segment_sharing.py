@@ -424,3 +424,12 @@ def test_climate_conversion_assumptions_are_part_of_the_configuration():
     b.site.climate.provenance = ClimateProvenance(assumptions={"method": {"identifier": "B"}})
     a.site.climate.provenance.identifier = b.site.climate.provenance.identifier
     assert not a.has_same_configuration(b)
+
+
+def test_a_climate_named_like_its_given_identifier_is_part_of_the_configuration():
+    a, b = BldgSegment(), BldgSegment()
+    b.identifier = a.identifier
+    for seg, station in ((a, "Station_A"), (b, "Station_B")):
+        seg.site.climate.identifier = station
+        seg.site.climate.display_name = station
+    assert not a.has_same_configuration(b) and not b.has_same_configuration(a)
