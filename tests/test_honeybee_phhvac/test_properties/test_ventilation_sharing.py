@@ -254,7 +254,7 @@ def test_v2_writes_each_system_once_and_links_every_hb_room():
     links = [r["properties"]["ph_hvac"]["ventilation_system_id"] for r in data["rooms"]]
     assert links == [first.identifier] * 3 + [second.identifier] * 2 + [None]
     assert all("ventilation_system" not in r["properties"]["ph_hvac"] for r in data["rooms"])
-    # -- The other HVAC categories are still embedded on each HB Room until their own phases.
+    # -- Heat Pump Systems are still embedded on each HB Room until their own phase.
     assert set(hvac) == {
         "type",
         "registry_version",
@@ -263,6 +263,7 @@ def test_v2_writes_each_system_once_and_links_every_hb_room():
         "renewable_devices",
         "supportive_devices",
         "exhaust_vent_devices",
+        "heating_systems",
     }
 
 

@@ -351,6 +351,7 @@ class ModelPhProperties(object):
                 "renewable_device_ids",
                 "supportive_device_ids",
                 "exhaust_vent_device_ids",
+                "heating_system_ids",
             ),
         )
 

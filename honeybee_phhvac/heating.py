@@ -4,15 +4,15 @@
 """Honeybee-PH-HVAC-Equipment: Heating Devices."""
 
 import sys
-from copy import copy
+from copy import deepcopy
 
 try:
-    from typing import Any, Optional
+    from typing import Any, Iterable, List, Optional, Tuple
 except ImportError:
     pass  # IronPython 2.7
 
 try:
-    from honeybee_phhvac import _base, fuels
+    from honeybee_phhvac import _shared_systems, fuels
 except ImportError as e:
     raise ImportError("\nFailed to import honeybee_phhvac:\n\t{}".format(e))
 
@@ -32,13 +32,17 @@ class UnknownPhHeatingTypeError(Exception):
         super(UnknownPhHeatingTypeError, self).__init__(self.msg)
 
 
-class PhHeatingSystem(_base._PhHVACBase):
-    """Base class for all PH-Heating Systems (elec, boiler, etc...).
+class PhHeatingSystem(_shared_systems.SharedDevice):
+    """Base class for all PH-Heating Systems (elec, boiler, etc...): one installation, shared by the HB Rooms it serves.
 
     Attributes:
         heating_type (str): The class name of the heating system type.
         percent_coverage (float): Fraction of total heating load covered by this system (0.0-1.0).
+            It is a share of the building's load, not of one HB Room's.
     """
+
+    KIND = "Heating System"
+    NOUN = "heating_system"
 
     def __init__(self):
         super(PhHeatingSystem, self).__init__()
@@ -83,10 +87,6 @@ class PhHeatingSystem(_base._PhHVACBase):
     @classmethod
     def from_dict(cls, _input_dict):
         raise NotImplementedError("Error: from_dict() called on BaseClass.")
-
-    def __lt__(self, other):
-        # type: (PhHeatingSystem) -> bool
-        return self.identifier < other.identifier
 
     def move(self, moving_vec3D):
         """Move the System's elements along a vector.
@@ -164,12 +164,14 @@ class PhHeatingSystem(_base._PhHVACBase):
         """
         pass
 
+    def __copy__(self):
+        # type: () -> PhHeatingSystem
+        return self.duplicate()
+
     def duplicate(self):
         # type: () -> PhHeatingSystem
-        raise NotImplementedError("Error: duplicate() called on BaseClass.")
-
-    def __copy__(self):
-        raise NotImplementedError("Error: __copy__() called on BaseClass.")
+        """Return an editable copy of the same type and identifier, sharing nothing with this system."""
+        return deepcopy(self)
 
 
 # -----------------------------------------------------------------------------
@@ -199,18 +201,6 @@ class PhHeatingDirectElectric(PhHeatingSystem):
         new_obj.check_dict_type(_input_dict)
         new_obj.base_attrs_from_dict(_input_dict)
         return new_obj
-
-    def __copy__(self):
-        return self.duplicate()
-
-    def duplicate(self):
-        # type: () -> PhHeatingDirectElectric
-        obj = PhHeatingDirectElectric()
-        obj.identifier = self.identifier
-        obj.display_name = self.display_name
-        obj.percent_coverage = self.percent_coverage
-        obj.user_data = copy(self.user_data)
-        return obj
 
 
 class PhHeatingFossilBoiler(PhHeatingSystem):
@@ -274,27 +264,6 @@ class PhHeatingFossilBoiler(PhHeatingSystem):
         new_obj.avg_temp_at_32C_28C = _input_dict["avg_temp_at_32C_28C"]
 
         return new_obj
-
-    def __copy__(self):
-        return self.duplicate()
-
-    def duplicate(self):
-        # type: () -> PhHeatingFossilBoiler
-        obj = PhHeatingFossilBoiler()
-        obj.identifier = self.identifier
-        obj.display_name = self.display_name
-        obj.percent_coverage = self.percent_coverage
-        obj.user_data = copy(self.user_data)
-        obj.fuel = self.fuel
-        obj.condensing = self.condensing
-        obj.in_conditioned_space = self.in_conditioned_space
-        obj.effic_at_30_percent_load = self.effic_at_30_percent_load
-        obj.effic_at_nominal_load = self.effic_at_nominal_load
-        obj.avg_rtrn_temp_at_30_percent_load = self.avg_rtrn_temp_at_30_percent_load
-        obj.avg_temp_at_70C_55C = self.avg_temp_at_70C_55C
-        obj.avg_temp_at_55C_45C = self.avg_temp_at_55C_45C
-        obj.avg_temp_at_32C_28C = self.avg_temp_at_32C_28C
-        return obj
 
 
 class PhHeatingWoodBoiler(PhHeatingSystem):
@@ -381,36 +350,12 @@ class PhHeatingWoodBoiler(PhHeatingSystem):
         new_obj.rated_capacity = _input_dict["rated_capacity"]
         new_obj.demand_basic_cycle = _input_dict["demand_basic_cycle"]
         new_obj.power_stationary_run = _input_dict["power_stationary_run"]
+        new_obj.power_standard_run = _input_dict.get("power_standard_run")
         new_obj.no_transport_pellets = _input_dict["no_transport_pellets"]
         new_obj.only_control = _input_dict["only_control"]
         new_obj.area_mech_room = _input_dict["area_mech_room"]
 
         return new_obj
-
-    def __copy__(self):
-        return self.duplicate()
-
-    def duplicate(self):
-        # type: () -> PhHeatingWoodBoiler
-        obj = PhHeatingWoodBoiler()
-        obj.identifier = self.identifier
-        obj.display_name = self.display_name
-        obj.percent_coverage = self.percent_coverage
-        obj.user_data = copy(self.user_data)
-        obj.fuel = self.fuel
-        obj.in_conditioned_space = self.in_conditioned_space
-        obj.effic_in_basic_cycle = self.effic_in_basic_cycle
-        obj.effic_in_const_operation = self.effic_in_const_operation
-        obj.avg_frac_heat_output = self.avg_frac_heat_output
-        obj.temp_diff_on_off = self.temp_diff_on_off
-        obj.rated_capacity = self.rated_capacity
-        obj.demand_basic_cycle = self.demand_basic_cycle
-        obj.power_stationary_run = self.power_stationary_run
-        obj.power_standard_run = self.power_standard_run
-        obj.no_transport_pellets = self.no_transport_pellets
-        obj.only_control = self.only_control
-        obj.area_mech_room = self.area_mech_room
-        return obj
 
 
 class PhHeatingDistrict(PhHeatingSystem):
@@ -444,22 +389,34 @@ class PhHeatingDistrict(PhHeatingSystem):
         new_obj.util_factor_of_heat_transfer_station = _input_dict["util_factor_of_heat_transfer_station"]
         return new_obj
 
-    def __copy__(self):
-        return self.duplicate()
-
-    def duplicate(self):
-        # type: () -> PhHeatingDistrict
-        obj = PhHeatingDistrict()
-        obj.identifier = self.identifier
-        obj.display_name = self.display_name
-        obj.percent_coverage = self.percent_coverage
-        obj.user_data = copy(self.user_data)
-        obj.fuel = self.fuel
-        obj.util_factor_of_heat_transfer_station = self.util_factor_of_heat_transfer_station
-        return obj
-
 
 # -----------------------------------------------------------------------------
+
+
+class HeldHeatingSystems(_shared_systems.HeldDevices):
+    """The read-only set of Heating Systems an HB Room holds."""
+
+    DEVICE_CLASS = PhHeatingSystem
+
+
+def distinct_heating_systems(_sources):
+    # type: (Iterable[Tuple[str, Optional[PhHeatingSystem]]]) -> List[PhHeatingSystem]
+    """Return one Heating System per identifier, in the order the sources first use them.
+
+    The same identifier on several HB Rooms is one installation serving all of them, and
+    its coverage counts once. Raise ValueError if two different systems share an identifier,
+    before either is chosen. Equal systems under different identifiers stay separate.
+
+    Arguments:
+    ----------
+        * _sources (Iterable[Tuple[str, Optional[PhHeatingSystem]]]): Each source's
+            name (for messages, such as an HB Room's display name) with its system.
+
+    Returns:
+    --------
+        * List[PhHeatingSystem]: The distinct systems.
+    """
+    return _shared_systems.distinct_devices(_sources, PhHeatingSystem)
 
 
 class PhHeatingSystemBuilder(object):
