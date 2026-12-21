@@ -368,6 +368,9 @@ def _break(data, kind):
         rooms[1]["ph_foundation_ids"] = ["slab", "slab"]
     elif kind == "repeated_definition":
         ph["foundations"].append(dict(ph["foundations"][0]))
+    elif kind == "numeric_definition_identifier":
+        ph["foundations"][1]["identifier"] = 7
+        rooms[0]["ph_foundation_ids"] = ["slab", "7"]
     elif kind == "definition_without_identifier":
         del ph["foundations"][1]["identifier"]
     elif kind == "unused_definition":
@@ -391,6 +394,7 @@ def _break(data, kind):
         "repeated_link",
         "repeated_definition",
         "definition_without_identifier",
+        "numeric_definition_identifier",
         "unused_definition",
         "definitions_without_version",
         "links_without_version",
