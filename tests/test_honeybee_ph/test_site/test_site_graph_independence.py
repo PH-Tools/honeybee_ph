@@ -10,6 +10,7 @@ from honeybee.room import Room
 
 from honeybee_ph import site
 from honeybee_ph.bldg_segment import BldgSegment
+from honeybee_ph_utils.read_only import ReadOnlyError
 
 MONTHS = (
     "january",
@@ -537,7 +538,9 @@ def _room_with_populated_site():
     room = Room.from_box("source-room")
     room_site = _populated_site()
     room_site.user_data["scope"] = "site"
-    room.properties.ph.ph_bldg_segment.site = room_site
+    segment = room.properties.ph.ph_bldg_segment.duplicate()
+    segment.site = room_site
+    room.properties.ph.ph_bldg_segment = segment
     return room, room_site
 
 
@@ -549,14 +552,21 @@ def test_room_property_default_site_graphs_are_independent():
         assert _resolve(_room_site(left), path) is not _resolve(_room_site(right), path)
 
 
-def test_room_duplicate_owns_complete_site_graph():
+def test_room_duplicate_shares_a_read_only_copy_of_the_site_graph():
     room, original_site = _room_with_populated_site()
 
+    room_site = _room_site(room)
     duplicate_site = _room_site(room.duplicate())
 
+    # -- The HB Room holds a read-only copy of the assigned Site, which its duplicates share
+    assert duplicate_site is room_site
     assert duplicate_site.to_dict() == original_site.to_dict()
     for path in SITE_MUTABLE_PATHS:
         assert _resolve(duplicate_site, path) is not _resolve(original_site, path)
+    with pytest.raises(ReadOnlyError):
+        duplicate_site.climate.monthly_temps.air_temps.january = -5.0
+    original_site.climate.monthly_temps.air_temps.january = -5.0
+    assert duplicate_site.climate.monthly_temps.air_temps.january == 1
 
 
 def test_model_hbjson_round_trip_owns_complete_site_graph():
@@ -575,7 +585,8 @@ def test_model_hbjson_round_trip_owns_complete_site_graph():
         assert _resolve(left_site, path) is not _resolve(original_site, path)
         assert _resolve(left_site, path) is not _resolve(right_site, path)
 
-    left_site.climate.monthly_temps.air_temps.january = -5.0
+    with pytest.raises(ReadOnlyError):
+        left_site.climate.monthly_temps.air_temps.january = -5.0
     assert right_site.climate.monthly_temps.air_temps.january == 1
     assert original_site.climate.monthly_temps.air_temps.january == 1
 

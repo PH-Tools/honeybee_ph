@@ -19,6 +19,7 @@ except ImportError as e:
 try:
     from honeybee_ph import _base
     from honeybee_ph_utils import enumerables
+    from honeybee_ph_utils.read_only import Freezable
 except ImportError as e:
     raise ImportError("\nFailed to import honeybee_ph:\n\t{}".format(e))
 
@@ -294,7 +295,7 @@ class EnumProperty(object):
 # -----------------------------------------------------------------------------
 
 
-class _PHPPSettingsBase(object):
+class _PHPPSettingsBase(Freezable):
     """Base class with methods for use by PHPP-Settings objects.
 
     Attributes:
@@ -470,7 +471,7 @@ class PhiCertification(_base._Base):
         d["phpp_version"] = self.phpp_version
         d["attributes"] = self.attributes.to_dict()
         d["identifier"] = self.identifier
-        d["user_data"] = self.user_data
+        d["user_data"] = copy(self.user_data)
         d["display_name"] = self.display_name
         return d
 

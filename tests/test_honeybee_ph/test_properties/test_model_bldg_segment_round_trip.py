@@ -9,15 +9,18 @@ from honeybee_ph.bldg_segment import BldgSegment
 from honeybee_ph.properties.model import ModelPhProperties
 from honeybee_ph.thermal_bridge_collection import ThermalBridgeCollection
 from honeybee_ph_standards.sourcefactors.factors import Factor
+from honeybee_ph_utils.read_only import ReadOnlyError
 
 
 def _model_with_shared_segment():
     """Return a 3-Room Model where Rooms 1 and 2 share one BldgSegment and Room 3 has its own."""
     shared_segment = BldgSegment()
     shared_segment.display_name = "Shared_Segment"
+    shared_segment = shared_segment.as_read_only()
 
     other_segment = BldgSegment()
     other_segment.display_name = "Other_Segment"
+    other_segment = other_segment.as_read_only()
 
     rooms = []
     for i, segment in enumerate([shared_segment, shared_segment, other_segment]):
@@ -64,26 +67,42 @@ def test_bldg_segments_survive_a_full_model_round_trip():
     assert new_segments[0] is not new_segments[2]
 
 
-def test_model_duplicate_preserves_shared_bldg_segment_identity_and_round_trips():
+def _as_v1(data):
+    """Turn a Model dict into a v1 file: no registry, so its Building Segments may repeat."""
+    ph = data["properties"]["ph"]
+    for key in ("registry_version", "thermal_bridges", "thermal_bridge_collections"):
+        ph.pop(key, None)
+    for rm in data["rooms"]:
+        rm["properties"]["ph"].pop("thermal_bridge_collection_id", None)
+    return data
+
+
+def test_model_duplicate_shares_the_read_only_bldg_segments_and_round_trips():
     model, shared_segment, other_segment = _model_with_shared_segment()
 
     dup_model = model.duplicate()
     dup_segments = [rm.properties.ph.ph_bldg_segment for rm in dup_model.rooms]  # type: ignore
 
-    assert dup_segments[0] is dup_segments[1]
-    assert dup_segments[0] is not dup_segments[2]
-    assert dup_segments[0] is not shared_segment
-    assert dup_segments[2] is not other_segment
-    assert dup_segments[0].identifier == shared_segment.identifier
-    assert dup_segments[2].identifier == other_segment.identifier
+    # -- Read-only, so the copies share the very same segments
+    assert all(a is b for a, b in zip(dup_segments, [shared_segment, shared_segment, other_segment]))
 
-    # -- Mutating one Room's BldgSegment propagates to sibling Rooms without touching the original Model
-    dup_segments[0].is_certified = False
+    # -- No branch can edit it in place
+    with pytest.raises(ReadOnlyError, match="duplicate"):
+        dup_segments[0].is_certified = False
+
+    # -- Editing a copy and assigning it to the group changes that group only
+    edited = dup_segments[0].duplicate()
+    edited.is_certified = False
+    for rm in dup_model.rooms[:2]:
+        rm.properties.ph.ph_bldg_segment = edited  # type: ignore
+    dup_segments = [rm.properties.ph.ph_bldg_segment for rm in dup_model.rooms]  # type: ignore
+    assert dup_segments[0].identifier == shared_segment.identifier
     assert dup_segments[1].is_certified is False
     assert dup_segments[2].is_certified is True
     assert shared_segment.is_certified is True
+    assert all(rm.properties.ph.ph_bldg_segment is shared_segment for rm in model.rooms[:2])  # type: ignore
 
-    # -- Full HBJSON round-trip preserves the mutated shared BldgSegment
+    # -- Full HBJSON round-trip preserves the edited segment, shared again
     restored = Model.from_dict(dup_model.to_dict())
     restored_segments = [rm.properties.ph.ph_bldg_segment for rm in restored.rooms]  # type: ignore
     assert restored_segments[0] is restored_segments[1]
@@ -136,7 +155,8 @@ def test_model_transforms_preserve_shared_bldg_segment_identity(transform_name, 
     apply_transform(model)
     segments = [rm.properties.ph.ph_bldg_segment for rm in model.rooms]  # type: ignore
 
-    assert segments[0] is segments[1], "{} broke shared BldgSegment identity".format(transform_name)
+    # -- The segment holds no geometry: every transform keeps the same read-only object
+    assert segments[0] is shared_segment and segments[1] is shared_segment, transform_name
     assert segments[0] is not segments[2]
 
     # -- Each HB Room's Thermal Bridge geometry was transformed exactly once, keeping its identifiers
@@ -145,14 +165,12 @@ def test_model_transforms_preserve_shared_bldg_segment_identity(transform_name, 
         assert transformed.identifier == runs.identifier
         assert transformed["tb_1"].geometry.p2.is_equivalent(expected_tb_end, 1e-6)
 
-    # -- Mutating is_certified on Room 0 is reflected on sibling Room 1
-    segments[0].is_certified = False
-    assert segments[1].is_certified is False
+    with pytest.raises(ReadOnlyError):
+        segments[0].is_certified = False
 
 
 def test_model_duplicate_does_not_silently_overwrite_diverging_bldg_segments():
     model, shared_segment, _ = _model_with_shared_segment()
-    shared_segment.is_certified = True
     diverging_copy = shared_segment.duplicate()
     diverging_copy.is_certified = False
     model.rooms[1].properties.ph.ph_bldg_segment = diverging_copy  # type: ignore
@@ -168,15 +186,14 @@ def test_model_duplicate_does_not_silently_overwrite_diverging_bldg_segments():
 
 def test_model_to_dict_raises_on_conflicting_bldg_segments_with_same_identifier():
     model, shared_segment, _ = _model_with_shared_segment()
-    shared_segment.is_certified = True
     diverging_copy = shared_segment.duplicate()
     diverging_copy.is_certified = False
     model.rooms[1].properties.ph.ph_bldg_segment = diverging_copy  # type: ignore
 
-    with pytest.raises(ValueError, match="Conflicting BldgSegment"):
-        model.properties.ph._get_bldg_segment_dicts()  # type: ignore
+    with pytest.raises(ValueError, match="Two different Building Segments share the identifier"):
+        model.properties.ph.bldg_segments  # type: ignore
 
-    with pytest.raises(Exception, match="Conflicting BldgSegment"):
+    with pytest.raises(Exception, match="Two different Building Segments share the identifier"):
         model.to_dict()
 
 
@@ -184,8 +201,8 @@ def test_model_to_dict_allows_identical_distinct_bldg_segment_copies():
     model, shared_segment, _ = _model_with_shared_segment()
     model.rooms[1].properties.ph.ph_bldg_segment = shared_segment.duplicate()  # type: ignore
 
-    dicts = model.properties.ph._get_bldg_segment_dicts()  # type: ignore
-    assert len(dicts) == 2
+    assert len(model.properties.ph.bldg_segments) == 2  # type: ignore
+    assert len(model.to_dict()["properties"]["ph"]["bldg_segments"]) == 2
 
     restored = Model.from_dict(model.to_dict())
     assert restored.rooms[0].properties.ph.ph_bldg_segment is restored.rooms[1].properties.ph.ph_bldg_segment  # type: ignore
@@ -198,13 +215,15 @@ def test_load_properties_from_dict_raises_on_conflicting_duplicate_bldg_segments
     seg_dict["is_certified"] = False
     data["properties"]["ph"]["bldg_segments"].append(seg_dict)
 
-    with pytest.raises(ValueError, match="Conflicting BldgSegment"):
+    with pytest.raises(ValueError, match="twice"):
         ModelPhProperties.load_properties_from_dict(data)
+    with pytest.raises(ValueError, match="Two different Building Segments share the identifier"):
+        ModelPhProperties.load_properties_from_dict(_as_v1(data))
 
 
 def test_load_properties_from_dict_treats_legacy_none_and_true_is_certified_as_equivalent():
     model, shared_segment, _ = _model_with_shared_segment()
-    data = model.to_dict()
+    data = _as_v1(model.to_dict())
     seg_entry = next(
         seg for seg in data["properties"]["ph"]["bldg_segments"] if seg["identifier"] == shared_segment.identifier
     )
@@ -219,7 +238,7 @@ def test_load_properties_from_dict_treats_legacy_none_and_true_is_certified_as_e
 def test_model_from_dict_allows_identical_duplicate_legacy_bldg_segments():
     """Identical duplicate legacy bldg_segments (generating fresh child UUIDs on load) must still load."""
     model, shared_segment, _ = _model_with_shared_segment()
-    data = model.to_dict()
+    data = _as_v1(model.to_dict())
 
     # -- Convert the shared segment entry to legacy format with summer_hrv_bypass_mode
     seg_entry = next(
@@ -238,48 +257,62 @@ def test_model_from_dict_allows_identical_duplicate_legacy_bldg_segments():
     assert restored_segments[0].summer_ventilation.summer_bypass_mode.value == "4-ALWAYS"
 
 
-def test_model_properties_duplicate_same_host_does_not_relink_original_rooms():
+def test_model_properties_duplicate_never_changes_the_rooms_segments():
     model, shared_segment, _ = _model_with_shared_segment()
-    separate_clone = shared_segment.duplicate()
+    separate_clone = shared_segment.duplicate().as_read_only()
     model.rooms[1].properties.ph.ph_bldg_segment = separate_clone  # type: ignore
 
     _ = model.properties.ph.duplicate()  # type: ignore
     assert model.rooms[1].properties.ph.ph_bldg_segment is separate_clone  # type: ignore
-
     _ = model.properties.ph.duplicate(new_host=model)  # type: ignore
     assert model.rooms[1].properties.ph.ph_bldg_segment is separate_clone  # type: ignore
 
 
 def test_model_duplicate_isolates_bldg_segment_factors_and_child_user_data():
     model, shared_segment, _ = _model_with_shared_segment()
-    shared_segment.source_energy_factors.add_factor(Factor("ELECTRICITY", 2.8, "KWH/KWH"))
-    shared_segment.co2e_factors.add_factor(Factor("ELECTRICITY", 400.0, "G/KWH"))
-    shared_segment.summer_ventilation.user_data["sv_note"] = "original"
-    shared_segment.set_points.user_data["sp_note"] = "original"
+    editable = shared_segment.duplicate()
+    editable.source_energy_factors.add_factor(Factor("ELECTRICITY", 2.8, "KWH/KWH"))
+    editable.co2e_factors.add_factor(Factor("ELECTRICITY", 400.0, "G/KWH"))
+    editable.summer_ventilation.user_data["sv_note"] = "original"
+    editable.set_points.user_data["sp_note"] = "original"
+    shared_segment = editable.as_read_only()
+    for rm in model.rooms[:2]:
+        rm.properties.ph.ph_bldg_segment = shared_segment  # type: ignore
 
     dup_model = model.duplicate()
-    dup_seg_0 = dup_model.rooms[0].properties.ph.ph_bldg_segment  # type: ignore
+    dup_seg = dup_model.rooms[0].properties.ph.ph_bldg_segment  # type: ignore
+
+    # -- No nested value can be changed in place, on any branch
+    with pytest.raises(ReadOnlyError):
+        dup_seg.source_energy_factors.factors[0].value = 3.0
+    with pytest.raises(ReadOnlyError):
+        dup_seg.co2e_factors.factors.append(Factor("GAS", 1.0, "G/KWH"))
+    with pytest.raises(ReadOnlyError):
+        dup_seg.summer_ventilation.user_data["sv_note"] = "mutated"
+    with pytest.raises(ReadOnlyError):
+        dup_seg.set_points.user_data.update({"sp_note": "mutated"})
+
+    # -- An edited copy, assigned to the duplicate's group, reaches both of its HB Rooms only
+    edited = dup_seg.duplicate()
+    edited.source_energy_factors.factors[0].value = 3.0
+    edited.co2e_factors.factors[0].value = 150.0
+    edited.summer_ventilation.user_data["sv_note"] = "mutated"
+    edited.set_points.user_data["sp_note"] = "mutated"
+    edited = edited.as_read_only()
+    for rm in dup_model.rooms[:2]:
+        rm.properties.ph.ph_bldg_segment = edited  # type: ignore
     dup_seg_1 = dup_model.rooms[1].properties.ph.ph_bldg_segment  # type: ignore
-
-    assert dup_seg_0 is dup_seg_1
-    assert dup_seg_0 is not shared_segment
-
-    dup_seg_0.source_energy_factors.factors[0].value = 3.0
-    dup_seg_0.co2e_factors.factors[0].value = 150.0
-    dup_seg_0.summer_ventilation.user_data["sv_note"] = "mutated"
-    dup_seg_0.set_points.user_data["sp_note"] = "mutated"
-
-    # -- Shared sibling room on the duplicate sees the edits
     assert dup_seg_1.source_energy_factors.factors[0].value == 3.0
     assert dup_seg_1.co2e_factors.factors[0].value == 150.0
     assert dup_seg_1.summer_ventilation.user_data["sv_note"] == "mutated"
     assert dup_seg_1.set_points.user_data["sp_note"] == "mutated"
 
-    # -- Original model's BldgSegment children remain untouched
-    assert shared_segment.source_energy_factors.factors[0].value == 2.8
-    assert shared_segment.co2e_factors.factors[0].value == 400.0
-    assert shared_segment.summer_ventilation.user_data == {"sv_note": "original"}
-    assert shared_segment.set_points.user_data == {"sp_note": "original"}
+    # -- The original Model's Building Segment and its builder are untouched
+    for seg in (shared_segment, editable):
+        assert seg.source_energy_factors.factors[0].value == 2.8
+        assert seg.co2e_factors.factors[0].value == 400.0
+        assert seg.summer_ventilation.user_data == {"sv_note": "original"}
+        assert seg.set_points.user_data == {"sp_note": "original"}
 
 
 @pytest.mark.parametrize(
@@ -292,8 +325,12 @@ def test_model_duplicate_isolates_bldg_segment_factors_and_child_user_data():
 )
 def test_model_from_dict_omitted_bldg_segment_factors(omitted_keys):
     model, shared_segment, _ = _model_with_shared_segment()
-    shared_segment.source_energy_factors.add_factor(Factor("ELECTRICITY", 2.8, "KWH/KWH"))
-    shared_segment.co2e_factors.add_factor(Factor("ELECTRICITY", 400.0, "G/KWH"))
+    editable = shared_segment.duplicate()
+    editable.source_energy_factors.add_factor(Factor("ELECTRICITY", 2.8, "KWH/KWH"))
+    editable.co2e_factors.add_factor(Factor("ELECTRICITY", 400.0, "G/KWH"))
+    editable = editable.as_read_only()
+    for rm in model.rooms[:2]:
+        rm.properties.ph.ph_bldg_segment = editable  # type: ignore
 
     data = model.to_dict()
     for seg_dict in data["properties"]["ph"]["bldg_segments"]:

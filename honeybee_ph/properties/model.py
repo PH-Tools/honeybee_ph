@@ -25,7 +25,7 @@ except ImportError as e:
     raise ImportError("\nFailed to import honeybee:\n\t{}".format(e))
 
 try:
-    from honeybee_ph.bldg_segment import BldgSegment
+    from honeybee_ph.bldg_segment import BldgSegment, group_hb_rooms_by_bldg_segment, new_read_only_bldg_segment
     from honeybee_ph.team import ProjectTeam
     from honeybee_ph.thermal_bridge_collection import ThermalBridgeCollection
 except ImportError as e:
@@ -53,119 +53,17 @@ class ModelPhProperties(object):
     def host(self):
         return self._host
 
-    @staticmethod
-    def _relink_shared_bldg_segments(host):
-        # type: (Any) -> None
-        """Re-link Rooms on host that carry identical cloned BldgSegments to one shared object."""
-        if not host or not hasattr(host, "rooms"):
-            return
-
-        seen_segments = {}  # type: Dict[str, BldgSegment]
-        seen_dicts = {}  # type: Dict[str, Dict[str, Any]]
-        for rm in host.rooms:
-            seg = rm.properties.ph.ph_bldg_segment
-            if seg is None:
-                continue
-            seg_id = seg.identifier
-            if seg_id in seen_segments:
-                if seen_segments[seg_id] is seg:
-                    continue
-                if seg_id not in seen_dicts:
-                    seen_dicts[seg_id] = seen_segments[seg_id].to_dict()
-                if seg.to_dict() == seen_dicts[seg_id]:
-                    rm.properties.ph.ph_bldg_segment = seen_segments[seg_id]
-            else:
-                seen_segments[seg_id] = seg
-
     def __copy__(self, new_host=None):
         # type: (Any) -> ModelPhProperties
         _host = new_host or self._host
         new_properties_obj = ModelPhProperties(_host)
         new_properties_obj.id_num = self.id_num
         new_properties_obj.team = self.team.duplicate()
-
-        if new_host is not None and new_host is not self._host:
-            self._relink_shared_bldg_segments(new_host)
-
         return new_properties_obj
 
     def duplicate(self, new_host=None):
         # type: (Any) -> ModelPhProperties
         return self.__copy__(new_host=new_host)
-
-    def move(self, moving_vec3D):
-        # type: (Vector3D) -> None
-        """Re-link shared BldgSegments after the host Model's Rooms have moved.
-
-        Arguments:
-        ----------
-            * moving_vec3D (Vector3D): The direction and distance moved.
-
-        Returns:
-        --------
-            * None
-        """
-        self._relink_shared_bldg_segments(self._host)
-
-    def rotate(self, axis_vec3D, angle_degrees, origin_pt3D):
-        # type: (Vector3D, float, Point3D) -> None
-        """Re-link shared BldgSegments after the host Model's Rooms have rotated.
-
-        Arguments:
-        ----------
-            * axis_vec3D (Vector3D): The axis of rotation.
-            * angle_degrees (float): The rotation angle in degrees.
-            * origin_pt3D (Point3D): The origin around which rotation was applied.
-
-        Returns:
-        --------
-            * None
-        """
-        self._relink_shared_bldg_segments(self._host)
-
-    def rotate_xy(self, angle_degrees, origin_pt3D):
-        # type: (float, Point3D) -> None
-        """Re-link shared BldgSegments after the host Model's Rooms have rotated in XY.
-
-        Arguments:
-        ----------
-            * angle_degrees (float): The rotation angle in degrees.
-            * origin_pt3D (Point3D): The origin around which rotation was applied.
-
-        Returns:
-        --------
-            * None
-        """
-        self._relink_shared_bldg_segments(self._host)
-
-    def reflect(self, plane):
-        # type: (Plane) -> None
-        """Re-link shared BldgSegments after the host Model's Rooms have been reflected.
-
-        Arguments:
-        ----------
-            * plane (Plane): The reflection plane.
-
-        Returns:
-        --------
-            * None
-        """
-        self._relink_shared_bldg_segments(self._host)
-
-    def scale(self, scale_factor, origin_pt3D=None):
-        # type: (float, Optional[Point3D]) -> None
-        """Re-link shared BldgSegments after the host Model's Rooms have been scaled.
-
-        Arguments:
-        ----------
-            * scale_factor (float): The scale factor applied.
-            * origin_pt3D (Optional[Point3D]): The origin from which scaling was applied.
-
-        Returns:
-        --------
-            * None
-        """
-        self._relink_shared_bldg_segments(self._host)
 
     def __str__(self):
         return "Model Passive House Properties: [host: {}]".format(self.host.display_name)
@@ -176,41 +74,22 @@ class ModelPhProperties(object):
     def ToString(self):
         return self.__repr__()
 
-    def _get_bldg_segment_dicts(self):
-        # type: () -> List[Dict[str, Any]]
-        """Return a list of all the bldg_segments found on the model's rooms as dicts.
-            This is used when writing an 'Abridged' HBJSON file.
+    def rooms_by_bldg_segment(self):
+        # type: () -> List[Tuple[BldgSegment, List[Any]]]
+        """Return each Building Segment with its HB Rooms, in the order the Model's HB Rooms first use them.
 
-        Arguments:
-        ----------
-            * None
-
-        Returns:
-        --------
-            * List[Dict[str, Any]]: A list of all the bldg_segments found on the model's
-                rooms as dicts.
+        Raises ValueError if two different Building Segments share an identifier.
         """
-        if not self.host:
-            return []
+        return group_hb_rooms_by_bldg_segment(self.host.rooms if self.host else ())
 
-        # -- Collect all the unique BldgSegments in the Model's Rooms
-        ph_bldg_segments = {}  # type: Dict[str, BldgSegment]
-        ph_bldg_segment_dicts = {}  # type: Dict[str, Dict[str, Any]]
-        for rm in self.host.rooms:
-            seg = rm.properties.ph.ph_bldg_segment
-            if seg is None:
-                continue
-            seg_id = seg.identifier
-            if seg_id in ph_bldg_segments:
-                if ph_bldg_segments[seg_id] is seg:
-                    continue
-                if seg.to_dict() != ph_bldg_segment_dicts[seg_id]:
-                    raise ValueError("Conflicting BldgSegment objects share identifier {!r}.".format(seg_id))
-            else:
-                ph_bldg_segments[seg_id] = seg
-                ph_bldg_segment_dicts[seg_id] = seg.to_dict()
+    @property
+    def bldg_segments(self):
+        # type: () -> List[BldgSegment]
+        """The Model's distinct Building Segments, in the order its HB Rooms first use them.
 
-        return list(ph_bldg_segment_dicts.values())
+        Raises ValueError if two different Building Segments share an identifier.
+        """
+        return [segment for segment, _ in self.rooms_by_bldg_segment()]
 
     @property
     def thermal_bridges(self):
@@ -253,7 +132,7 @@ class ModelPhProperties(object):
         # -- The Model-level is the authority for the BldgSegments on both paths: the
         # -- 'Abridged' Rooms carry only a 'ph_bldg_segment_id' pointing back at this list.
         d["id_num"] = self.id_num
-        d["bldg_segments"] = self._get_bldg_segment_dicts()
+        d["bldg_segments"] = [seg.to_dict() for seg in self.bldg_segments]
         d["team"] = self.team.to_dict()
 
         # -- Each run is written once. Each HB Room refers to one membership list by
@@ -306,26 +185,27 @@ class ModelPhProperties(object):
 
         Returns:
         --------
-            * tuple[dict[str, BldgSegment], ProjectTeam]: ModelPhProperties Objects
+            * tuple[dict[str, BldgSegment], ProjectTeam]: The read-only Building Segments
+                by identifier, and the project team.
         """
         assert "ph" in data["properties"], "HB-Model Dictionary possesses no ModelPhProperties?"
 
+        ph_dict = data["properties"]["ph"]
+        strict = _registry_version(ph_dict) == REGISTRY_VERSION
         bldg_segments_ = {}  # type: Dict[str, BldgSegment]
-        bldg_segment_input_dicts_ = {}  # type: Dict[str, Dict[str, Any]]
-        bldg_segment_dicts_ = {}  # type: Dict[str, Dict[str, Any]]
-        for seg_dict in data["properties"]["ph"]["bldg_segments"]:
-            seg_id = seg_dict.get("identifier", "")
-            if seg_id in bldg_segments_:
-                if seg_dict == bldg_segment_input_dicts_[seg_id]:
-                    continue
-                seg = BldgSegment.from_dict(seg_dict)
-                if seg_id not in bldg_segment_dicts_:
-                    bldg_segment_dicts_[seg_id] = bldg_segments_[seg_id].to_dict()
-                if seg.to_dict() != bldg_segment_dicts_[seg_id]:
-                    raise ValueError("Conflicting BldgSegment objects share identifier {!r}.".format(seg_id))
-            else:
-                bldg_segments_[seg_id] = BldgSegment.from_dict(seg_dict)
-                bldg_segment_input_dicts_[seg_id] = seg_dict
+        for seg_dict in ph_dict.get("bldg_segments", []):
+            seg = new_read_only_bldg_segment(BldgSegment.from_dict(seg_dict))
+            seg_id = seg.identifier
+            if strict and (not seg_dict.get("identifier") or seg_id in bldg_segments_):
+                raise ValueError(
+                    "The HB Model defines Building Segment {!r} twice, or without an identifier.".format(seg_id)
+                )
+            # -- v1 files may repeat a segment. Equal copies are one segment.
+            existing = bldg_segments_.setdefault(seg.identifier, seg)
+            if not existing.has_same_configuration(seg):
+                raise ValueError(
+                    "Two different Building Segments share the identifier {!r} in this HB Model.".format(seg_id)
+                )
 
         # -- 'team' was added in v1.14.0: older HBJSON lacks it
         team_dict = data["properties"]["ph"].get("team", None)
@@ -352,15 +232,50 @@ class ModelPhProperties(object):
         --------
             * List[ThermalBridgeCollection]: One collection per HB Room.
         """
-        version = ph_dict.get("registry_version")
-        if version is None:
+        if _registry_version(ph_dict) is None:
             return _v1_room_thermal_bridges(ph_dict, room_ph_dicts)
-        if version != REGISTRY_VERSION:
-            raise ValueError(
-                "This HB Model was written with Honeybee-PH registry version {!r}. This version of "
-                "Honeybee-PH reads versions 1 to {}. Update Honeybee-PH.".format(version, REGISTRY_VERSION)
-            )
         return _v2_room_thermal_bridges(ph_dict, room_ph_dicts)
+
+    @staticmethod
+    def load_room_bldg_segments_from_dict(ph_dict, room_ph_dicts, bldg_segments):
+        # type: (Dict[str, Any], List[Optional[Dict[str, Any]]], Dict[str, BldgSegment]) -> List[Optional[BldgSegment]]
+        """Return the Building Segment of each HB Room in a Model 'ph' dict, in HB Room order.
+
+        Each HB Room links to a Model segment by 'ph_bldg_segment_id'. A link to a
+        segment the file does not define raises ValueError: the file lost it. A v1 HB
+        Room without a link keeps its own default segment (None here). In a v2 file
+        every HB Room must link, and every segment must be used.
+
+        Arguments:
+        ----------
+            * ph_dict (Dict[str, Any]): The Model's 'ph' properties dict.
+            * room_ph_dicts (List[Optional[Dict[str, Any]]]): Each HB Room's 'ph'
+                properties dict, or None.
+            * bldg_segments (Dict[str, BldgSegment]): The Model's segments by identifier.
+
+        Returns:
+        --------
+            * List[Optional[BldgSegment]]: One per HB Room, or None to keep the default.
+        """
+        strict = _registry_version(ph_dict) == REGISTRY_VERSION
+        room_segments = []  # type: List[Optional[BldgSegment]]
+        for rm_dict in room_ph_dicts:
+            seg_id = rm_dict.get("ph_bldg_segment_id") if rm_dict else None
+            if seg_id is None:
+                if strict:
+                    raise ValueError("An HB Room has no 'ph_bldg_segment_id'. Every HB Room needs a Building Segment.")
+                room_segments.append(None)
+                continue
+            if seg_id not in bldg_segments:
+                raise ValueError(
+                    "An HB Room links to Building Segment {!r}, which this HB Model does not define. The "
+                    "program that wrote the file lost it: export the HB Model again.".format(seg_id)
+                )
+            room_segments.append(bldg_segments[seg_id])
+        unused = sorted(set(bldg_segments) - set(s.identifier for s in room_segments if s))
+        if strict and unused:
+            raise ValueError("No HB Room uses Building Segments: {}.".format(", ".join(unused)))
+        return room_segments
 
     def apply_properties_from_dict(self, data):
         # type: (Dict[str, Any]) -> None
@@ -402,7 +317,9 @@ class ModelPhProperties(object):
 
         # re-build all of the .ph property objects from the HB-Model dict as python objects
         bldg_segments, self.team = self.load_properties_from_dict(data)
-        rm_thermal_bridges = self.load_room_thermal_bridges_from_dict(data["properties"]["ph"], room_ph_dicts)
+        ph_dict = data["properties"]["ph"]
+        rm_segments = self.load_room_bldg_segments_from_dict(ph_dict, room_ph_dicts, bldg_segments)
+        rm_thermal_bridges = self.load_room_thermal_bridges_from_dict(ph_dict, room_ph_dicts)
 
         migrate_legacy_equipment_collections(self.host.rooms)
 
@@ -410,8 +327,10 @@ class ModelPhProperties(object):
         for room, room_dict in zip(self.host.rooms, room_ph_dicts):
             if not room_dict:
                 continue
-            room.properties.ph.apply_properties_from_dict(room_dict, bldg_segments)
-        for room, collection in zip(self.host.rooms, rm_thermal_bridges):
+            room.properties.ph.apply_properties_from_dict(room_dict)
+        for room, segment, collection in zip(self.host.rooms, rm_segments, rm_thermal_bridges):
+            if segment is not None:
+                room.properties.ph.ph_bldg_segment = segment  # -- Read-only, so all its HB Rooms share it
             room.properties.ph.thermal_bridges = collection
 
         apertures = []
@@ -433,6 +352,18 @@ class ModelPhProperties(object):
             if not dr_dict:
                 continue
             door.properties.ph.apply_properties_from_dict(dr_dict)
+
+
+def _registry_version(ph_dict):
+    # type: (Dict[str, Any]) -> Optional[int]
+    """Return the Model's 'registry_version', None for a v1 file. Raise for a version this reader does not know."""
+    version = ph_dict.get("registry_version")
+    if version is not None and version != REGISTRY_VERSION:
+        raise ValueError(
+            "This HB Model was written with Honeybee-PH registry version {!r}. This version of "
+            "Honeybee-PH reads versions 1 to {}. Update Honeybee-PH.".format(version, REGISTRY_VERSION)
+        )
+    return version
 
 
 def _v1_room_thermal_bridges(ph_dict, room_ph_dicts):

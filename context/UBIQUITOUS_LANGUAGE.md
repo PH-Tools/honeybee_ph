@@ -36,7 +36,8 @@ from how the modeler chose to split Rooms. See [decision 0002](decisions/0002-dw
 | ---- | ---------- | ---------------- |
 | **Room** | A Honeybee geometry container with no intrinsic Passive House meaning. | zone, space, room-block, thermal block |
 | **Space** | The Passive House room whose floor area feeds TFA/iCFA, carried on `Room.properties.ph.spaces`. | room, PHPP room, TFA zone |
-| **Building Segment** | The set of Rooms belonging to one PHPP file or one WUFI case, carried on `Room.properties.ph.ph_bldg_segment`. | variant, case, building, model |
+| **Building Segment** | The set of Rooms belonging to one PHPP file or one WUFI case, carried on `Room.properties.ph.ph_bldg_segment`. Its identifier names the group; HB Rooms in one group share one read-only `BldgSegment`. | variant, case, building, model |
+| **Read-only value** | An object an HB Room shares with other HB Rooms, protected with everything it holds (`honeybee_ph_utils.read_only`). Change it by assigning an edited `duplicate()`. | frozen, locked, immutable copy |
 | **Dwelling** | A household grouping, carried as a shared `PhDwellings` instance on `People.properties.ph.dwellings` and compared on `.identifier`. | unit, apartment, `Room.zone` tag |
 | **Thermal Zone** | The EnergyPlus air-node grouping expressed by `Room.zone`, owned by honeybee-energy and never used to carry PH data. | zone, HVAC zone, E+ zone (in PH context) |
 | **Additional Zone** | An adjacent unconditioned volume represented as a boundary condition (`PhAdditionalZone`) with a temperature reduction factor. | buffer zone, attached zone, thermal zone |
