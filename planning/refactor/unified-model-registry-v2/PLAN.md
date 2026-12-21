@@ -106,6 +106,13 @@ The implementation belongs in the three tracked repositories. Include the follow
 
 **Phase 11 issue** · To file. [Create a new issue](ISSUES.md) before integrated testing. Link the parent, phase 10, all ten implementation results and related reports. Record the reciprocal URLs here and in the tracker.
 
+**Carried from phase 10.** Heads: Honeybee-PH `388c5c0`, PHX `68177f7`, Grasshopper `445e098`.
+
+- PHX #266, #267 and #259 are Ed's separate work and still fail as strict xfail baselines (8 tests). Section 11 asks for their examples to be replayed through the candidate, so Ed must say whether they are fixed before the candidate or carried past it. #224 is his too.
+- Rulings still pending from Ed, all built as recommended: which shared items may serve two certified segments (refused when they carry distribution or would count twice: ducts, hot water piping, PV, supportive and exhaust devices; allowed for ductless ventilation, hot water plant, heaters and heat pumps); a Honeybee prefix makes a new installation; v1 hot water copies merge only when they share a pipe.
+- `test_every_hvac_category.py` holds the #75 acceptance for the seven categories. Extend it with Thermal Bridges, Building Segments and Foundations for the combined fixture.
+- The replay scripts each place one category into the Thermal Bridges fixture. No replay yet runs all of them in one definition, or opens Ed's own old canvases.
+
 Replay [GH #118](https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/118), the complete [HB #75](https://github.com/PH-Tools/honeybee_ph/issues/75) acceptance criteria and the repeated-import and destructive-merge examples in [PHX #266](https://github.com/PH-Tools/PHX/issues/266), [PHX #267](https://github.com/PH-Tools/PHX/issues/267) and [PHX #259](https://github.com/PH-Tools/PHX/issues/259) through the matched candidate. A fixed ticket is a regression case, not proof of this build.
 
 Run all entities together after a clean install. Reproduce the original project-data tap change, mixed ventilation copy, PV identity loss and collection collisions against frozen input. Prove the corrected results in WUFI XML, METr JSON and applicable PHPP replay or other target. Include missing extensions and the bare Honeybee path. Confirm quantities, fRsi, system and child IDs, source-to-target references, allocations and warnings, including unchanged loads and occupancy. Check v1 templates and saved definitions without replacements or rewiring. Measure the large case again. Rehearse failure and recovery.
