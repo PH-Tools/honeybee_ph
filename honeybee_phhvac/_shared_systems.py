@@ -2,7 +2,7 @@
 # -*- Python Version: 2.7 -*-
 
 """Identity rules for an HVAC system or device that the HB Rooms it serves share (Ventilation, Hot Water, Heating,
-Renewables, Supportive Devices, Exhaust Ventilators), and the store of the devices serving one HB Room."""
+Heat Pumps, Renewables, Supportive Devices, Exhaust Ventilators), and the store of the devices serving one HB Room."""
 
 import uuid
 from copy import deepcopy
@@ -111,7 +111,7 @@ def differences(_a, _b):
 
 
 # -----------------------------------------------------------------------------
-# -- Devices: any number serve an HB Room, and none holds child objects
+# -- Devices: any number serve an HB Room, and none holds equipment with an identity of its own
 
 
 class SharedDevice(_base._PhHVACBase):
@@ -197,7 +197,7 @@ class SharedDevice(_base._PhHVACBase):
 
 def _no_children(_device, _source_name):
     # type: (SharedDevice, str) -> None
-    """A SharedDevice holds no child objects."""
+    """A SharedDevice holds no child equipment (a heat pump's Cooling Params are settings)."""
     return None
 
 

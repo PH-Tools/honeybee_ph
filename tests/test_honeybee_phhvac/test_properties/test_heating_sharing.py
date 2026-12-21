@@ -368,19 +368,3 @@ def test_a_direct_room_load_replaces_the_systems_and_one_that_fails_changes_none
         assert held() == ["e", "e"]
     hvac.apply_properties_from_dict({"id_num": 0, "heating_system_ids": ["q"]}, given)
     assert held() == ["q"]
-
-
-def test_heat_pumps_stay_embedded_beside_a_shared_heater_until_their_own_phase():
-    heater, heat_pump = _heater(coverage=0.4), PhHeatPumpAnnual()
-    heat_pump.percent_coverage = 0.6
-    model = _model([heater], [heater])
-    for room in model.rooms:
-        room.properties.ph_hvac.add_heat_pump_system(heat_pump)
-
-    data = _json(model)
-    assert "heat_pump_systems" not in _hvac(data)
-    assert [d["percent_coverage"] for d in _room_hvac(data, 0)["heat_pump_systems"]] == [0.6]
-    for room in _reload(model).rooms:
-        (held,) = room.properties.ph_hvac.heat_pump_systems
-        assert (held.identifier, held.percent_coverage) == (heat_pump.identifier, 0.6)
-        assert [s.percent_coverage for s in _held(room)] == [0.4]

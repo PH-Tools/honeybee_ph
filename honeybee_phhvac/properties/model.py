@@ -19,7 +19,7 @@ except ImportError as e:
     raise ImportError("\nFailed to import honeybee:\n\t{}".format(e))
 
 try:
-    from honeybee_phhvac.heat_pumps import PhHeatPumpSystemBuilder
+    from honeybee_phhvac.heat_pumps import PhHeatPumpSystem, PhHeatPumpSystemBuilder, distinct_heat_pump_systems
     from honeybee_phhvac.heating import PhHeatingSystem, PhHeatingSystemBuilder, distinct_heating_systems
     from honeybee_phhvac.hot_water_system import (
         PhHotWaterSystem,
@@ -48,9 +48,9 @@ except ImportError as e:
     raise ImportError("\nFailed to import honeybee_ph:\n\t{}".format(e))
 
 
-# -- The Model 'ph_hvac' layout. 2 stores each Ventilation, Hot Water and Heating System and each Exhaust,
-# -- Supportive and Renewable Energy Device once at the Model level and links each HB Room to it by identifier.
-# -- Heat Pump Systems are still written on each HB Room until their own phase. Files without the key are v1.
+# -- The Model 'ph_hvac' layout. 2 stores each Ventilation, Hot Water, Heating and Heat Pump System and each
+# -- Exhaust, Supportive and Renewable Energy Device once at the Model level and links each HB Room to it by
+# -- identifier. Files without the key are v1: every HB Room embeds full copies.
 REGISTRY_VERSION = 2
 
 try:
@@ -157,6 +157,17 @@ HEATING_SYSTEMS = _SharedSystemCategory(
     many=True,
     from_dict=PhHeatingSystemBuilder.from_dict,
 )
+HEAT_PUMP_SYSTEMS = _SharedSystemCategory(
+    "Heat Pump System",
+    "heat_pump_systems",
+    "heat_pump_system_ids",
+    "heat_pump_systems",
+    PhHeatPumpSystem,
+    distinct_heat_pump_systems,
+    migrated_late=True,
+    many=True,
+    from_dict=PhHeatPumpSystemBuilder.from_dict,
+)
 SHARED_SYSTEM_CATEGORIES = (
     VENTILATION_SYSTEMS,
     HOT_WATER_SYSTEMS,
@@ -164,6 +175,7 @@ SHARED_SYSTEM_CATEGORIES = (
     SUPPORTIVE_DEVICES,
     EXHAUST_VENT_DEVICES,
     HEATING_SYSTEMS,
+    HEAT_PUMP_SYSTEMS,
 )
 
 
@@ -254,6 +266,15 @@ class ModelPhHvacProperties(object):
         """
         return self._distinct(HEATING_SYSTEMS)
 
+    @property
+    def heat_pump_systems(self):
+        # type: () -> List[PhHeatPumpSystem]
+        """Every distinct Heat Pump System serving the Model's HB Rooms, in the order they first use them.
+
+        Raises ValueError if two different ones share an identifier.
+        """
+        return self._distinct(HEAT_PUMP_SYSTEMS)
+
     def to_dict(self, abridged=False):
         # type: (bool) -> dict[str, dict]
         d = {}
@@ -261,10 +282,10 @@ class ModelPhHvacProperties(object):
             d["type"] = "ModelPhHvacProperties"
         else:
             d["type"] = "ModelPhHvacPropertiesAbridged"
-        # -- Each Ventilation, Hot Water and Heating System and each Exhaust, Supportive and Renewable Energy
-        # -- Device is written once, in full whatever 'abridged' is. Each HB Room has a 'ventilation_system_id',
-        # -- a 'hot_water_system_id', and lists of 'heating_system_ids', 'exhaust_vent_device_ids',
-        # -- 'supportive_device_ids' and 'renewable_device_ids'.
+        # -- Each Ventilation, Hot Water, Heating and Heat Pump System and each Exhaust, Supportive and Renewable
+        # -- Energy Device is written once, in full whatever 'abridged' is. Each HB Room has a
+        # -- 'ventilation_system_id', a 'hot_water_system_id', and lists of 'heating_system_ids',
+        # -- 'heat_pump_system_ids', 'exhaust_vent_device_ids', 'supportive_device_ids' and 'renewable_device_ids'.
         d["registry_version"] = REGISTRY_VERSION
         d["ventilation_systems"] = [sys.to_dict() for sys in self.ventilation_systems]
         d["hot_water_systems"] = [sys.to_dict() for sys in self.hot_water_systems]
@@ -272,6 +293,7 @@ class ModelPhHvacProperties(object):
         d["supportive_devices"] = [device.to_dict() for device in self.supportive_devices]
         d["exhaust_vent_devices"] = [device.to_dict() for device in self.exhaust_vent_devices]
         d["heating_systems"] = [sys.to_dict() for sys in self.heating_systems]
+        d["heat_pump_systems"] = [sys.to_dict() for sys in self.heat_pump_systems]
         return {"ph_hvac": d}
 
     @classmethod
@@ -283,43 +305,6 @@ class ModelPhHvacProperties(object):
             )
         new_prop = cls(host)
         return new_prop
-
-    @staticmethod
-    def _build_mechanical_devices_from_dict(data):
-        # type: (list[dict]) -> dict[str, dict[str, Any]]
-        """Return a dict of the mechanical systems each HB Room embeds, keyed by system-type then identifier.
-
-        v1 HB Rooms embed every system. All but the Heat Pump Systems are read by
-        load_room_systems_from_dict instead (from the Model, in v2).
-        """
-
-        mechanical_systems = {
-            "ventilation_systems": {},
-            "heating_systems": {},
-            "heat_pump_systems": {},
-            "exhaust_vent_devices": {},
-            "supportive_devices": {},
-            "renewable_devices": {},
-            "hot_water_systems": {},
-        }
-
-        for category in SHARED_SYSTEM_CATEGORIES:
-            if category.many:
-                embedded = [d for rm in data for d in ((rm or {}).get(category.inline_key) or [])]
-            else:
-                embedded = [(rm or {}).get(category.inline_key) for rm in data]
-            systems = [category.from_dict(d) for d in embedded if d]
-            sources = [("HB Room {} in the file".format(i), sys) for i, sys in enumerate(systems)]
-            # -- Copies of one identifier must agree once loaded. The exporter's 'id_num' is ignored.
-            for sys in category.distinct(sources):
-                mechanical_systems[category.registry_key][sys.identifier] = sys
-
-        for room_dict in data:
-            room_dict = room_dict or {}
-            for d in room_dict.get("heat_pump_systems", []):
-                mechanical_systems["heat_pump_systems"][d["identifier"]] = PhHeatPumpSystemBuilder.from_dict(d)
-
-        return mechanical_systems
 
     @staticmethod
     def load_properties_from_dict(data):
@@ -392,46 +377,6 @@ class ModelPhHvacProperties(object):
             return rows
         return [row[0] if row else None for row in rows]
 
-    @classmethod
-    def load_room_ventilation_systems_from_dict(cls, hvac_dict, room_hvac_dicts):
-        # type: (Dict[str, Any], List[Optional[Dict[str, Any]]]) -> List[Optional[PhVentilationSystem]]
-        """Return the Ventilation System of each HB Room in a Model 'ph_hvac' dict (see load_room_systems_from_dict)."""
-        return cls.load_room_systems_from_dict(VENTILATION_SYSTEMS, hvac_dict, room_hvac_dicts)
-
-    @classmethod
-    def load_room_hot_water_systems_from_dict(cls, hvac_dict, room_hvac_dicts):
-        # type: (Dict[str, Any], List[Optional[Dict[str, Any]]]) -> List[Optional[PhHotWaterSystem]]
-        """Return the Hot Water System of each HB Room in a Model 'ph_hvac' dict (see load_room_systems_from_dict).
-
-        A v1 file may hold one installation under several identifiers: v1 gave each copied HB
-        Room a copy with a new identifier (see merge_v1_hot_water_copies).
-        """
-        return cls.load_room_systems_from_dict(HOT_WATER_SYSTEMS, hvac_dict, room_hvac_dicts)
-
-    @classmethod
-    def load_room_renewable_devices_from_dict(cls, hvac_dict, room_hvac_dicts):
-        # type: (Dict[str, Any], List[Optional[Dict[str, Any]]]) -> List[List[PhRenewableEnergyDevice]]
-        """Return the Renewable Energy Devices of each HB Room in a Model 'ph_hvac' dict (see load_room_systems_from_dict)."""
-        return cls.load_room_systems_from_dict(RENEWABLE_DEVICES, hvac_dict, room_hvac_dicts)
-
-    @classmethod
-    def load_room_supportive_devices_from_dict(cls, hvac_dict, room_hvac_dicts):
-        # type: (Dict[str, Any], List[Optional[Dict[str, Any]]]) -> List[List[PhSupportiveDevice]]
-        """Return the Supportive Devices of each HB Room in a Model 'ph_hvac' dict (see load_room_systems_from_dict)."""
-        return cls.load_room_systems_from_dict(SUPPORTIVE_DEVICES, hvac_dict, room_hvac_dicts)
-
-    @classmethod
-    def load_room_exhaust_vent_devices_from_dict(cls, hvac_dict, room_hvac_dicts):
-        # type: (Dict[str, Any], List[Optional[Dict[str, Any]]]) -> List[List[_ExhaustVentilatorBase]]
-        """Return the Exhaust Ventilators of each HB Room in a Model 'ph_hvac' dict (see load_room_systems_from_dict)."""
-        return cls.load_room_systems_from_dict(EXHAUST_VENT_DEVICES, hvac_dict, room_hvac_dicts)
-
-    @classmethod
-    def load_room_heating_systems_from_dict(cls, hvac_dict, room_hvac_dicts):
-        # type: (Dict[str, Any], List[Optional[Dict[str, Any]]]) -> List[List[PhHeatingSystem]]
-        """Return the Heating Systems of each HB Room in a Model 'ph_hvac' dict (see load_room_systems_from_dict)."""
-        return cls.load_room_systems_from_dict(HEATING_SYSTEMS, hvac_dict, room_hvac_dicts)
-
     def apply_properties_from_dict(self, data):
         # type: (Dict[str, Any]) -> None
         """Apply the ".ph_hvac" properties of a dictionary to the host Model of this object.
@@ -485,32 +430,23 @@ class ModelPhHvacProperties(object):
         # -------------------------------------------------------------------------------
         # -- 3) Re-Build all of the mechanical HVAC objects from the HB-Model dict as python objects
         hvac_dict = data["properties"]["ph_hvac"]
-        rm_ventilation_systems = self.load_room_ventilation_systems_from_dict(hvac_dict, room_ph_dicts)
-        rm_hot_water_systems = self.load_room_hot_water_systems_from_dict(hvac_dict, room_ph_dicts)
-        rm_renewable_devices = self.load_room_renewable_devices_from_dict(hvac_dict, room_ph_dicts)
-        rm_supportive_devices = self.load_room_supportive_devices_from_dict(hvac_dict, room_ph_dicts)
-        rm_exhaust_vent_devices = self.load_room_exhaust_vent_devices_from_dict(hvac_dict, room_ph_dicts)
-        rm_heating_systems = self.load_room_heating_systems_from_dict(hvac_dict, room_ph_dicts)
-        mechanical_systems = self._build_mechanical_devices_from_dict(room_ph_dicts)
-        for category, rm_systems in (
-            (VENTILATION_SYSTEMS, rm_ventilation_systems),
-            (HOT_WATER_SYSTEMS, rm_hot_water_systems),
-        ):
-            mechanical_systems[category.registry_key] = _systems_by_room_key(category, room_ph_dicts, rm_systems)
-        for category, rm_devices in (
-            (RENEWABLE_DEVICES, rm_renewable_devices),
-            (SUPPORTIVE_DEVICES, rm_supportive_devices),
-            (EXHAUST_VENT_DEVICES, rm_exhaust_vent_devices),
-            (HEATING_SYSTEMS, rm_heating_systems),
-        ):
-            mechanical_systems[category.registry_key] = dict(
-                (device.identifier, device) for devices in rm_devices for device in devices
-            )
+        rm_systems = {}  # type: Dict[str, List[Any]] # -- Per category, what serves each HB Room
+        mechanical_systems = {}  # type: Dict[str, Dict[str, Any]] # -- Per category, by identifier
+        for category in SHARED_SYSTEM_CATEGORIES:
+            key = category.registry_key
+            rm_systems[key] = self.load_room_systems_from_dict(category, hvac_dict, room_ph_dicts)
+            if category.many:
+                mechanical_systems[key] = dict((s.identifier, s) for systems in rm_systems[key] for s in systems)
+            else:
+                mechanical_systems[key] = _systems_by_room_key(category, room_ph_dicts, rm_systems[key])
 
         # -------------------------------------------------------------------------------
         # -- Pass the Mechanical Devices to the Rooms
         for room, room_dict, vent_system, hw_system in zip(
-            self.host.rooms, room_ph_dicts, rm_ventilation_systems, rm_hot_water_systems
+            self.host.rooms,
+            room_ph_dicts,
+            rm_systems[VENTILATION_SYSTEMS.registry_key],
+            rm_systems[HOT_WATER_SYSTEMS.registry_key],
         ):
             if not room_dict:
                 continue

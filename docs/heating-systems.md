@@ -59,8 +59,8 @@ units conversion leave them as they are.
 systems serving it by `heating_system_ids` (`[]` for none). A standalone HB
 Room embeds its systems. The reader loads v1 files, where every HB Room embeds
 full copies: equal copies become one shared system and different copies under
-one identifier are refused. Heat Pump Systems are still embedded on each HB
-Room.
+one identifier are refused. [Heat Pump Systems](heat-pump-systems.md) are stored
+the same way in their own list.
 
 **PHX.** Each certified Building Segment's Variant gets the distinct systems
 serving its HB Rooms, including HB Rooms without PH Spaces, each with its own

@@ -178,7 +178,8 @@ def test_system_with_single_heat_pump_sys_dict_roundtrip():
 
 def test_duplicate_system_with_single_cooling_sys():
     p1 = RoomPhHvacProperties(_host=None)
-    s1 = heat_pumps.PhHeatPumpCoolingParams_Recirculation()
+    s1 = heat_pumps.PhHeatPumpAnnual()
+    s1.cooling_params.recirculation.used = True
     p1.add_heat_pump_system(s1)
     assert p1.ToString()
 

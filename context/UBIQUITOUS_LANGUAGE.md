@@ -109,8 +109,8 @@ from how the modeler chose to split Rooms. See [decision 0002](decisions/0002-dw
 | **Duct Element** | One named exterior duct run belonging to a Ventilation System, made of one or more Duct Segments. | duct, run |
 | **Exhaust Ventilator** | A local extract device (dryer, kitchen hood, user-defined) that is not part of the fresh-air Ventilation System. One installation of `quantity` units, shared read-only by the Rooms it serves; a Room may have several. | exhaust fan, extract system |
 | **Heating System** | A PH heat-generation system that is not a heat pump (direct electric, fossil boiler, wood boiler, district). One installation covering a fraction of the building's heating load, shared read-only by the Rooms it serves; a Room may have several. | heater, heat source |
-| **Heat Pump System** | A PH heat pump, specified either annual, rated-monthly, or combined, with its own cooling parameter sets. | ASHP, minisplit, HP |
-| **Cooling Params** | The per-mode cooling specification on a Heat Pump System: ventilation air, recirculation, dehumidification, or panel. | cooling system, cooling mode |
+| **Heat Pump System** | A PH heat pump, specified either annual or rated-monthly (combined is not yet supported), with its own Cooling Params. One installation covering a fraction of the building's heating load and, separately, of its cooling load, shared read-only by the Rooms it serves; a Room may have several. | ASHP, minisplit, HP |
+| **Cooling Params** | The per-mode cooling settings of one Heat Pump System: ventilation air, recirculation, dehumidification, or panel. Settings, not equipment: they belong to their heat pump and are never shared between two. | cooling system, cooling mode |
 | **Hot Water System** | The domestic hot water system: heaters, tanks, and the recirculation and branch piping. One installation, shared read-only by the Rooms it serves; it owns its tanks, heaters and pipes. | DHW, SHW, service water |
 | **Performance Ratio** | Energy input divided by heat output of a user-defined Hot Water System heater (`PhHvacHotWaterHeaterUserDefined.performance_ratio`): 1 / efficiency, or 1 / EF. | efficiency, COP, EF |
 | **Pipe Trunk / Branch / Fixture** | The three-level hierarchy of hot water piping, each level composed of Pipe Segments. Each Fixture pipe is one tap point unless the system sets an explicit `number_tap_points` (0 included). | main, riser, run |
@@ -163,7 +163,7 @@ from how the modeler chose to split Rooms. See [decision 0002](decisions/0002-dw
 
 ## Relationships
 
-- A **Room** hosts zero or more **Spaces**, exactly one **Building Segment** reference, at most one **Ventilation System**, at most one **Hot Water System**, and zero or more **Heating Systems**, **Renewable Devices**, **Supportive Devices** and **Exhaust Ventilators**, each shared read-only with the other Rooms it serves.
+- A **Room** hosts zero or more **Spaces**, exactly one **Building Segment** reference, at most one **Ventilation System**, at most one **Hot Water System**, and zero or more **Heating Systems**, **Heat Pump Systems**, **Renewable Devices**, **Supportive Devices** and **Exhaust Ventilators**, each shared read-only with the other Rooms it serves.
 - A **Space** contains one or more **Space Volumes**; each Space Volume has one **Space Floor**; each Space Floor has one or more **Floor Segments**.
 - A **Building Segment** has exactly one **Site**, one **PHI Certification**, one **Phius Certification** and one **Setpoints**.
 - A **Room** has exactly one **Thermal Bridge Collection**, often shared with other Rooms. Building Segments hold no Thermal Bridges.
