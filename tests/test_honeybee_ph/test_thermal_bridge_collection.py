@@ -169,7 +169,8 @@ def test_polyline_round_trip_and_transform():
 def test_prefix_derives_the_same_ids_in_every_runtime():
     source = ThermalBridgeCollection([bridge(), bridge("base")])
 
-    # -- Fixed values: also produced by IronPython 2.7 in the pilot.
+    # -- Fixed values: Rhino 8's IronPython 2.7.12 produces the same identifiers.
+    assert source.identifier == "6328c1aa-e460-5840-85eb-f0d68f334be6"
     assert "41dbe89f-dc7f-5eb8-ad2d-148e8cd2e6fc" in source.prefixed("B")
     assert "54652acb-726f-5d65-ae9c-051cce395264" in source.prefixed("Étage_二")
     assert source.prefixed("B").to_dict() == source.prefixed("B").to_dict()
