@@ -379,6 +379,17 @@ class BldgSegment(_base._Base):
         self.is_certified = True  # type: bool
 
     @property
+    def is_certified(self):
+        # type: () -> bool
+        """True if the segment is in certification scope. Setting None (a missing legacy value) means True."""
+        return self._is_certified
+
+    @is_certified.setter
+    def is_certified(self, value):
+        # type: (bool | None) -> None
+        self._is_certified = True if value is None else bool(value)
+
+    @property
     def is_read_only(self):
         # type: () -> bool
         """True for a Building Segment held by HB Rooms. duplicate() returns an editable copy."""
@@ -490,8 +501,7 @@ class BldgSegment(_base._Base):
         elif "summer_hrv_bypass_mode" in _dict:
             obj.summer_ventilation.summer_bypass_mode = PhVentilationSummerBypassMode.from_dict(_dict["summer_hrv_bypass_mode"])  # type: ignore
         obj.wind_exposure_type = PhWindExposureType.from_dict(_dict.get("wind_exposure_type", {}))
-        raw_is_certified = _dict.get("is_certified", True)
-        obj.is_certified = True if raw_is_certified is None else bool(raw_is_certified)
+        obj.is_certified = _dict.get("is_certified", True)
 
         return obj
 
