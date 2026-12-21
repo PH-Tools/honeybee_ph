@@ -1,7 +1,9 @@
 """Building Segments shared between HB Rooms: read-only values, membership and the HBJSON registry."""
 
 import json
+import pickle
 import uuid
+from copy import deepcopy
 
 import pytest
 from honeybee.model import Model
@@ -332,3 +334,82 @@ def test_standalone_room_round_trip_and_missing_segment():
     restored = Room.from_dict(room_dict)
     assert restored.properties.ph.ph_bldg_segment.is_read_only
     assert restored.properties.ph.ph_bldg_segment.identifier != room.properties.ph.ph_bldg_segment.identifier
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# -- Review round 1 (PR #205)
+
+
+def test_a_deep_copied_room_keeps_its_segment_read_only():
+    room = _room("A")
+    room.properties.ph.ph_bldg_segment = BldgSegment()
+    copied = deepcopy(room)
+    first, second = copied.duplicate(), copied.duplicate()
+    assert first.properties.ph.ph_bldg_segment.is_read_only
+    assert first.properties.ph.ph_bldg_segment is second.properties.ph.ph_bldg_segment
+
+
+def test_extra_attributes_are_never_frozen_for_the_caller_or_left_frozen_in_a_copy():
+    segment = BldgSegment()
+    extra = BldgSegment()  # -- Any caller-owned object stored as an extra attribute
+    segment.site.climate.extension = extra
+    segment.site.climate.ground.extra = [1]
+
+    shared = segment.as_read_only()
+    assert not extra.is_read_only and shared.site.climate.extension is not extra
+    extra.num_dwelling_units = 3
+
+    edited = shared.duplicate()
+    edited.site.climate.ground.extra.append(2)
+    edited.site.climate.extension.num_dwelling_units = 4
+    assert shared.site.climate.ground.extra == [1]
+
+
+def test_identifiers_in_user_data_are_part_of_the_configuration():
+    a, b = BldgSegment(), BldgSegment()
+    b.identifier = a.identifier
+    a.site.user_data = {"identifier": "a"}
+    b.site.user_data = {"identifier": "b"}
+    assert not a.has_same_configuration(b)
+    b.site.user_data = {"identifier": None}
+    assert not a.has_same_configuration(b)
+
+
+def test_a_segment_without_an_identifier_is_refused():
+    segment = BldgSegment()
+    segment.identifier = ""
+    room = _room("A")
+    room.properties.ph.ph_bldg_segment = segment
+    with pytest.raises(ValueError, match="without an identifier"):
+        group_hb_rooms_by_bldg_segment([room])
+
+
+@pytest.mark.parametrize("damage", ["remove", "empty"])
+def test_a_v2_room_without_ph_properties_is_refused(damage):
+    data = _model_dict()[0]
+    if damage == "remove":
+        data["rooms"][2]["properties"].pop("ph")
+    else:
+        data["rooms"][2]["properties"]["ph"] = {}
+    with pytest.raises(Exception, match="no 'ph_bldg_segment_id'"):
+        Model.from_dict(data)
+
+
+def test_phi_user_data_pickles_with_the_model():
+    segment = BldgSegment()
+    segment.phi_certification.user_data = {"note": ["kept"]}
+    room = _room("A")
+    room.properties.ph.ph_bldg_segment = segment
+    data = pickle.loads(pickle.dumps(Model("m", [room]).to_dict()))
+    assert data["properties"]["ph"]["bldg_segments"][0]["phi_certification"]["user_data"] == {"note": ["kept"]}
+
+
+def test_the_older_two_argument_room_apply_still_resolves_the_segment():
+    shared = BldgSegment().as_read_only()
+    room = _room("A")
+    room.properties.ph.apply_properties_from_dict(
+        {"ph_bldg_segment_id": shared.identifier}, {shared.identifier: shared}
+    )
+    assert room.properties.ph.ph_bldg_segment is shared
+    with pytest.raises(ValueError, match="not given"):
+        room.properties.ph.apply_properties_from_dict({"ph_bldg_segment_id": "missing"}, {})

@@ -194,12 +194,12 @@ class ModelPhProperties(object):
         strict = _registry_version(ph_dict) == REGISTRY_VERSION
         bldg_segments_ = {}  # type: Dict[str, BldgSegment]
         for seg_dict in ph_dict.get("bldg_segments", []):
-            seg_id = seg_dict.get("identifier")
-            if strict and (not seg_id or seg_id in bldg_segments_):
+            seg = new_read_only_bldg_segment(BldgSegment.from_dict(seg_dict))
+            seg_id = seg.identifier
+            if strict and (not seg_dict.get("identifier") or seg_id in bldg_segments_):
                 raise ValueError(
                     "The HB Model defines Building Segment {!r} twice, or without an identifier.".format(seg_id)
                 )
-            seg = new_read_only_bldg_segment(BldgSegment.from_dict(seg_dict))
             # -- v1 files may repeat a segment. Equal copies are one segment.
             existing = bldg_segments_.setdefault(seg.identifier, seg)
             if not existing.has_same_configuration(seg):
@@ -262,7 +262,7 @@ class ModelPhProperties(object):
         for rm_dict in room_ph_dicts:
             seg_id = rm_dict.get("ph_bldg_segment_id") if rm_dict else None
             if seg_id is None:
-                if strict and rm_dict:
+                if strict:
                     raise ValueError("An HB Room has no 'ph_bldg_segment_id'. Every HB Room needs a Building Segment.")
                 room_segments.append(None)
                 continue

@@ -145,3 +145,27 @@ def test_shared_children_stay_shared_and_cycles_terminate():
     assert parent.items[0] is parent.items[1]
     assert parent.items[0].data["parent"] is parent
     assert is_read_only(child)
+
+
+def test_clear_and_copy_of_a_read_only_list():
+    thing = make_read_only(_Thing(), "read-only")
+    with pytest.raises(ReadOnlyError):
+        thing.items.clear()
+    copied = thing.items.copy()
+    assert type(copied) is list
+    copied.clear()
+    assert thing.items == [1, [2]]
+
+
+def test_read_only_containers_pickle_as_plain_ones():
+    import pickle
+
+    thing = make_read_only(_Thing(), "read-only")
+    restored = pickle.loads(pickle.dumps({"items": thing.items, "data": thing.data}))
+    assert restored == {"items": [1, [2]], "data": {"a": {"b": [3]}}}
+    restored["data"]["a"]["b"].append(4)
+
+
+def test_make_read_only_needs_a_message():
+    with pytest.raises(ValueError, match="message"):
+        make_read_only(_Thing(), "")

@@ -4,7 +4,7 @@
 """Building 'Segment' Level Data Attributes"""
 
 import warnings
-from copy import copy
+from copy import copy, deepcopy
 
 try:
     from typing import Any, Dict, Iterable, List, Tuple, Union
@@ -403,7 +403,8 @@ class BldgSegment(_base._Base):
         """
         if self.is_read_only:
             return self
-        return make_read_only(self.duplicate(), READ_ONLY_MESSAGE)
+        # -- A deep copy, so nothing the caller holds (even an extra attribute) is frozen or shared.
+        return make_read_only(deepcopy(self), READ_ONLY_MESSAGE)
 
     def has_same_configuration(self, other):
         # type: (BldgSegment) -> bool
@@ -526,6 +527,9 @@ class BldgSegment(_base._Base):
 
     def duplicate(self):
         # type () -> BldgSegment
+        """Return an editable copy with the same identifier. A copy of a read-only segment shares nothing with it."""
+        if self.is_read_only:
+            return deepcopy(self)
         return self.__copy__()
 
     def move(self, moving_vec3D):
@@ -630,13 +634,16 @@ class BldgSegment(_base._Base):
 
 def _durable(_value, _top=True):
     # type: (Any, bool) -> Any
-    """Return a Building Segment dict without the identifiers of its nested objects."""
+    """Return a Building Segment dict without the identifiers of its nested objects.
+
+    'user_data' is kept exactly as written: it is the user's, not a modeled object.
+    """
     if isinstance(_value, dict):
-        d = dict((k, _durable(v, False)) for k, v in _value.items())
+        d = dict((k, v if k == "user_data" else _durable(v, False)) for k, v in _value.items())
         if not _top and "identifier" in d:
             child_id = d.pop("identifier")
-            if d.get("display_name") == child_id:
-                d.pop("display_name")  # -- A name that only repeats the generated identifier
+            if "display_name" in d and d["display_name"] == child_id:
+                del d["display_name"]  # -- A name that only repeats the generated identifier
         return d
     if isinstance(_value, (list, tuple)):
         return [_durable(v, False) for v in _value]
@@ -676,6 +683,10 @@ def group_hb_rooms_by_bldg_segment(_hb_rooms):
         segment = room_ph.ph_bldg_segment
         group = groups.get(segment.identifier)
         if group is None:
+            if not segment.identifier:
+                raise ValueError(
+                    "HB Room '{}' has a Building Segment without an identifier.".format(hb_room.display_name)
+                )
             groups[segment.identifier] = (segment, [hb_room])
             order.append(segment.identifier)
             continue

@@ -98,6 +98,9 @@ class RoomPhProperties(object):
         """
         if self._ph_bldg_segment is None:
             self._ph_bldg_segment = new_read_only_bldg_segment()
+        elif not self._ph_bldg_segment.is_read_only:
+            # -- copy.deepcopy() of an HB Room copies the segment without its protection
+            self._ph_bldg_segment = self._ph_bldg_segment.as_read_only()
         return self._ph_bldg_segment
 
     @ph_bldg_segment.setter
@@ -236,8 +239,8 @@ class RoomPhProperties(object):
 
         return new_prop
 
-    def apply_properties_from_dict(self, room_prop_dict):
-        # type: (Dict[str, Any]) -> None
+    def apply_properties_from_dict(self, room_prop_dict, bldg_segments=None):
+        # type: (Dict[str, Any], Optional[Dict[str, BldgSegment]]) -> None
         """Apply properties from a RoomPhPropertiesAbridged dictionary.
 
         The HB Model loader sets the Building Segment and Thermal Bridges, which the
@@ -247,11 +250,18 @@ class RoomPhProperties(object):
         ----------
             * room_prop_dict (dict): A RoomPhPropertiesAbridged dictionary loaded from
                 the room object itself.
+            * bldg_segments (Optional[dict[str, BldgSegment]]): For older callers only: the
+                Model's segments by identifier, used to resolve 'ph_bldg_segment_id' here.
 
         Returns:
         --------
             * None
         """
+        seg_id = room_prop_dict.get("ph_bldg_segment_id")
+        if bldg_segments is not None and seg_id:
+            if seg_id not in bldg_segments:
+                raise ValueError("An HB Room links to Building Segment {!r}, which is not given.".format(seg_id))
+            self.ph_bldg_segment = bldg_segments[seg_id]
 
         self.specific_heat_capacity = PhSpecificHeatCapacity(
             room_prop_dict.get("specific_heat_capacity", self.specific_heat_capacity.value)

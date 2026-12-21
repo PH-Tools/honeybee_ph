@@ -263,6 +263,7 @@ def test_model_properties_duplicate_never_changes_the_rooms_segments():
     model.rooms[1].properties.ph.ph_bldg_segment = separate_clone  # type: ignore
 
     _ = model.properties.ph.duplicate()  # type: ignore
+    assert model.rooms[1].properties.ph.ph_bldg_segment is separate_clone  # type: ignore
     _ = model.properties.ph.duplicate(new_host=model)  # type: ignore
     assert model.rooms[1].properties.ph.ph_bldg_segment is separate_clone  # type: ignore
 

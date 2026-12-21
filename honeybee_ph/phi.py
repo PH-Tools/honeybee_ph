@@ -471,7 +471,7 @@ class PhiCertification(_base._Base):
         d["phpp_version"] = self.phpp_version
         d["attributes"] = self.attributes.to_dict()
         d["identifier"] = self.identifier
-        d["user_data"] = self.user_data
+        d["user_data"] = copy(self.user_data)
         d["display_name"] = self.display_name
         return d
 

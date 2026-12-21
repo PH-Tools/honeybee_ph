@@ -45,12 +45,12 @@ class Freezable(object):
     __slots__ = ()
 
     def __setattr__(self, name, value):
-        if id(self) in _READ_ONLY and _reason(self):
+        if id(self) in _READ_ONLY and _reason(self) is not None:
             raise ReadOnlyError(_reason(self))
         object.__setattr__(self, name, value)
 
     def __delattr__(self, name):
-        if id(self) in _READ_ONLY and _reason(self):
+        if id(self) in _READ_ONLY and _reason(self) is not None:
             raise ReadOnlyError(_reason(self))
         object.__delattr__(self, name)
 
@@ -67,14 +67,20 @@ class ReadOnlyList(list):
         self.__dict__["_reason"] = reason
 
     __setitem__ = __delitem__ = __iadd__ = __imul__ = _refuse
-    append = extend = insert = pop = remove = reverse = sort = _refuse
+    append = extend = insert = pop = remove = reverse = sort = clear = _refuse
     __setslice__ = __delslice__ = _refuse  # -- IronPython 2.7
+
+    def copy(self):
+        return editable(self)
 
     def __copy__(self):
         return editable(self)
 
     def __deepcopy__(self, memo):
         return editable(self)
+
+    def __reduce__(self):
+        return (list, (list(self),))  # -- Pickles as a plain list
 
 
 class ReadOnlyDict(dict):
@@ -95,6 +101,9 @@ class ReadOnlyDict(dict):
 
     def __deepcopy__(self, memo):
         return editable(self)
+
+    def __reduce__(self):
+        return (dict, (dict(self),))  # -- Pickles as a plain dict
 
 
 def is_read_only(obj):
@@ -122,6 +131,8 @@ def make_read_only(obj, reason):
     --------
         * Any: obj itself, or a read-only list or dict replacing it.
     """
+    if not reason:
+        raise ValueError("make_read_only needs a message that says how to edit a copy.")
     return _freeze(obj, reason, {})
 
 
