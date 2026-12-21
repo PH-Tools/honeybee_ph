@@ -1,7 +1,7 @@
 # 07 · Supportive Devices
 
 DATE: 2026-12-20
-STATUS: In progress
+STATUS: Implemented on branch
 AUTHOR: Codex with Ed May
 ISSUE: [#217](https://github.com/PH-Tools/honeybee_ph/issues/217) · [required procedure](../ISSUES.md)
 
@@ -30,3 +30,39 @@ Create Supportive Device → Add Supportive Devices or Add Mech Systems → `ph_
 3. As a unit check, two 10 W units operating 1,000 h/yr contribute 20 kWh/yr with no other modifiers. Repeating their assignment across five HB Rooms leaves 20. Distinct annual schedules with equal energy may still have different monthly or internal gains. Inspect power, hours, quantity, use and profiles with default, explicit merge and unmerged conversion. Reject unsupported reductions.
 
 Update the [tracker](../STATUS.md) with all three revisions, actual results and open questions. Keep the changes on the integration branches. Next after review — [Exhaust Ventilators](08-exhaust.md).
+
+## Phase 07 record
+
+Date 2026-12-21 · Implemented on branch · [#217](https://github.com/PH-Tools/honeybee_ph/issues/217) · parent [#199](https://github.com/PH-Tools/honeybee_ph/issues/199) · previous [#215](https://github.com/PH-Tools/honeybee_ph/issues/215).
+
+| Repo | Integration base | Merged | PR | Result |
+|---|---|---|---|---|
+| Honeybee-PH | `7de1df1` | `3242954` | [#218](https://github.com/PH-Tools/honeybee_ph/pull/218) | 1980 passed, 86% |
+| PHX | `0ce3f89` | `3ab1027` | [PHX #290](https://github.com/PH-Tools/PHX/pull/290) | 2032 passed, 11 skipped, 5 xfailed |
+| Grasshopper | `cb49a77` | `256eb7f` | [GH #131](https://github.com/PH-Tools/honeybee_grasshopper_ph/pull/131) | 289 passed |
+
+**Design (as shipped)**
+
+- **One set of rules for every many-per-HB-Room device.** The PV rules from phase 06 moved to `honeybee_phhvac/_shared_systems.py`: `SharedDevice` (base class: `KIND`, `NOUN`, read-only copy, comparison, prefix), `HeldDevices` (the read-only set an HB Room returns) and `DeviceStore` (add, remove, `holding`, re-keying after `copy.deepcopy`). PV and Supportive Devices both use them. A new category is a `KIND`/`NOUN` pair, a `HeldDevices` subclass, a `distinct_*` function and a `_SharedSystemCategory` entry.
+- **Honeybee-PH.** Each `PhSupportiveDevice` is one installation of `quantity` units, shared read-only. `supportive_devices` is a read-only set; new `remove_supportive_device`. Two different devices under one identifier are refused in either order, on one HB Room or two. Equal devices with their own identifiers stay two. A nonblank prefix makes a new installation, a blank one does not. A Room dict load or prefix that fails changes no device of either kind; a Room dict with both links and embedded devices is refused.
+- **HBJSON.** Model `ph_hvac.supportive_devices`; each abridged HB Room `supportive_device_ids` (`[]` for none). v1 and earlier registry 2 files read embedded devices; copies that differ only in omitted legacy defaults agree.
+- **PHX.** `create_hvac.check_supportive_accounting` refuses one device on two certified Building Segments before anything is built (each Variant would count its full electricity use); a non-certified neighbour may share it. It shares a helper with `check_renewable_accounting`. `merge_all_devices` is unchanged: PHX already keys these devices by source identifier, so a second import adds nothing.
+- **Grasshopper.** Create Supportive Device derives its identifier from the solve key, keeps an explicit quantity of 0 (it became 1) and reads a blank `_inside` as True (it stored null). Add Mech Supportive Devices and Add Mech Systems share one read-only device and give the same result; the first no longer returns properties hosted by the upstream HB Room. No `.ghuser` change.
+
+**Evidence**
+
+- Two 10 W units at 1,000 h/yr are 20 kWh/yr on 1 or 5 HB Rooms, live, copied, deep copied and reloaded, in Honeybee-PH and PHX. Six devices of equal energy but different hours, season, location or type stay six, merged (default) or not, in either order, with a second import adding nothing. WUFI and METr quantity, power, hours and location checked per device, zeros included.
+- #267 and #259 recorded as `xfail(strict=True)` baselines naming the issue (`test_shared_collections_baseline.py`), #259 for Supportive and Renewable collections. An HB Model cannot reach #267: the conflict is refused first (tested in both orders).
+- IronPython 2.7.12 (.NET host): every HB path and the three GH workers, plus phases 04 to 06 again; derived and UUID5 identifiers equal CPython.
+- Native Rhino 8: `scripts/replay_supportive_devices.py`: both Add components, then each alone; one device on 4 HB Rooms through HB Model, HB Move and HBJSON; identifier stable across 3 recomputes; a stale Data Dam copy conflicts and the prior file is untouched. Phases 01 to 06 replays still pass.
+- Review: Codex `gpt-6.3-astra` with a Claude verifier. No P0 to P2 in any repo; P3 findings fixed or answered.
+
+**Migration (D5).** `ph_hvac.supportive_devices` is read-only: `.add()` raises naming `add_supportive_device`/`remove_supportive_device`; held devices refuse in-place edits naming `duplicate()`. Applying a Room dict replaces its devices (it used to add).
+
+**Known limits and follow-ups**
+
+- Pending Ed's ruling (built as recommended): one device serving two certified segments is refused, by the PV reasoning (its full load would count twice); a prefix makes a new installation.
+- PHX #266, #267 and #259 stay open (Ed's separate work). When they land, remove the matching xfails while reconciling.
+- New [PHX #291](https://github.com/PH-Tools/PHX/issues/291) (older than this refactor): a live PH Space whose host is in another certified segment brings that HB Room's HVAC into both Variants, past every accounting check.
+- Accepted: an HB Room that already holds an equal device keeps its own object, so HB Rooms can hold two equal objects until saved (counted once). A v1 file saved with a null `in_conditioned_space` still loads as null.
+- Carried: runtime version gate and downstream reader upgrades (`ph_hvac.supportive_devices` / `supportive_device_ids`; PH-Composer reads Supportive Devices) are release conditions.
