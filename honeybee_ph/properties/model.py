@@ -517,8 +517,11 @@ def _v2_room_foundations(ph_dict, room_ph_dicts):
     """Resolve each HB Room's 'ph_foundation_ids' against the Model's 'foundations'."""
     definitions = {}  # type: Dict[str, PhFoundation]
     for f_dict in ph_dict.get("foundations", []):
+        raw_id = f_dict.get("identifier")
+        if not raw_id or not (isinstance(raw_id, str) or _is_unicode(raw_id)):
+            raise ValueError("The HB Model defines a Foundation whose identifier is not text: {!r}.".format(raw_id))
         foundation = PhFoundationFactory.from_dict(f_dict).as_read_only()
-        if not f_dict.get("identifier") or foundation.identifier in definitions:
+        if foundation.identifier in definitions:
             raise ValueError(
                 "The HB Model defines Foundation {!r} twice, or without an identifier.".format(foundation.identifier)
             )
