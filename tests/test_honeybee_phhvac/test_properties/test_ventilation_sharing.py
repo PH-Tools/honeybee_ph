@@ -595,7 +595,7 @@ def test_v2_definition_listing_one_duct_twice_is_refused_on_load():
     definition = data["properties"]["ph_hvac"]["ventilation_systems"][1]
     definition["exhaust_ducting"][0]["identifier"] = definition["supply_ducting"][0]["identifier"]
 
-    with pytest.raises(Exception, match="more than once"):
+    with pytest.raises(Exception, match="different Duct Elements"):
         Model.from_dict(data)
 
 
@@ -616,11 +616,21 @@ def test_direct_room_apply_refuses_an_unresolved_reference():
         properties.apply_properties_from_dict(payload, {"ventilation_systems": {}})
 
 
-def test_a_system_listing_one_duct_identifier_twice_is_refused():
+def test_a_system_listing_two_different_ducts_under_one_identifier_is_refused():
     system = _system()
     system.exhaust_ducting[0].identifier = system.supply_ducting[0].identifier
     room = _rooms("A")[0]
     room.properties.ph_hvac.set_ventilation_system(system)
 
-    with pytest.raises(ValueError, match="more than once"):
+    with pytest.raises(ValueError, match="different Duct Elements under the identifiers"):
         Model("m", [room]).properties.ph_hvac.ventilation_systems
+
+
+def test_a_system_listing_one_duct_twice_still_loads_as_older_versions_wrote_it():
+    duct = _duct(1)
+    system = PhVentilationSystem.balanced_hrv(_system().ventilation_unit, [duct, duct], [])
+    room = _rooms("A")[0]
+    room.properties.ph_hvac.set_ventilation_system(system)
+
+    loaded = _vent(_reload(Model("m", [room])).rooms[0])
+    assert [d.identifier for d in loaded.supply_ducting] == [duct.identifier] * 2

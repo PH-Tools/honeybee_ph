@@ -668,17 +668,23 @@ def check_ventilation_system_identifier(_system):
 
 def _check_ducts(_system, _source_name):
     # type: (PhVentilationSystem, str) -> None
-    """Raise if the system lists one Duct Element identifier more than once.
+    """Raise if the system lists two different Duct Elements under one identifier.
 
     Ducts are owned by their system: two systems may each hold a copy of one source duct
     (each installation then has that duct), but within one system an identifier is one duct.
+    An equal repeat (the same duct listed twice, which older versions accepted) is that one
+    duct, as PHX has always counted it.
     """
-    identifiers = [d.identifier for d in list(_system.supply_ducting) + list(_system.exhaust_ducting)]
-    repeated = sorted(set(k for k in identifiers if identifiers.count(k) > 1))
+    first = {}  # type: Dict[str, Dict[str, Any]]
+    repeated = set()
+    for duct in list(_system.supply_ducting) + list(_system.exhaust_ducting):
+        if first.setdefault(duct.identifier, duct.to_dict()) != duct.to_dict():
+            repeated.add(duct.identifier)
+    repeated = sorted(repeated)
     if repeated:
         raise ValueError(
-            "Ventilation System '{}' on {} lists Duct Elements {} more than once. Give each duct its own "
-            "identifier.".format(_system.display_name, _source_name, repeated)
+            "Ventilation System '{}' on {} lists different Duct Elements under the identifiers {}. Give each "
+            "duct its own identifier.".format(_system.display_name, _source_name, repeated)
         )
 
 
