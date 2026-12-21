@@ -7,7 +7,7 @@ import warnings
 from copy import copy
 
 try:
-    from typing import Any, Dict, Union
+    from typing import Any, Dict, Iterable, List, Tuple, Union
 except ImportError:
     pass  # Python2.7
 
@@ -21,6 +21,7 @@ try:
     from honeybee_ph import _base, phi, phius, site
     from honeybee_ph_standards.sourcefactors import factors
     from honeybee_ph_utils import enumerables
+    from honeybee_ph_utils.read_only import is_read_only, make_read_only
 except ImportError as e:
     raise ImportError("\nFailed to import honeybee_ph:\n\t{}".format(e))
 
@@ -319,6 +320,15 @@ class SegmentThermalBridgesRemovedError(Exception):
         super(SegmentThermalBridgesRemovedError, self).__init__(self.MESSAGE)
 
 
+READ_ONLY_MESSAGE = (
+    "This Building Segment is shared by HB Rooms, so it and everything it holds are read-only. "
+    "To change it, edit a copy and assign the copy to every HB Room of the group: "
+    "seg = room.properties.ph.ph_bldg_segment.duplicate(), change seg, then "
+    "room.properties.ph.ph_bldg_segment = seg for each HB Room. The copy keeps the identifier, "
+    "so the HB Rooms stay one Building Segment. A separate assessment needs a new BldgSegment()."
+)
+
+
 class BldgSegment(_base._Base):
     """A building segment representing one thermally distinct zone for PH certification.
 
@@ -344,6 +354,11 @@ class BldgSegment(_base._Base):
             False if it is a conditioned non-certified neighboring segment intended
             to contribute only shading and a same-conditions boundary (Case/Variant
             omission in export depends on PH-Tools/PHX#257).
+
+    An HB Room holds a read-only Building Segment (see as_read_only), which any
+    number of HB Rooms share. The identifier names the group: every HB Room with
+    the same identifier is one Building Segment, one PH Case. duplicate() returns
+    an editable copy that keeps the identifier.
     """
 
     def __init__(self):
@@ -362,6 +377,33 @@ class BldgSegment(_base._Base):
         self.wind_exposure_type = PhWindExposureType("1-SEVERAL_SIDES_EXPOSED_NO_SCREENING")
         self.summer_ventilation = SummerVentilation()
         self.is_certified = True  # type: bool
+
+    @property
+    def is_read_only(self):
+        # type: () -> bool
+        """True for a Building Segment held by HB Rooms. duplicate() returns an editable copy."""
+        return is_read_only(self)
+
+    def as_read_only(self):
+        # type: () -> BldgSegment
+        """Return a read-only Building Segment that HB Rooms can share: this one if it already is, else a copy.
+
+        The copy keeps the identifier and shares nothing with this segment, which stays editable.
+        """
+        if self.is_read_only:
+            return self
+        return make_read_only(self.duplicate(), READ_ONLY_MESSAGE)
+
+    def has_same_configuration(self, other):
+        # type: (BldgSegment) -> bool
+        """True if the two Building Segments have the same identifier and the same durable content.
+
+        The identifiers of nested objects (Site, factors, set points, ...) are ignored: nothing
+        refers to them, older files omit them, and each load of such a file creates new ones.
+        """
+        if self is other:
+            return True
+        return _durable(self.to_dict()) == _durable(other.to_dict())
 
     @property
     def summer_hrv_bypass_mode(self):
@@ -570,3 +612,75 @@ class BldgSegment(_base._Base):
         new_seg.phi_certification = new_seg.phi_certification.scale(scale_factor, origin_pt3D)
 
         return new_seg
+
+
+## --------------------------------------------------------------------------------------
+## -- Membership
+
+
+def _durable(_value, _top=True):
+    # type: (Any, bool) -> Any
+    """Return a Building Segment dict without the identifiers of its nested objects."""
+    if isinstance(_value, dict):
+        d = dict((k, _durable(v, False)) for k, v in _value.items())
+        if not _top and "identifier" in d:
+            child_id = d.pop("identifier")
+            if d.get("display_name") == child_id:
+                d.pop("display_name")  # -- A name that only repeats the generated identifier
+        return d
+    if isinstance(_value, (list, tuple)):
+        return [_durable(v, False) for v in _value]
+    return _value
+
+
+def new_read_only_bldg_segment(_segment=None):
+    # type: (BldgSegment | None) -> BldgSegment
+    """Make a newly created Building Segment read-only in place, without copying it.
+
+    Only for a segment nothing else refers to, such as a default or one just read from a dict.
+    """
+    return make_read_only(_segment or BldgSegment(), READ_ONLY_MESSAGE)
+
+
+def group_hb_rooms_by_bldg_segment(_hb_rooms):
+    # type: (Iterable[Any]) -> List[Tuple[BldgSegment, List[Any]]]
+    """Return each Building Segment of the HB Rooms with its HB Rooms, in the order the HB Rooms first use them.
+
+    HB Rooms without Honeybee-PH properties are skipped. Raise ValueError if two
+    different Building Segments share an identifier, before either is chosen.
+
+    Arguments:
+    ----------
+        * _hb_rooms (Iterable[room.Room]): The HB Rooms, in Model order.
+
+    Returns:
+    --------
+        * List[Tuple[BldgSegment, List[room.Room]]]: One entry per Building Segment identifier.
+    """
+    groups = {}  # type: Dict[str, Tuple[BldgSegment, List[Any]]]
+    order = []  # type: List[str]
+    for hb_room in _hb_rooms:
+        room_ph = getattr(hb_room.properties, "ph", None)
+        if room_ph is None:
+            continue
+        segment = room_ph.ph_bldg_segment
+        group = groups.get(segment.identifier)
+        if group is None:
+            groups[segment.identifier] = (segment, [hb_room])
+            order.append(segment.identifier)
+            continue
+        first, rooms = group
+        if not first.has_same_configuration(segment):
+            raise ValueError(
+                "Two different Building Segments share the identifier '{}': '{}' on HB Room '{}' and "
+                "'{}' on HB Room '{}'. Recompute every branch that carries this Building Segment, or give "
+                "a separate assessment its own new Building Segment.".format(
+                    segment.identifier,
+                    first.display_name,
+                    rooms[0].display_name,
+                    segment.display_name,
+                    hb_room.display_name,
+                )
+            )
+        rooms.append(hb_room)
+    return [groups[k] for k in order]

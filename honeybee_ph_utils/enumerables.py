@@ -11,6 +11,8 @@ try:
 except ImportError:
     pass  # IronPython
 
+from honeybee_ph_utils.read_only import Freezable
+
 
 def _exact_int(_value):
     # type: (Any) -> Optional[int]
@@ -49,7 +51,7 @@ class ValueNotAllowedError(Exception):
         super(ValueNotAllowedError, self).__init__(self.message)
 
 
-class CustomEnum(object):
+class CustomEnum(Freezable):
     """A simplified custom Enum class since IronPython doesn't have an enum.
 
     Subclass this and set ``allowed`` to a list of uppercase string values.

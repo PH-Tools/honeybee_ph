@@ -21,7 +21,7 @@ except ImportError as e:
 
 try:
     from honeybee_ph import space
-    from honeybee_ph.bldg_segment import BldgSegment
+    from honeybee_ph.bldg_segment import BldgSegment, new_read_only_bldg_segment
     from honeybee_ph.foundations import PhFoundation, PhFoundationFactory
     from honeybee_ph.thermal_bridge_collection import ThermalBridgeCollection
 except ImportError as e:
@@ -80,11 +80,36 @@ class RoomPhProperties(object):
         self._host = _host
         self.id_num = 0
         self._spaces = list()  # type: List[space.Space]
-        self.ph_bldg_segment = BldgSegment()
+        self._ph_bldg_segment = None  # type: Optional[BldgSegment] # -- The default is made on first use
         self._thermal_bridges = ThermalBridgeCollection()
         self._ph_foundations = {}  # type: Dict[str, PhFoundation]
         self.specific_heat_capacity = PhSpecificHeatCapacity("1-LIGHTWEIGHT")
         self.specific_heat_capacity_wh_m2k = None  # type: None | int
+
+    @property
+    def ph_bldg_segment(self):
+        # type: () -> BldgSegment
+        """The read-only Building Segment of this HB Room, shared by every HB Room in its group.
+
+        To change it, assign an edited copy to every HB Room of the group:
+        seg = ph.ph_bldg_segment.duplicate(); seg.num_dwelling_units = 4; ph.ph_bldg_segment = seg
+
+        An HB Room never assigned one has its own default Building Segment.
+        """
+        if self._ph_bldg_segment is None:
+            self._ph_bldg_segment = new_read_only_bldg_segment()
+        return self._ph_bldg_segment
+
+    @ph_bldg_segment.setter
+    def ph_bldg_segment(self, segment):
+        # type: (BldgSegment) -> None
+        if not isinstance(segment, BldgSegment):
+            raise TypeError(
+                "Assign a BldgSegment to an HB Room. Every HB Room belongs to a Building Segment. "
+                "Got: {!r}.".format(segment)
+            )
+        # -- An editable segment is copied, so later edits to it never reach this HB Room.
+        self._ph_bldg_segment = segment.as_read_only()
 
     @property
     def thermal_bridges(self):
@@ -142,8 +167,9 @@ class RoomPhProperties(object):
             for sp in self._spaces:
                 new_obj._spaces.append(sp.duplicate(_host))
 
-        new_obj.ph_bldg_segment = self.ph_bldg_segment.duplicate()
-        new_obj._thermal_bridges = self._thermal_bridges  # -- Immutable, so shared
+        # -- Read-only, so shared: the copy stays in the same Building Segment.
+        new_obj._ph_bldg_segment = self.ph_bldg_segment
+        new_obj._thermal_bridges = self._thermal_bridges
 
         for f in self.ph_foundations:
             new_obj.add_foundation(f.duplicate())
@@ -193,10 +219,11 @@ class RoomPhProperties(object):
         )
         new_prop.specific_heat_capacity_wh_m2k = _input_dict.get("specific_heat_capacity_wh_m2k", None)
 
-        if "ph_bldg_segment" in _input_dict.keys():
-            new_prop.ph_bldg_segment = BldgSegment.from_dict(_input_dict.get("ph_bldg_segment", {}))
-        else:
-            new_prop.ph_bldg_segment = None
+        # -- A standalone HB Room without a segment (very old files) keeps its own default one.
+        if _input_dict.get("ph_bldg_segment") is not None:
+            new_prop._ph_bldg_segment = new_read_only_bldg_segment(
+                BldgSegment.from_dict(_input_dict["ph_bldg_segment"])
+            )
         new_prop.thermal_bridges = thermal_bridges_from_room_dict(_input_dict)
 
         for sp in (space.Space.from_dict(d, host) for d in _input_dict.get("spaces", [])):
@@ -209,19 +236,17 @@ class RoomPhProperties(object):
 
         return new_prop
 
-    def apply_properties_from_dict(self, room_prop_dict, bldg_segments):
-        # type: (Dict[str, Any], Dict[str, BldgSegment]) -> None
+    def apply_properties_from_dict(self, room_prop_dict):
+        # type: (Dict[str, Any]) -> None
         """Apply properties from a RoomPhPropertiesAbridged dictionary.
+
+        The HB Model loader sets the Building Segment and Thermal Bridges, which the
+        abridged dictionary only refers to by identifier.
 
         Arguments:
         ----------
             * room_prop_dict (dict): A RoomPhPropertiesAbridged dictionary loaded from
-                the room object itself. Unabridged. In Abridged form, this
-                dict will just include the 'ph_bldg_segment_id' reference instead of the
-                the entire properties data dict.
-
-            * bldg_segments (dict[str: BldgSegment]): A dict of the BldgSegment
-                objects found at the Model level. Segment-id is used as the key.
+                the room object itself.
 
         Returns:
         --------
@@ -232,11 +257,6 @@ class RoomPhProperties(object):
             room_prop_dict.get("specific_heat_capacity", self.specific_heat_capacity.value)
         )
         self.specific_heat_capacity_wh_m2k = room_prop_dict.get("specific_heat_capacity_wh_m2k", None)
-
-        # -- Set the bldg-segment attributes from the values stored at the 'Model' level
-        room_ph_bldg_segment_id = room_prop_dict.get("ph_bldg_segment_id", None)
-        if room_ph_bldg_segment_id:
-            self.ph_bldg_segment = bldg_segments[room_ph_bldg_segment_id]
 
         # -- Rebuild the Spaces hosted on the room
         space_dicts = room_prop_dict.get("spaces", [])
@@ -292,11 +312,12 @@ class RoomPhProperties(object):
         # type: (Vector3D) -> None
         """Move the RoomPhProperties and its Volumes along a vector.
 
+        The Building Segment holds no geometry, so every transform keeps it.
+
         Args:
             moving_vec3D: A Vector3D with the direction and distance to move the ray.
         """
         self._spaces = [space.move(moving_vec3D) for space in self.spaces]
-        self.ph_bldg_segment = self.ph_bldg_segment.move(moving_vec3D)
         self._thermal_bridges = self._thermal_bridges.transformed("move", moving_vec3D)
 
     def rotate(self, axis_vec3D, angle_degrees, origin_pt3D):
@@ -313,7 +334,6 @@ class RoomPhProperties(object):
             origin_pt3D: A Point3D for the origin_pt3D around which the object will be rotated.
         """
         self._spaces = [space.rotate(axis_vec3D, angle_degrees, origin_pt3D) for space in self.spaces]
-        self.ph_bldg_segment = self.ph_bldg_segment.rotate(axis_vec3D, angle_degrees, origin_pt3D)
         self._thermal_bridges = self._thermal_bridges.transformed("rotate", axis_vec3D, angle_degrees, origin_pt3D)
 
     def rotate_xy(self, angle_degrees, origin_pt3D):
@@ -325,7 +345,6 @@ class RoomPhProperties(object):
             origin_pt3D: A Point3D for the origin_pt3D around which the object will be rotated.
         """
         self._spaces = [space.rotate_xy(angle_degrees, origin_pt3D) for space in self.spaces]
-        self.ph_bldg_segment = self.ph_bldg_segment.rotate_xy(angle_degrees, origin_pt3D)
         self._thermal_bridges = self._thermal_bridges.transformed("rotate_xy", angle_degrees, origin_pt3D)
 
     def reflect(self, plane):
@@ -336,7 +355,6 @@ class RoomPhProperties(object):
             plane: A Plane representing the plane across which the object will be reflected.
         """
         self._spaces = [space.reflect(plane.n, plane.o) for space in self.spaces]
-        self.ph_bldg_segment = self.ph_bldg_segment.reflect(plane)
         self._thermal_bridges = self._thermal_bridges.transformed("reflect", plane)
 
     def scale(self, scale_factor, origin_pt3D=None):
@@ -349,7 +367,6 @@ class RoomPhProperties(object):
                 If None, it will be scaled from the World origin_pt3D (0, 0, 0).
         """
         self._spaces = [space.scale(scale_factor, origin_pt3D) for space in self.spaces]
-        self.ph_bldg_segment = self.ph_bldg_segment.scale(scale_factor, origin_pt3D)
         self._thermal_bridges = self._thermal_bridges.transformed("scale", scale_factor, origin_pt3D)
 
     # TODO: Transform Foundations....

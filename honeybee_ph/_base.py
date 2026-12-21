@@ -11,8 +11,13 @@ try:
 except ImportError:
     pass  # IronPython 2.7
 
+try:
+    from honeybee_ph_utils.read_only import Freezable
+except ImportError as e:
+    raise ImportError("\nFailed to import honeybee_ph_utils:\n\t{}".format(e))
 
-class _Base(object):
+
+class _Base(Freezable):
     """Base class for all Honeybee-PH model objects.
 
     Provides a unique identifier, user-facing display name, and a user_data

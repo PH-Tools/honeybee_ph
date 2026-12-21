@@ -67,7 +67,7 @@ def thermal_bridge_model(run_count: int = 113) -> Model:
         run.psi_value = 0.10
         runs.append(run)
     collection = ThermalBridgeCollection(runs)
-    segment = BldgSegment()
+    segment = BldgSegment().as_read_only()  # -- One read-only segment shared by every HB Room, as Bldg Segment makes
     rooms = _rooms(315)
     for room in rooms:
         room.properties.ph.ph_bldg_segment = segment
@@ -117,7 +117,7 @@ def hvac_model() -> Model:
     hot_water.add_distribution_piping(trunk)
 
     rooms = _rooms(100)
-    segment = BldgSegment()
+    segment = BldgSegment().as_read_only()
     for room in rooms:
         room.properties.ph.ph_bldg_segment = segment
         hvac = room.properties.ph_hvac
