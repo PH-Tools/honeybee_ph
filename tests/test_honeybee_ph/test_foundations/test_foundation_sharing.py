@@ -141,10 +141,30 @@ def test_a_conflict_names_the_differing_fields_and_both_hb_rooms():
         foundations_for_rooms([a, b])
 
 
-def test_older_direct_callers_of_the_room_dict_reader_keep_embedded_foundations():
+def test_older_direct_callers_of_the_room_dict_reader_add_embedded_foundations():
     room = _room("A")
+    room.properties.ph.add_foundation(_slab("held"))
     room.properties.ph.apply_properties_from_dict({"ph_foundations": [_slab().to_dict()]})
-    assert [f.identifier for f in room.properties.ph.ph_foundations] == ["slab"]
+    assert [f.identifier for f in room.properties.ph.ph_foundations] == ["held", "slab"]
+    with pytest.raises(ValueError, match="share the identifier"):
+        room.properties.ph.apply_properties_from_dict({"ph_foundations": [_slab(area=1.0).to_dict()]})
+
+
+def test_a_deep_copied_model_keeps_one_shared_foundation_and_segment():
+    import copy
+
+    a, b = _room("A"), _room("B", 4.0)
+    for rm in (a, b):
+        rm.properties.ph.add_foundation(
+            a.properties.ph.ph_foundations[0] if a.properties.ph.ph_foundations else _slab()
+        )
+        rm.properties.ph.ph_bldg_segment = a.properties.ph.ph_bldg_segment
+    copied = copy.deepcopy(Model("m", [a, b]))
+    ca, cb = (rm.properties.ph for rm in copied.rooms)
+
+    assert ca.ph_foundations[0] is cb.ph_foundations[0] and ca.ph_foundations[0].is_read_only
+    assert ca.ph_bldg_segment is cb.ph_bldg_segment and ca.ph_bldg_segment.is_read_only
+    assert ca.ph_foundations[0] is not a.properties.ph.ph_foundations[0]
 
 
 @pytest.mark.parametrize("identifier", ["", "   ", None])

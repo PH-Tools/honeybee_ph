@@ -20,7 +20,7 @@ except ImportError as e:
     raise ImportError("\nFailed to import honeybee:\n\t{}".format(e))
 
 try:
-    from honeybee_ph import space
+    from honeybee_ph import bldg_segment, foundations, space
     from honeybee_ph.bldg_segment import BldgSegment, new_read_only_bldg_segment
     from honeybee_ph.foundations import PhFoundation, PhFoundationFactory, distinct_foundations
     from honeybee_ph.thermal_bridge_collection import ThermalBridgeCollection
@@ -29,7 +29,7 @@ except ImportError as e:
 
 try:
     from honeybee_ph_utils import enumerables
-    from honeybee_ph_utils.read_only import ReadOnlyList
+    from honeybee_ph_utils.read_only import ReadOnlyList, make_read_only
 except ImportError as e:
     raise ImportError("\nFailed to import honeybee_ph_utils:\n\t{}".format(e))
 
@@ -100,8 +100,10 @@ class RoomPhProperties(object):
         if self._ph_bldg_segment is None:
             self._ph_bldg_segment = new_read_only_bldg_segment()
         elif not self._ph_bldg_segment.is_read_only:
-            # -- copy.deepcopy() of an HB Room copies the segment without its protection
-            self._ph_bldg_segment = self._ph_bldg_segment.as_read_only()
+            # -- copy.deepcopy() of an HB Room copies the segment without its protection. The copy
+            # -- belongs to the deep copy alone, so protect it in place: HB Rooms copied together
+            # -- keep sharing it.
+            self._ph_bldg_segment = make_read_only(self._ph_bldg_segment, bldg_segment.READ_ONLY_MESSAGE)
         return self._ph_bldg_segment
 
     @ph_bldg_segment.setter
@@ -163,9 +165,13 @@ class RoomPhProperties(object):
 
     def _held_foundations(self):
         # type: () -> Tuple[PhFoundation, ...]
-        """The HB Room's Foundations, read-only again after copy.deepcopy(), which copies them without protection."""
+        """The HB Room's Foundations, read-only again after copy.deepcopy(), which copies them without protection.
+
+        The copies belong to the deep copy alone, so they are protected in place: HB Rooms
+        copied together keep sharing them.
+        """
         if not all(f.is_read_only for f in self._ph_foundations):
-            self._ph_foundations = tuple(f.as_read_only() for f in self._ph_foundations)
+            self._ph_foundations = tuple(make_read_only(f, foundations.READ_ONLY_MESSAGE) for f in self._ph_foundations)
         return self._ph_foundations
 
     @ph_foundations.setter
@@ -303,8 +309,8 @@ class RoomPhProperties(object):
 
         # -- A v1 abridged dict embeds its Foundations. The HB Model loader then replaces
         # -- them with the shared ones; this keeps them for older direct callers.
-        if room_prop_dict.get("ph_foundations"):
-            self.ph_foundations = [PhFoundationFactory.from_dict(d) for d in room_prop_dict["ph_foundations"]]
+        for f_dict in room_prop_dict.get("ph_foundations") or []:
+            self.add_foundation(PhFoundationFactory.from_dict(f_dict))
 
         return None
 
