@@ -122,3 +122,9 @@ def test_builder_error():
     d = {"device_class_name": "NotAnExhaustDevice"}
     with pytest.raises(ventilation.UnknownPhExhaustVentTypeError):
         obj2 = ventilation.PhExhaustDeviceBuilder.from_dict(d)
+
+
+def test_a_concrete_type_refuses_the_dict_of_another():
+    d = ventilation.ExhaustVentUserDefined().to_dict()
+    with pytest.raises(ValueError, match="Expected the dict of a ExhaustVentDryer"):
+        ventilation.ExhaustVentDryer.from_dict(d)

@@ -694,11 +694,15 @@ class _ExhaustVentilatorBase(_shared_systems.SharedDevice):
     @classmethod
     def from_dict(cls, _input_dict):
         # type: (Dict[str, Any]) -> _ExhaustVentilatorBase
+        """Build this type of device. Use PhExhaustDeviceBuilder for a dict of any type."""
         new_obj = cls()
+        if _input_dict["device_class_name"] != new_obj.device_class_name:
+            raise ValueError(
+                "Expected the dict of a {}. Got: {!r}.".format(cls.__name__, _input_dict["device_class_name"])
+            )
         new_obj.display_name = _input_dict["display_name"]
         new_obj.identifier = _input_dict["identifier"]
         new_obj.user_data = _input_dict.get("user_data", {})
-        new_obj.device_class_name = _input_dict["device_class_name"]
         new_obj.quantity = _input_dict["quantity"]
         new_obj.annual_runtime_minutes = _input_dict["annual_runtime_minutes"]
         new_obj.exhaust_flow_rate_m3s = _input_dict["exhaust_flow_rate_m3s"]
