@@ -13,7 +13,7 @@ ISSUE: To file before phase 02 starts · [required procedure](../ISSUES.md)
 
 **Goal.** Protect shared Building Segment configuration while retaining real certification membership. One HB Room has one segment. Two unrelated default segments with equal values remain distinct.
 
-**Carried from phase 01.** PHX's certification map is last-write-wins by HB Room ID, so an uncertified HB Room reusing a certified HB Room's ID can drop that segment before the Thermal Bridge ownership check ([review on PHX #278](https://github.com/PH-Tools/PHX/pull/278)). Reject ambiguous HB Room IDs before building the map.
+**Carried from phase 01.** PHX's certification map is last-write-wins by HB Room ID, so an uncertified HB Room reusing a certified HB Room's ID can drop that segment before the Thermal Bridge ownership check ([review on PHX #278](https://github.com/PH-Tools/PHX/pull/278)). Reject ambiguous HB Room IDs before building the map. The phase 01 native replay also showed repeated HB Room IDs (a Bldg Segment fed the same Rooms twice, or two copies of one Room) reaching HBJSON without an error; decide where to refuse them. Also carry the Grasshopper Add Thermal Bridges help-text update if phase 01 has not done it.
 
 ## Follow the group
 

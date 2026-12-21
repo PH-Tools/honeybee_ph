@@ -90,12 +90,13 @@ Date 2026-12-21 · Implemented on branch · [#202](https://github.com/PH-Tools/h
 **Known limits and owed work**
 
 - PHX now refuses a run assigned to HB Rooms in two certified segments. A v1 model where Add Thermal Bridges ran on HB Rooms that never went through one Bldg Segment (each HB Room keeps its own default segment) now fails export with that message; v1 counted those runs once per Variant. The GH Add help still describes the old behavior.
-- Not run yet: HB Dump/Load, older embedded component wrappers, the GH tree and Data Dam in Rhino. `IGH.component_solve_key` has run only against the test double.
+- HB Dump/Load, the GH tree, the Data Dam and `IGH.component_solve_key` ran natively (above). Older embedded wrappers were not exercised beyond the fixture's saved scripts.
 - No transform cache: per-Room transforms cost the same as v1. Restore sharing only if a budget demands it.
 - IronPython 2.7's `hasattr(segment, "thermal_bridges")` returns False instead of raising.
 - A run removed upstream while a Data Dam holds it still survives, as in v1 (the pilot's revision tracking caught it).
 - A detached abridged HB Room cannot carry its collection (Honeybee skips extension loading).
-- Owed with the native replay (needs a disposable Rhino): the Grasshopper Add component help text still describes segment storage, the real GH tree / Data Dam replay, and old saved canvases.
+- **Native replay done 2026-12-21** in a disposable Rhino 8 ([GH #121](https://github.com/PH-Tools/honeybee_grasshopper_ph/pull/121), `da23f44`): `scripts/replay_thermal_bridges.py` (Add on 1 and 4 Rooms, partial solves, Data Dam: unchanged recompute accepted and stale edit refused, GH trees) and `scripts/replay_thermal_bridge_prefixes.py` (12-case HB Move prefix matrix) pass on the saved components with the worktree packages in a private IronPython engine. Repeated HB Room IDs still reach HBJSON without an error, as in v1; phase 02 owns that.
+- Still owed: the Grasshopper Add component help text (segment wording), changed through the GH component workflow.
 - PHX's `honeybee-ph>=1.33.102` floor must move with the coordinated release (phase 12).
 - Filed: [HBPH+ #13](https://github.com/PH-Tools/honeybee_grasshopper_ph_plus/issues/13) (Thermal Bridge report), [PHX #279](https://github.com/PH-Tools/PHX/issues/279) (conversion mutates source Spaces). A duplicate HB Room ID across certified and uncertified segments can bypass ownership checks; it moves to phase 02.
 
