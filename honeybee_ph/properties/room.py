@@ -23,6 +23,7 @@ try:
     from honeybee_ph import space
     from honeybee_ph.bldg_segment import BldgSegment
     from honeybee_ph.foundations import PhFoundation, PhFoundationFactory
+    from honeybee_ph.thermal_bridge_collection import ThermalBridgeCollection
 except ImportError as e:
     raise ImportError("\nFailed to import honeybee_ph:\n\t{}".format(e))
 
@@ -32,6 +33,7 @@ except ImportError as e:
     raise ImportError("\nFailed to import honeybee_ph_utils:\n\t{}".format(e))
 
 try:
+    from honeybee_energy_ph.construction.thermal_bridge import PhThermalBridge
     from honeybee_energy_ph.properties.load.equipment import migrate_legacy_equipment_collections
 except ImportError as e:
     raise ImportError("\nFailed to import honeybee_energy_ph:\n\t{}".format(e))
@@ -79,9 +81,30 @@ class RoomPhProperties(object):
         self.id_num = 0
         self._spaces = list()  # type: List[space.Space]
         self.ph_bldg_segment = BldgSegment()
+        self._thermal_bridges = ThermalBridgeCollection()
         self._ph_foundations = {}  # type: Dict[str, PhFoundation]
         self.specific_heat_capacity = PhSpecificHeatCapacity("1-LIGHTWEIGHT")
         self.specific_heat_capacity_wh_m2k = None  # type: None | int
+
+    @property
+    def thermal_bridges(self):
+        # type: () -> ThermalBridgeCollection
+        """The Thermal Bridges assigned to this HB Room. Any number of HB Rooms can share one collection.
+
+        A collection never changes. To add runs, assign a new one:
+        ph.thermal_bridges = ph.thermal_bridges.with_added(runs)
+        """
+        return self._thermal_bridges
+
+    @thermal_bridges.setter
+    def thermal_bridges(self, collection):
+        # type: (ThermalBridgeCollection) -> None
+        if not isinstance(collection, ThermalBridgeCollection):
+            raise TypeError(
+                "Assign a ThermalBridgeCollection to an HB Room, for example "
+                "ph.thermal_bridges = ph.thermal_bridges.with_added(runs). Got: {!r}.".format(collection)
+            )
+        self._thermal_bridges = collection
 
     @property
     def spaces(self):
@@ -120,6 +143,7 @@ class RoomPhProperties(object):
                 new_obj._spaces.append(sp.duplicate(_host))
 
         new_obj.ph_bldg_segment = self.ph_bldg_segment.duplicate()
+        new_obj._thermal_bridges = self._thermal_bridges  # -- Immutable, so shared
 
         for f in self.ph_foundations:
             new_obj.add_foundation(f.duplicate())
@@ -145,10 +169,13 @@ class RoomPhProperties(object):
             d["id_num"] = self.id_num
             d["ph_bldg_segment"] = self.ph_bldg_segment.to_dict()
             d["ph_foundations"] = [f.to_dict() for f in self.ph_foundations]
+            d["thermal_bridge_collection"] = self.thermal_bridges.to_dict() if self.thermal_bridges else None
         else:
             d["type"] = "RoomPhPropertiesAbridged"
             d["ph_bldg_segment_id"] = self.ph_bldg_segment.identifier
             d["ph_foundations"] = [f.to_dict() for f in self.ph_foundations]
+            # -- Resolved against the Model's 'thermal_bridge_collections'
+            d["thermal_bridge_collection_id"] = self.thermal_bridges.identifier
 
         return {"ph": d}
 
@@ -170,6 +197,7 @@ class RoomPhProperties(object):
             new_prop.ph_bldg_segment = BldgSegment.from_dict(_input_dict.get("ph_bldg_segment", {}))
         else:
             new_prop.ph_bldg_segment = None
+        new_prop.thermal_bridges = thermal_bridges_from_room_dict(_input_dict)
 
         for sp in (space.Space.from_dict(d, host) for d in _input_dict.get("spaces", [])):
             new_prop.add_new_space(sp)
@@ -245,6 +273,21 @@ class RoomPhProperties(object):
         except IndexError:
             self.add_new_space(_new_space)
 
+    def add_prefix(self, prefix):
+        # type: (str) -> None
+        """Make this HB Room's Thermal Bridges a new physical placement, named by the prefix.
+
+        Called by Honeybee's Room.add_prefix. Every HB Room copied with the same prefix
+        derives the same new run identifiers, so runs shared before the copy stay
+        shared after it. A blank prefix keeps the identifiers. The Building Segment
+        is unchanged.
+
+        Arguments:
+        ----------
+            * prefix (str): The Honeybee prefix of the copied HB Room.
+        """
+        self._thermal_bridges = self._thermal_bridges.prefixed(prefix)
+
     def move(self, moving_vec3D):
         # type: (Vector3D) -> None
         """Move the RoomPhProperties and its Volumes along a vector.
@@ -254,6 +297,7 @@ class RoomPhProperties(object):
         """
         self._spaces = [space.move(moving_vec3D) for space in self.spaces]
         self.ph_bldg_segment = self.ph_bldg_segment.move(moving_vec3D)
+        self._thermal_bridges = self._thermal_bridges.transformed("move", moving_vec3D)
 
     def rotate(self, axis_vec3D, angle_degrees, origin_pt3D):
         # type: (Vector3D, float, Point3D) -> None
@@ -270,6 +314,7 @@ class RoomPhProperties(object):
         """
         self._spaces = [space.rotate(axis_vec3D, angle_degrees, origin_pt3D) for space in self.spaces]
         self.ph_bldg_segment = self.ph_bldg_segment.rotate(axis_vec3D, angle_degrees, origin_pt3D)
+        self._thermal_bridges = self._thermal_bridges.transformed("rotate", axis_vec3D, angle_degrees, origin_pt3D)
 
     def rotate_xy(self, angle_degrees, origin_pt3D):
         # type: (float, Point3D) -> None
@@ -281,6 +326,7 @@ class RoomPhProperties(object):
         """
         self._spaces = [space.rotate_xy(angle_degrees, origin_pt3D) for space in self.spaces]
         self.ph_bldg_segment = self.ph_bldg_segment.rotate_xy(angle_degrees, origin_pt3D)
+        self._thermal_bridges = self._thermal_bridges.transformed("rotate_xy", angle_degrees, origin_pt3D)
 
     def reflect(self, plane):
         # type: (Plane) -> None
@@ -291,6 +337,7 @@ class RoomPhProperties(object):
         """
         self._spaces = [space.reflect(plane.n, plane.o) for space in self.spaces]
         self.ph_bldg_segment = self.ph_bldg_segment.reflect(plane)
+        self._thermal_bridges = self._thermal_bridges.transformed("reflect", plane)
 
     def scale(self, scale_factor, origin_pt3D=None):
         # type: (float, Optional[Point3D]) -> None
@@ -303,8 +350,32 @@ class RoomPhProperties(object):
         """
         self._spaces = [space.scale(scale_factor, origin_pt3D) for space in self.spaces]
         self.ph_bldg_segment = self.ph_bldg_segment.scale(scale_factor, origin_pt3D)
+        self._thermal_bridges = self._thermal_bridges.transformed("scale", scale_factor, origin_pt3D)
 
     # TODO: Transform Foundations....
+
+
+def thermal_bridges_from_room_dict(_input_dict):
+    # type: (Dict[str, Any]) -> ThermalBridgeCollection
+    """Read the Thermal Bridges of a standalone (unabridged) RoomPhProperties dict, v2 or v1.
+
+    A v2 dict carries 'thermal_bridge_collection' (null when empty). A v1 dict
+    stores the runs on its Building Segment; they all become this HB Room's.
+    """
+    if "thermal_bridge_collection_id" in _input_dict:
+        raise ValueError(
+            "A Thermal Bridge collection reference needs its HB Model. Save a standalone HB Room unabridged."
+        )
+    v1_runs = (_input_dict.get("ph_bldg_segment") or {}).get("thermal_bridges") or {}
+    if "thermal_bridge_collection" not in _input_dict:
+        return ThermalBridgeCollection(PhThermalBridge.from_dict(d) for d in v1_runs.values())
+    if v1_runs:
+        raise ValueError(
+            "This HB Room stores Thermal Bridges on both the HB Room and its Building Segment. "
+            "Only v1 files store them on the segment."
+        )
+    collection_dict = _input_dict["thermal_bridge_collection"]
+    return ThermalBridgeCollection.from_dict(collection_dict) if collection_dict else ThermalBridgeCollection()
 
 
 def get_ph_prop_from_room(_room):

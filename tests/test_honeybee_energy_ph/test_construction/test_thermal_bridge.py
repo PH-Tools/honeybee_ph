@@ -176,16 +176,19 @@ def test_PhThermalBridgeType_from_dict_still_rejects_invalid_non_blank_values():
 def test_legacy_model_with_blank_thermal_bridge_group_type_loads():
     room = Room.from_box("room_1", 5, 5, 3)
     tb = thermal_bridge.PhThermalBridge("tb_legacy", LineSegment3D(Point3D(0, 0, 0), Point3D(1, 0, 0)))
-    room.properties.ph.ph_bldg_segment.add_new_thermal_bridge(tb)
+    tb_dict = tb.to_dict()
+    tb_dict["_group_type"] = {"value": ""}
 
-    model = Model("legacy_tb_model", [room])
-    model_dict = model.to_dict()
-    seg_id = room.properties.ph.ph_bldg_segment.identifier
-    seg_dict = next(seg for seg in model_dict["properties"]["ph"]["bldg_segments"] if seg["identifier"] == seg_id)
-    seg_dict["thermal_bridges"]["tb_legacy"]["_group_type"] = {"value": ""}
+    # -- A v1 file: the run is stored on the Building Segment and there is no registry_version.
+    model_dict = Model("legacy_tb_model", [room]).to_dict()
+    ph = model_dict["properties"]["ph"]
+    for key in ("registry_version", "thermal_bridge_collections", "thermal_bridges"):
+        del ph[key]
+    del model_dict["rooms"][0]["properties"]["ph"]["thermal_bridge_collection_id"]
+    ph["bldg_segments"][0]["thermal_bridges"] = {"tb_legacy": tb_dict}
 
     reloaded = Model.from_dict(model_dict)
-    reloaded_tb = reloaded.rooms[0].properties.ph.ph_bldg_segment.thermal_bridges["tb_legacy"]
+    reloaded_tb = reloaded.rooms[0].properties.ph.thermal_bridges["tb_legacy"]
     assert reloaded_tb.group_type.value == "15-AMBIENT"
     assert reloaded_tb.group_type.number == 15
 

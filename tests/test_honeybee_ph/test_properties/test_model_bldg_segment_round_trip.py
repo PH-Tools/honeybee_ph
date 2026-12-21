@@ -7,6 +7,7 @@ import honeybee_ph._extend_honeybee_ph  # noqa: F401  (registers the '.ph' prope
 from honeybee_energy_ph.construction.thermal_bridge import PhThermalBridge
 from honeybee_ph.bldg_segment import BldgSegment
 from honeybee_ph.properties.model import ModelPhProperties
+from honeybee_ph.thermal_bridge_collection import ThermalBridgeCollection
 from honeybee_ph_standards.sourcefactors.factors import Factor
 
 
@@ -128,7 +129,9 @@ def test_model_duplicate_preserves_shared_bldg_segment_identity_and_round_trips(
 def test_model_transforms_preserve_shared_bldg_segment_identity(transform_name, apply_transform, expected_tb_end):
     model, shared_segment, _ = _model_with_shared_segment()
     tb_geom = LineSegment3D.from_end_points(Point3D(0, 0, 0), Point3D(10, 0, 0))
-    shared_segment.add_new_thermal_bridge(PhThermalBridge(_identifier="tb_1", _geometry=tb_geom))
+    runs = ThermalBridgeCollection([PhThermalBridge(_identifier="tb_1", _geometry=tb_geom)])
+    for rm in model.rooms[:2]:
+        rm.properties.ph.thermal_bridges = runs
 
     apply_transform(model)
     segments = [rm.properties.ph.ph_bldg_segment for rm in model.rooms]  # type: ignore
@@ -136,9 +139,11 @@ def test_model_transforms_preserve_shared_bldg_segment_identity(transform_name, 
     assert segments[0] is segments[1], "{} broke shared BldgSegment identity".format(transform_name)
     assert segments[0] is not segments[2]
 
-    # -- Thermal bridge geometry on the shared BldgSegment was transformed exactly once
-    transformed_tb = segments[0].thermal_bridges["tb_1"]
-    assert transformed_tb.geometry.p2.is_equivalent(expected_tb_end, 1e-6)
+    # -- Each HB Room's Thermal Bridge geometry was transformed exactly once, keeping its identifiers
+    for rm in model.rooms[:2]:
+        transformed = rm.properties.ph.thermal_bridges
+        assert transformed.identifier == runs.identifier
+        assert transformed["tb_1"].geometry.p2.is_equivalent(expected_tb_end, 1e-6)
 
     # -- Mutating is_certified on Room 0 is reflected on sibling Room 1
     segments[0].is_certified = False

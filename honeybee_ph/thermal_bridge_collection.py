@@ -13,6 +13,11 @@ except ImportError:
     pass  # IronPython 2.7
 
 try:
+    from honeybee.typing import clean_ep_string, valid_ep_string
+except ImportError as e:
+    raise ImportError("\nFailed to import honeybee:\n\t{}".format(e))
+
+try:
     from honeybee_energy_ph.construction.thermal_bridge import PhThermalBridge, PhThermalBridgeType
 except ImportError as e:
     raise ImportError("\nFailed to import honeybee_energy_ph:\n\t{}".format(e))
@@ -36,16 +41,21 @@ def _derived_id(kind, *fields):
     return str(uuid5(_NAMESPACE, str(":".join([kind] + encoded))))
 
 
+def _clean_identifier(identifier):
+    # type: (Any) -> str
+    """Return the identifier as a Thermal Bridge stores it after a JSON round trip."""
+    return valid_ep_string(clean_ep_string(str(identifier)), "Thermal Bridge identifier")
+
+
 class _FrozenThermalBridge(PhThermalBridge):
     """A Thermal Bridge held by a ThermalBridgeCollection. Duplicate it to get an editable copy."""
 
     def __init__(self, source):
         # type: (PhThermalBridge) -> None
         state = dict(source.__dict__)
-        state["_identifier"] = str(source.identifier)
+        state["_identifier"] = _clean_identifier(source.identifier)
         state["_group_type"] = PhThermalBridgeType(source.group_type.value)
-        state["_frozen_user_data"] = deepcopy(source.user_data)
-        state.pop("user_data", None)
+        state["_user_data"] = deepcopy(source.user_data)
         self.__dict__.update(state)
 
     def __setattr__(self, key, value):
@@ -60,7 +70,7 @@ class _FrozenThermalBridge(PhThermalBridge):
     def user_data(self):
         # type: () -> Dict[str, Any]
         """A copy of the user data."""
-        return deepcopy(self._frozen_user_data)
+        return deepcopy(self._user_data)
 
     @property
     def group_type(self):
@@ -72,8 +82,7 @@ class _FrozenThermalBridge(PhThermalBridge):
         # type: () -> PhThermalBridge
         """Return an editable PhThermalBridge with the same identifier and values."""
         editable = PhThermalBridge(self.identifier, self.geometry)
-        editable.user_data = self.user_data
-        editable.display_name = self.display_name
+        editable.set_base_attrs_from_obj(self)
         editable.quantity = self.quantity
         editable.group_type = self._group_type.value
         editable.psi_value = self.psi_value
@@ -105,9 +114,7 @@ class ThermalBridgeCollection(object):
         for bridge in bridges:
             if not isinstance(bridge, PhThermalBridge):
                 raise TypeError("Expected a PhThermalBridge. Got: {!r}.".format(bridge))
-            key = str(bridge.identifier)
-            if not key.strip():
-                raise ValueError("A Thermal Bridge needs a non-empty identifier.")
+            key = _clean_identifier(bridge.identifier)
             existing = items.get(key)
             if existing is None:
                 items[key] = bridge if isinstance(bridge, _FrozenThermalBridge) else _FrozenThermalBridge(bridge)
@@ -145,11 +152,11 @@ class ThermalBridgeCollection(object):
 
     def __contains__(self, identifier):
         # type: (Any) -> bool
-        return str(identifier) in self._items
+        return _clean_identifier(identifier) in self._items
 
     def __getitem__(self, identifier):
         # type: (Any) -> PhThermalBridge
-        return self._items[str(identifier)]
+        return self._items[_clean_identifier(identifier)]
 
     def values(self):
         # type: () -> Tuple[PhThermalBridge, ...]
@@ -165,19 +172,40 @@ class ThermalBridgeCollection(object):
     # -- New collections
 
     def with_added(self, bridges):
-        # type: (Iterable[PhThermalBridge]) -> ThermalBridgeCollection
+        # type: (Iterable[PhThermalBridge] | ThermalBridgeCollection) -> ThermalBridgeCollection
         """Return the collection with the runs added. Return this collection if nothing changes.
 
         Arguments:
         ----------
-            * bridges (Iterable[PhThermalBridge]): The runs to add.
+            * bridges (Iterable[PhThermalBridge] | ThermalBridgeCollection): The runs to add.
 
         Returns:
         --------
             * ThermalBridgeCollection: The new set of runs. The HB Rooms holding this
                 collection are unchanged.
         """
-        return self.union((self, ThermalBridgeCollection(bridges)))
+        if not isinstance(bridges, ThermalBridgeCollection):
+            bridges = ThermalBridgeCollection(bridges)
+        return self.union((self, bridges))
+
+    def without(self, identifiers):
+        # type: (Iterable[Any]) -> ThermalBridgeCollection
+        """Return the collection without the named runs. Return this collection if nothing changes.
+
+        Arguments:
+        ----------
+            * identifiers (Iterable[Any]): The identifiers of the runs to remove. An
+                identifier that is not in the collection is ignored.
+
+        Returns:
+        --------
+            * ThermalBridgeCollection: The remaining runs. The HB Rooms holding this
+                collection are unchanged.
+        """
+        removed = set(_clean_identifier(i) for i in identifiers).intersection(self._items)
+        if not removed:
+            return self
+        return ThermalBridgeCollection(v for k, v in self._items.items() if k not in removed)
 
     @classmethod
     def union(cls, collections):
@@ -278,6 +306,10 @@ class ThermalBridgeCollection(object):
     def from_dict(cls, _input_dict, definitions=None):
         # type: (Dict[str, Any], Optional[Dict[str, PhThermalBridge]]) -> ThermalBridgeCollection
         """Load a collection with complete runs, or resolve run references against a Model's definitions.
+
+        The stored identifier only links HB Rooms to the collection inside one file.
+        The loaded collection derives its identifier from its runs, so a file
+        written by another tool need not reproduce the derivation.
 
         Arguments:
         ----------

@@ -25,20 +25,22 @@ except ImportError as e:
     raise ImportError("\nFailed to import honeybee:\n\t{}".format(e))
 
 try:
-    from honeybee import extensionutil
-except ImportError as e:
-    raise ImportError("\nFailed to import honeybee:\n\t{}".format(e))
-
-try:
     from honeybee_ph.bldg_segment import BldgSegment
     from honeybee_ph.team import ProjectTeam
+    from honeybee_ph.thermal_bridge_collection import ThermalBridgeCollection
 except ImportError as e:
     raise ImportError("\nFailed to import honeybee_ph:\n\t{}".format(e))
 
 try:
+    from honeybee_energy_ph.construction.thermal_bridge import PhThermalBridge
     from honeybee_energy_ph.properties.load.equipment import migrate_legacy_equipment_collections
 except ImportError as e:
     raise ImportError("\nFailed to import honeybee_energy_ph:\n\t{}".format(e))
+
+
+# -- The Model 'ph' layout. 2 stores shared Thermal Bridges at the Model level and
+# -- links each HB Room to one membership list. Files without the key are v1.
+REGISTRY_VERSION = 2
 
 
 class ModelPhProperties(object):
@@ -210,6 +212,35 @@ class ModelPhProperties(object):
 
         return list(ph_bldg_segment_dicts.values())
 
+    @property
+    def thermal_bridges(self):
+        # type: () -> ThermalBridgeCollection
+        """Every distinct Thermal Bridge assigned to the Model's HB Rooms.
+
+        Raises ValueError if two different runs share an identifier.
+        """
+        return ThermalBridgeCollection.for_rooms(self.host.rooms if self.host else ())
+
+    def _thermal_bridge_registry(self):
+        # type: () -> Tuple[List[ThermalBridgeCollection], ThermalBridgeCollection]
+        """Return the Model's distinct collections, one per identifier, and all their runs.
+
+        Raises ValueError if two different runs share an identifier. Two collections
+        with one identifier hold the same run identifiers, so once their runs agree
+        either can stand for both.
+        """
+        collections = {}  # type: Dict[str, ThermalBridgeCollection]
+        distinct = []  # type: List[ThermalBridgeCollection]
+        seen = set()
+        for rm in self.host.rooms if self.host else ():
+            collection = rm.properties.ph.thermal_bridges
+            if collection and id(collection) not in seen:
+                seen.add(id(collection))
+                distinct.append(collection)
+                collections.setdefault(collection.identifier, collection)
+        runs = ThermalBridgeCollection.union(distinct)
+        return [collections[k] for k in sorted(collections)], runs
+
     def to_dict(self, abridged=False):
         # type: (bool) -> dict[str, dict]
 
@@ -224,6 +255,14 @@ class ModelPhProperties(object):
         d["id_num"] = self.id_num
         d["bldg_segments"] = self._get_bldg_segment_dicts()
         d["team"] = self.team.to_dict()
+
+        # -- Each run is written once. Each HB Room refers to one membership list by
+        # -- 'thermal_bridge_collection_id'. The union checks that runs sharing an
+        # -- identifier match, which also makes equal collection identifiers interchangeable.
+        d["registry_version"] = REGISTRY_VERSION
+        rm_collections, runs = self._thermal_bridge_registry()
+        d["thermal_bridge_collections"] = [c.to_dict(abridged=True) for c in rm_collections]
+        d["thermal_bridges"] = [tb.to_dict() for tb in runs.values()]
 
         return {"ph": d}
 
@@ -294,6 +333,35 @@ class ModelPhProperties(object):
 
         return bldg_segments_, team
 
+    @staticmethod
+    def load_room_thermal_bridges_from_dict(ph_dict, room_ph_dicts):
+        # type: (Dict[str, Any], List[Optional[Dict[str, Any]]]) -> List[ThermalBridgeCollection]
+        """Return the Thermal Bridges of each HB Room in a Model 'ph' dict, in HB Room order.
+
+        A v2 file ('registry_version': 2) links each HB Room to a Model collection.
+        A v1 file stores runs on each Building Segment: every HB Room in the
+        segment gets all of them, as one shared collection.
+
+        Arguments:
+        ----------
+            * ph_dict (Dict[str, Any]): The Model's 'ph' properties dict.
+            * room_ph_dicts (List[Optional[Dict[str, Any]]]): Each HB Room's 'ph'
+                properties dict, or None.
+
+        Returns:
+        --------
+            * List[ThermalBridgeCollection]: One collection per HB Room.
+        """
+        version = ph_dict.get("registry_version")
+        if version is None:
+            return _v1_room_thermal_bridges(ph_dict, room_ph_dicts)
+        if version != REGISTRY_VERSION:
+            raise ValueError(
+                "This HB Model was written with Honeybee-PH registry version {!r}. This version of "
+                "Honeybee-PH reads versions 1 to {}. Update Honeybee-PH.".format(version, REGISTRY_VERSION)
+            )
+        return _v2_room_thermal_bridges(ph_dict, room_ph_dicts)
+
     def apply_properties_from_dict(self, data):
         # type: (Dict[str, Any]) -> None
         """Apply the .ph properties of a dictionary to the host Model of this object.
@@ -334,6 +402,7 @@ class ModelPhProperties(object):
 
         # re-build all of the .ph property objects from the HB-Model dict as python objects
         bldg_segments, self.team = self.load_properties_from_dict(data)
+        rm_thermal_bridges = self.load_room_thermal_bridges_from_dict(data["properties"]["ph"], room_ph_dicts)
 
         migrate_legacy_equipment_collections(self.host.rooms)
 
@@ -342,6 +411,8 @@ class ModelPhProperties(object):
             if not room_dict:
                 continue
             room.properties.ph.apply_properties_from_dict(room_dict, bldg_segments)
+        for room, collection in zip(self.host.rooms, rm_thermal_bridges):
+            room.properties.ph.thermal_bridges = collection
 
         apertures = []
         faces = []
@@ -362,3 +433,85 @@ class ModelPhProperties(object):
             if not dr_dict:
                 continue
             door.properties.ph.apply_properties_from_dict(dr_dict)
+
+
+def _v1_room_thermal_bridges(ph_dict, room_ph_dicts):
+    # type: (Dict[str, Any], List[Optional[Dict[str, Any]]]) -> List[ThermalBridgeCollection]
+    """Give every HB Room all the v1 Thermal Bridges stored on its Building Segment."""
+    if "thermal_bridge_collections" in ph_dict or "thermal_bridges" in ph_dict:
+        raise ValueError("This HB Model has Thermal Bridge registry data but no 'registry_version'.")
+    for rm_dict in room_ph_dicts:
+        if rm_dict and ("thermal_bridge_collection_id" in rm_dict or "thermal_bridge_collection" in rm_dict):
+            raise ValueError("This HB Model has HB Room Thermal Bridge links but no 'registry_version'.")
+
+    # -- Segment dicts can repeat (Model list and inline HB Rooms). Equal copies are fine.
+    segment_dicts = list(ph_dict.get("bldg_segments", []))
+    segment_dicts += [d["ph_bldg_segment"] for d in room_ph_dicts if d and d.get("ph_bldg_segment")]
+    runs_by_segment = {}  # type: Dict[str, Dict[str, Any]]
+    for seg_dict in segment_dicts:
+        seg_id = seg_dict.get("identifier", "")
+        runs = seg_dict.get("thermal_bridges") or {}
+        if runs_by_segment.setdefault(seg_id, runs) != runs:
+            raise ValueError(
+                "Two Building Segments share identifier {!r} but differ in Thermal Bridges.".format(seg_id)
+            )
+
+    collections = {}  # type: Dict[str, ThermalBridgeCollection]
+    room_collections = []
+    for rm_dict in room_ph_dicts:
+        rm_dict = rm_dict or {}
+        seg_id = rm_dict.get("ph_bldg_segment_id") or (rm_dict.get("ph_bldg_segment") or {}).get("identifier")
+        if seg_id not in collections:
+            runs = runs_by_segment.get(seg_id) or {}
+            collections[seg_id] = ThermalBridgeCollection(PhThermalBridge.from_dict(d) for d in runs.values())
+        room_collections.append(collections[seg_id])
+    return room_collections
+
+
+def _v2_room_thermal_bridges(ph_dict, room_ph_dicts):
+    # type: (Dict[str, Any], List[Optional[Dict[str, Any]]]) -> List[ThermalBridgeCollection]
+    """Resolve each HB Room's 'thermal_bridge_collection_id' against the Model registry."""
+    for seg_dict in ph_dict.get("bldg_segments", []):
+        if seg_dict.get("thermal_bridges"):
+            raise ValueError(
+                "Building Segment {!r} stores Thermal Bridges in a registry version {} file. "
+                "Only v1 files store them on segments.".format(seg_dict.get("identifier"), REGISTRY_VERSION)
+            )
+
+    definitions = {}  # type: Dict[str, PhThermalBridge]
+    for tb_dict in ph_dict.get("thermal_bridges", []):
+        tb = ThermalBridgeCollection([PhThermalBridge.from_dict(tb_dict)]).values()[0]
+        if tb.identifier in definitions:
+            raise ValueError("The HB Model defines Thermal Bridge {!r} twice.".format(tb.identifier))
+        definitions[tb.identifier] = tb
+
+    collections = {}  # type: Dict[str, ThermalBridgeCollection]
+    for row in ph_dict.get("thermal_bridge_collections", []):
+        key = row.get("identifier")
+        if key in collections or "thermal_bridge_ids" not in row or not row["thermal_bridge_ids"]:
+            raise ValueError("Invalid, empty or repeated Thermal Bridge collection {!r}.".format(key))
+        collections[key] = ThermalBridgeCollection.from_dict(row, definitions)
+
+    used_runs = set(k for c in collections.values() for k in c)
+    unused_runs = sorted(set(definitions) - used_runs)
+    if unused_runs:
+        raise ValueError("No Thermal Bridge collection uses Thermal Bridges: {}.".format(", ".join(unused_runs)))
+
+    room_collections = []
+    used_collections = set()
+    for rm_dict in room_ph_dicts:
+        rm_dict = rm_dict or {}
+        if "thermal_bridge_collection" in rm_dict:
+            raise ValueError("An HB Room in an HB Model must link to its Thermal Bridges by collection identifier.")
+        key = rm_dict.get("thermal_bridge_collection_id")
+        if key is None:
+            room_collections.append(ThermalBridgeCollection())
+            continue
+        if key not in collections:
+            raise ValueError("An HB Room links to a missing Thermal Bridge collection {!r}.".format(key))
+        used_collections.add(key)
+        room_collections.append(collections[key])
+    unused_collections = sorted(set(collections) - used_collections)
+    if unused_collections:
+        raise ValueError("No HB Room uses Thermal Bridge collections: {}.".format(", ".join(unused_collections)))
+    return room_collections
