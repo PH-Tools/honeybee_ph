@@ -1,9 +1,9 @@
 # 07 · Supportive Devices
 
 DATE: 2026-12-20
-STATUS: Scoped
+STATUS: In progress
 AUTHOR: Codex with Ed May
-ISSUE: To file before phase 07 starts · [required procedure](../ISSUES.md)
+ISSUE: [#217](https://github.com/PH-Tools/honeybee_ph/issues/217) · [required procedure](../ISSUES.md)
 
 [Tracker](../STATUS.md) · [Common gates and evidence record](../PLAN.md#repeat-for-each-numbered-entity) · [API migration](../RELEASE.md#deprecation-contract-for-every-entity)
 
