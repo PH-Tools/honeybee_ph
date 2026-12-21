@@ -1,9 +1,9 @@
 # 02 · Building Segments and Certification
 
-DATE: 2026-12-20
-STATUS: Scoped
+DATE: 2026-12-21
+STATUS: In progress
 AUTHOR: Codex with Ed May
-ISSUE: To file before phase 02 starts · [required procedure](../ISSUES.md)
+ISSUE: [#204](https://github.com/PH-Tools/honeybee_ph/issues/204)
 
 [Tracker](../STATUS.md) · [Common gates and evidence record](../PLAN.md#repeat-for-each-numbered-entity) · [API migration](../RELEASE.md#deprecation-contract-for-every-entity)
 
