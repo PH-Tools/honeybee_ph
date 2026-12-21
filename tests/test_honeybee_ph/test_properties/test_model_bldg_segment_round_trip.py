@@ -70,10 +70,13 @@ def test_bldg_segments_survive_a_full_model_round_trip():
 def _as_v1(data):
     """Turn a Model dict into a v1 file: no registry, so its Building Segments may repeat."""
     ph = data["properties"]["ph"]
+    foundations = {d["identifier"]: d for d in ph.pop("foundations", [])}
     for key in ("registry_version", "thermal_bridges", "thermal_bridge_collections"):
         ph.pop(key, None)
     for rm in data["rooms"]:
         rm["properties"]["ph"].pop("thermal_bridge_collection_id", None)
+        rm_ph = rm["properties"]["ph"]
+        rm_ph["ph_foundations"] = [foundations[k] for k in rm_ph.pop("ph_foundation_ids", [])]
     return data
 
 

@@ -39,12 +39,14 @@ def round_trip(model):
 def as_v1(model_dict):
     """Rewrite a v2 Model dict the way Honeybee-PH 1.x stored it: runs on the segment, no registry."""
     ph = model_dict["properties"]["ph"]
+    foundations = {d["identifier"]: d for d in ph.pop("foundations")}
     definitions = {d["identifier"]: d for d in ph.pop("thermal_bridges")}
     collections = {c["identifier"]: c for c in ph.pop("thermal_bridge_collections")}
     del ph["registry_version"]
     segments = {s["identifier"]: s for s in ph["bldg_segments"]}
     for rm in model_dict["rooms"]:
         rm_ph = rm["properties"]["ph"]
+        rm_ph["ph_foundations"] = [foundations[k] for k in rm_ph.pop("ph_foundation_ids")]
         key = rm_ph.pop("thermal_bridge_collection_id")
         runs = segments[rm_ph["ph_bldg_segment_id"]].setdefault("thermal_bridges", {})
         for run_id in collections[key]["thermal_bridge_ids"] if key else []:

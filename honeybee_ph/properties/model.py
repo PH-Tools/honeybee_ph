@@ -26,6 +26,7 @@ except ImportError as e:
 
 try:
     from honeybee_ph.bldg_segment import BldgSegment, group_hb_rooms_by_bldg_segment, new_read_only_bldg_segment
+    from honeybee_ph.foundations import PhFoundation, PhFoundationFactory, distinct_foundations, foundations_for_rooms
     from honeybee_ph.team import ProjectTeam
     from honeybee_ph.thermal_bridge_collection import ThermalBridgeCollection
 except ImportError as e:
@@ -38,8 +39,8 @@ except ImportError as e:
     raise ImportError("\nFailed to import honeybee_energy_ph:\n\t{}".format(e))
 
 
-# -- The Model 'ph' layout. 2 stores shared Thermal Bridges at the Model level and
-# -- links each HB Room to one membership list. Files without the key are v1.
+# -- The Model 'ph' layout. 2 stores shared Thermal Bridges and Foundations once at the
+# -- Model level, and links each HB Room to them by identifier. Files without the key are v1.
 REGISTRY_VERSION = 2
 
 
@@ -92,6 +93,15 @@ class ModelPhProperties(object):
         return [segment for segment, _ in self.rooms_by_bldg_segment()]
 
     @property
+    def foundations(self):
+        # type: () -> List[PhFoundation]
+        """Every distinct Foundation attached to the Model's HB Rooms, in the order they first use them.
+
+        Raises ValueError if two different Foundations share an identifier.
+        """
+        return foundations_for_rooms(self.host.rooms if self.host else ())
+
+    @property
     def thermal_bridges(self):
         # type: () -> ThermalBridgeCollection
         """Every distinct Thermal Bridge assigned to the Model's HB Rooms.
@@ -142,6 +152,8 @@ class ModelPhProperties(object):
         rm_collections, runs = self._thermal_bridge_registry()
         d["thermal_bridge_collections"] = [c.to_dict(abridged=True) for c in rm_collections]
         d["thermal_bridges"] = [tb.to_dict() for tb in runs.values()]
+        # -- Each Foundation is written once. Each HB Room lists its 'ph_foundation_ids'.
+        d["foundations"] = [f.to_dict() for f in self.foundations]
 
         return {"ph": d}
 
@@ -237,6 +249,31 @@ class ModelPhProperties(object):
         return _v2_room_thermal_bridges(ph_dict, room_ph_dicts)
 
     @staticmethod
+    def load_room_foundations_from_dict(ph_dict, room_ph_dicts):
+        # type: (Dict[str, Any], List[Optional[Dict[str, Any]]]) -> List[List[PhFoundation]]
+        """Return the Foundations of each HB Room in a Model 'ph' dict, in HB Room order.
+
+        A v2 file ('registry_version': 2) defines each Foundation once at the Model and
+        links each HB Room by 'ph_foundation_ids'. A v1 file embeds full Foundations on
+        each HB Room ('ph_foundations', absent before v1.10.0). Either way, each
+        identifier becomes one read-only Foundation shared by the HB Rooms that link
+        to it, and only by them.
+
+        Arguments:
+        ----------
+            * ph_dict (Dict[str, Any]): The Model's 'ph' properties dict.
+            * room_ph_dicts (List[Optional[Dict[str, Any]]]): Each HB Room's 'ph'
+                properties dict, or None.
+
+        Returns:
+        --------
+            * List[List[PhFoundation]]: One list per HB Room.
+        """
+        if _registry_version(ph_dict) is None:
+            return _v1_room_foundations(ph_dict, room_ph_dicts)
+        return _v2_room_foundations(ph_dict, room_ph_dicts)
+
+    @staticmethod
     def load_room_bldg_segments_from_dict(ph_dict, room_ph_dicts, bldg_segments):
         # type: (Dict[str, Any], List[Optional[Dict[str, Any]]], Dict[str, BldgSegment]) -> List[Optional[BldgSegment]]
         """Return the Building Segment of each HB Room in a Model 'ph' dict, in HB Room order.
@@ -320,6 +357,7 @@ class ModelPhProperties(object):
         ph_dict = data["properties"]["ph"]
         rm_segments = self.load_room_bldg_segments_from_dict(ph_dict, room_ph_dicts, bldg_segments)
         rm_thermal_bridges = self.load_room_thermal_bridges_from_dict(ph_dict, room_ph_dicts)
+        rm_foundations = self.load_room_foundations_from_dict(ph_dict, room_ph_dicts)
 
         migrate_legacy_equipment_collections(self.host.rooms)
 
@@ -328,10 +366,13 @@ class ModelPhProperties(object):
             if not room_dict:
                 continue
             room.properties.ph.apply_properties_from_dict(room_dict)
-        for room, segment, collection in zip(self.host.rooms, rm_segments, rm_thermal_bridges):
+        for room, segment, collection, foundations in zip(
+            self.host.rooms, rm_segments, rm_thermal_bridges, rm_foundations
+        ):
             if segment is not None:
                 room.properties.ph.ph_bldg_segment = segment  # -- Read-only, so all its HB Rooms share it
             room.properties.ph.thermal_bridges = collection
+            room.properties.ph.ph_foundations = foundations  # -- Read-only, shared by the HB Rooms linking to it
 
         apertures = []
         faces = []
@@ -451,3 +492,67 @@ def _v2_room_thermal_bridges(ph_dict, room_ph_dicts):
     if unused_collections:
         raise ValueError("No HB Room uses Thermal Bridge collections: {}.".format(", ".join(unused_collections)))
     return room_collections
+
+
+def _v1_room_foundations(ph_dict, room_ph_dicts):
+    # type: (Dict[str, Any], List[Optional[Dict[str, Any]]]) -> List[List[PhFoundation]]
+    """Read the full Foundations each v1 HB Room embeds. One identifier is one shared Foundation."""
+    if "foundations" in ph_dict:
+        raise ValueError("This HB Model has Model Foundations but no 'registry_version'.")
+    loaded = []  # type: List[Tuple[str, List[PhFoundation]]]
+    for i, rm_dict in enumerate(room_ph_dicts):
+        rm_dict = rm_dict or {}
+        if "ph_foundation_ids" in rm_dict:
+            raise ValueError("This HB Model has HB Room Foundation links but no 'registry_version'.")
+        # -- Compare loaded Foundations, so copies that differ only in omitted legacy defaults agree.
+        foundations = [PhFoundationFactory.from_dict(d) for d in rm_dict.get("ph_foundations", [])]
+        loaded.append(("HB Room {} in the file".format(i), foundations))
+
+    shared = dict((f.identifier, f.as_read_only()) for f in distinct_foundations(loaded))
+    return [_unique([shared[f.identifier] for f in foundations]) for _, foundations in loaded]
+
+
+def _v2_room_foundations(ph_dict, room_ph_dicts):
+    # type: (Dict[str, Any], List[Optional[Dict[str, Any]]]) -> List[List[PhFoundation]]
+    """Resolve each HB Room's 'ph_foundation_ids' against the Model's 'foundations'."""
+    definitions = {}  # type: Dict[str, PhFoundation]
+    for f_dict in ph_dict.get("foundations", []):
+        foundation = PhFoundationFactory.from_dict(f_dict).as_read_only()
+        if not f_dict.get("identifier") or foundation.identifier in definitions:
+            raise ValueError(
+                "The HB Model defines Foundation {!r} twice, or without an identifier.".format(foundation.identifier)
+            )
+        definitions[foundation.identifier] = foundation
+
+    room_foundations = []  # type: List[List[PhFoundation]]
+    used = set()
+    for rm_dict in room_ph_dicts:
+        if not rm_dict:  # -- An HB Room without PH properties
+            room_foundations.append([])
+            continue
+        if "ph_foundations" in rm_dict:
+            raise ValueError("An HB Room in an HB Model must link to its Foundations by 'ph_foundation_ids'.")
+        if "ph_foundation_ids" not in rm_dict:
+            raise ValueError("An HB Room has no 'ph_foundation_ids' (use [] for no Foundations).")
+        ids = rm_dict["ph_foundation_ids"]
+        if len(set(ids)) != len(ids):
+            raise ValueError("An HB Room links to one Foundation twice: {}.".format(ids))
+        missing = [k for k in ids if k not in definitions]
+        if missing:
+            raise ValueError(
+                "An HB Room links to Foundations {}, which this HB Model does not define. The program "
+                "that wrote the file lost them: export the HB Model again.".format(missing)
+            )
+        used.update(ids)
+        room_foundations.append([definitions[k] for k in ids])
+    unused = sorted(set(definitions) - used)
+    if unused:
+        raise ValueError("No HB Room uses Foundations: {}.".format(", ".join(unused)))
+    return room_foundations
+
+
+def _unique(items):
+    # type: (List[Any]) -> List[Any]
+    """Return the items without repeats of the same object, in order."""
+    seen = set()
+    return [x for x in items if not (id(x) in seen or seen.add(id(x)))]

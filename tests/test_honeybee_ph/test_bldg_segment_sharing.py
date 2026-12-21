@@ -250,10 +250,13 @@ def _model_dict():
 
 def _as_v1(data):
     ph = data["properties"]["ph"]
+    foundations = {d["identifier"]: d for d in ph.pop("foundations", [])}
     for key in ("registry_version", "thermal_bridges", "thermal_bridge_collections"):
         ph.pop(key)
     for rm in data["rooms"]:
         rm["properties"]["ph"].pop("thermal_bridge_collection_id")
+        rm_ph = rm["properties"]["ph"]
+        rm_ph["ph_foundations"] = [foundations[k] for k in rm_ph.pop("ph_foundation_ids", [])]
     return data
 
 
