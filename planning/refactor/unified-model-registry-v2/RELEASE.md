@@ -53,6 +53,39 @@ Inventory every changed import, property, setter, collection mutation, construct
 
 **Measured in phase 01:** a released v1 reader loads a v2 file with Thermal Bridges and reports zero runs, without an error. The runtime version gate is therefore a release condition for every consumer. Use compact output in controlled tests first. For a verified v2 pipeline, target the [PRD](PRD.md#5-proposed-wire-format-and-compatibility) abridged contract. Keep compatibility output for unknown recipients where representable. Decide the public default for generic `Model.to_dict()` and HB Dump Objects before release. Neither knows an independent file recipient. Use an explicit whole-Model policy for selecting the projection. Honeybee calls extension and HB Room serializers separately. Demonstrate that they agree without a global mode, including selective exports, duplicate Models and two documents in one interpreter. A version marker only helps a reader that understands it.
 
+### Measured in phase 11
+
+Command-line converters, the ten-category model, each pair in its own environment (2026-12-21).
+
+| Honeybee-PH | PHX | File | Result |
+|---|---|---|---|
+| v2 | v2 | v1 or v2 | Complete and equal |
+| v1 | v1 | v2 | **Exit 0 with zero devices, bridges and Foundations. No warning.** |
+| v2 | v1 | any, even a plain one-zone model | Stops with an error; nothing written |
+| v1 | v2 | any | Stops at import; nothing written |
+| none | v2 | v1 or v2 | Bare conversion works |
+
+- A v2 file with a lost link, a missing definition, a missing or a newer `registry_version` is refused with a remedy, and earlier exports stay as they were.
+- Reinstalling the released pair over the candidate leaves no v2 module behind, and v1 files convert as before. Files already saved in v2 then need a v2 reader.
+- So mixed packages already fail loudly, though the messages do not say "update PHX". The silent case is only a v2 file opened by a released v1 stack, and no change to v2 readers can reach it. **Tested option:** if v2 also wrote a short text such as "This file needs honeybee-ph 2" under each HB Room's old `ventilation_system` key, released v1 readers would stop with an error. The v2 reader would have to accept that one text. Not built: it changes the file contract (D3).
+
+### Decisions and approvals phase 12 needs
+
+Ed decides these. The recommendation is what is built, where something is built.
+
+1. **Go-ahead** to merge the three branches to `main` and publish. Merging Honeybee-PH or PHX to `main` publishes to PyPI at once.
+2. **Version numbers.** 2.0.0 for all three (recommended), using the `bump:major` label and the Grasshopper workflow's `major` level.
+3. **PHX #266, #267, #259 (and #224):** fix before the release or carry past it. Recommended: carry them. An HB Model cannot reach #267, and none is new in v2.
+4. **Items over two certified segments:** refused with ducts or hot water piping, and for PV, supportive and exhaust devices, Thermal Bridges and Foundations. Allowed for ductless ventilation, hot water plant, heaters and heat pumps.
+5. **A nonblank Honeybee prefix makes a new installation** (Foundations excepted).
+6. **v1 hot water copies** are joined only when they share a pipe.
+7. **v2 files opened in v1:** accept the silent loss and document it, or add the marker tested above (recommended, small, before the release because it cannot be added to files already saved).
+8. **Downstream readers:** PH-Navigator, PH-Composer, HBPH+, CarbonCheck and honeybee-ph-schema need a v2 reader before users feed them v2 files. Decide which must be ready on release day.
+9. **PHX #299** (several heat pumps that cool: WUFI averages capacities, METr keeps the last) changes real numbers in released versions too. Decide whether it holds the release. Recommended: no.
+10. **Release window** with other traffic to the three `main` branches frozen, and one Rhino session for the installer and a real project canvas.
+
+**Changes users will see,** for the migration guide: Thermal Bridge quantities now reach WUFI and METr (PHX #302). A cooling coverage typed in Create Space Conditioning System is applied. WUFI files with 200 kW or more of cooling no longer gain a dehumidification setting (PHX #235). A warning appears when heaters and heat pumps together cover more than 100% of a load. In-place edits of shared objects raise `ReadOnlyError`.
+
 ## Publication interlock
 
 At the reviewed baselines Honeybee-PH and PHX publish automatically on shippable main merges. Both CI workflows support `bump:major` on the relevant PR. The GH release workflow is manually dispatched with `bump_level=major` and fetches the latest published versions before updating the component version and installer. PHX currently accepts `honeybee-ph>=1.33.102`. GH accepts `honeybee-ph>=1.33.77` and `PHX[all]>=1.61.14`. Existing unconstrained v1 consumers may resolve new packages unexpectedly. Changing future pins cannot repair historical distributions.

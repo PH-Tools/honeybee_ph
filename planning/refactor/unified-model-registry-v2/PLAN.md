@@ -118,3 +118,36 @@ Replay [GH #118](https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/118)
 Run all entities together after a clean install. Reproduce the original project-data tap change, mixed ventilation copy, PV identity loss and collection collisions against frozen input. Prove the corrected results in WUFI XML, METr JSON and applicable PHPP replay or other target. Include missing extensions and the bare Honeybee path. Confirm quantities, fRsi, system and child IDs, source-to-target references, allocations and warnings, including unchanged loads and occupancy. Check v1 templates and saved definitions without replacements or rewiring. Measure the large case again. Rehearse failure and recovery.
 
 Only a reviewed candidate across all three heads can enter [phase 12](RELEASE.md). A change to any head after approval requires review of the delta and affected cross-repo evidence before the coordinated release.
+
+### Phase 11 record
+
+Date 2026-12-21 · Implemented on branch · [#225](https://github.com/PH-Tools/honeybee_ph/issues/225) · parent [#199](https://github.com/PH-Tools/honeybee_ph/issues/199) · previous [#223](https://github.com/PH-Tools/honeybee_ph/issues/223).
+
+| Repo | Integration base | Merged | PR | Result |
+|---|---|---|---|---|
+| Honeybee-PH | `388c5c0` | `8836554` | [#226](https://github.com/PH-Tools/honeybee_ph/pull/226) | 2153 passed (tests and benchmark only) |
+| PHX | `68177f7` | `01b6ad9` | [PHX #303](https://github.com/PH-Tools/PHX/pull/303) | 2214 passed, 11 skipped, 8 xfailed |
+| Grasshopper | `445e098` | `6cd30a7` | [GH #138](https://github.com/PH-Tools/honeybee_grasshopper_ph/pull/138) | 372 passed (developer script only) |
+
+**One defect found, fixed on the branch.** WUFI XML and METr JSON wrote a Thermal Bridge's length without its quantity unless PHX had merged it with another ([PHX #302](https://github.com/PH-Tools/PHX/issues/302), also in released versions). Phase 01 stopped merging bridges that differ in fRsi, so on this branch two such bridges fell from 12 m to 6 m. Both writers now use length × quantity. **An existing model with a quantity other than 1 can export more ψL to WUFI or METr than before.**
+
+**Evidence**
+
+- *All ten kinds together.* PHX `tests/test_from_HBJSON/test_every_category.py`: the [six-HB-Room example](GRASSHOPPER.md#3-synthetic-replay-with-explicit-expected-results), nine routes (live, v2 file, a file written by released 1.33.105, duplicated, moved, reordered), grouped and ungrouped. Same devices, coverages, PV, service, ducts, pipes, taps, Foundation, ψL, fRsi, occupants and MEL in WUFI and METr. A second import adds nothing (PV aside, PHX #266). Honeybee-PH `test_every_hvac_category.py` covers the file, v1 reading and missing extensions.
+- *Clean install.* Wheels built from the integration heads in a fresh environment, against released 1.33.105 / 1.61.37 with the same Honeybee versions. 17 public v1 files through WUFI XML (two settings), METr JSON, PPP and the PHPP replay: every value equal. Only running ID numbers and the export time differ. The private slab-on-grade PHPP replay passes. Bare PHX without Honeybee-PH converts v1 and v2 files alike.
+- *Original failures.* Tap count (4, not 8), mixed ventilation copy and repeated import hold in the combined model. PV identity and the two collection defects stay strict xfails (PHX #266, #267, #259).
+- *Saved definitions,* solved off canvas on the installed v1 and then on the worktree packages, nothing replaced or rewired, exports compared. The 2025 WUFI tutorial (120 script components, 11 in clusters) and the PHX test definition (145) give the same messages and values. The one difference is the cooling coverage typed in the PHX definition, which v1 ignored (phase 10). A 2023 tutorial fails on both, in the same 8 components, since older releases changed those.
+- *Native.* `scripts/replay_every_category.py`: ten categories in one definition, Thermal Bridges added after Bldg Segment (GH #118), HB Move, partial solves, and the file converted by PHX in its own interpreter. The replays of phases 01 to 10 pass again, except the separate Thermal Bridge prefix replay, which was not rerun (no Honeybee-PH or Grasshopper package code changed).
+- *Large case,* same machine, released v1 → candidate:
+
+| Case | `to_dict` | `from_dict` | duplicate | move 10 m | HBJSON raw | Peak traced |
+|---|---|---|---|---|---|---|
+| 315 HB Rooms × 113 runs | 0.24 → 0.26 s | 0.57 → 0.46 s | 1.69 → 0.08 s | 2.66 → 1.95 s | 1.48 → 1.51 MB | 61 → 63 MB |
+| 100 HB Rooms × 7 HVAC | 0.07 → 0.12 s | 0.19 → 0.14 s | 0.24 → 0.06 s | 0.19 → 0.11 s | 0.90 → 0.51 MB | 13 → 14 MB |
+
+  PHX converts the 315-HB-Room file in 6.4 s (6.3 s released).
+- *Failure and recovery.* See the [measured matrix](RELEASE.md#measured-in-phase-11).
+- *Review.* Codex `gpt-6.3-astra` with a Claude verifier: no P0, P1 or P2 in the changes; 8 P3 on test strength, all fixed. One older PPP defect filed ([PHX #304](https://github.com/PH-Tools/PHX/issues/304)).
+
+**Not covered.** No WUFI-Passive, METr or live Excel run. No PHPP tutorial definition, installer or Windows run. One Rhino version (8, macOS).
+

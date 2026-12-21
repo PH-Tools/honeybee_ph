@@ -113,7 +113,7 @@ The domain requires membership. Preserve per-HB-Room initialization, explicit ID
 }
 ```
 
-Canonical writes include all lists for an included extension, `[]` for empty collections and `null` for empty optional singletons. Sort definition lists and unordered references by string ID. Keep meaningful child order, HB Room order, case order and GH data paths. Do not promise byte-stable complete HBJSON. Preserve actual concrete serializer fields such as `_group_type` and `foundation_type_value`. Keep both historical DHW tags (`PhHvacHotWaterSystemAbridged` and `PhHvacHotWaterSystemPh`) readable and emit full topology for Model definitions.
+Canonical writes include all lists for an included extension, `[]` for empty collections and `null` for empty optional singletons. Definition lists keep first-use order over the HB Rooms, and unordered references are sorted by string ID (reconciled 2026-12-21: this sentence asked for sorted definitions too, but first-use order is just as repeatable and does not reshuffle a file when a component mints a new identifier). Keep meaningful child order, HB Room order, case order and GH data paths. Do not promise byte-stable complete HBJSON. Preserve actual concrete serializer fields such as `_group_type` and `foundation_type_value`. Keep both historical DHW tags (`PhHvacHotWaterSystemAbridged` and `PhHvacHotWaterSystemPh`) readable and emit full topology for Model definitions.
 
 **Load in two passes.**
 
