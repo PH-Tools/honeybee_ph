@@ -24,7 +24,7 @@ except ImportError as e:
 
 READ_ONLY_MESSAGE = (
     "This Foundation is read-only: the HB Rooms it is attached to share it. To change it, edit a copy "
-    "and swap it in on each of those HB Rooms: f = foundation.duplicate(); f.floor_slab_area_m2 = 120.0; "
+    "and swap it in on each of those HB Rooms: f = foundation.duplicate(); (edit f); "
     "ph.remove_foundation(f.identifier); ph.add_foundation(f). A separate ground interface needs a new "
     "Foundation with its own identifier."
 )
@@ -669,17 +669,27 @@ def distinct_foundations(_sources):
                 order.append(foundation.identifier)
             elif not first[0].has_same_configuration(foundation):
                 raise ValueError(
-                    "Two different Foundations share the identifier '{}': '{}' on {} and '{}' on {}. "
-                    "A Foundation is one ground interface. Recompute every branch that carries it, or give "
-                    "a separate ground interface its own new Foundation.".format(
+                    "Two different Foundations share the identifier '{}': '{}' on {} and '{}' on {} "
+                    "(they differ in: {}). A Foundation is one ground interface. Recompute every branch "
+                    "that carries it, or give a separate ground interface its own new Foundation.".format(
                         foundation.identifier,
                         first[0].display_name,
                         first[1],
                         foundation.display_name,
                         source_name,
+                        _differences(first[0], foundation),
                     )
                 )
     return [found[k][0] for k in order]
+
+
+def _differences(_a, _b):
+    # type: (PhFoundation, PhFoundation) -> str
+    """Name the fields in which two Foundations differ."""
+    if type(_a) is not type(_b):
+        return "type ({} and {})".format(type(_a).__name__, type(_b).__name__)
+    a, b = _a.to_dict(), _b.to_dict()
+    return ", ".join(sorted(k for k in set(a) | set(b) if a.get(k) != b.get(k)))
 
 
 def foundations_for_rooms(_hb_rooms):
@@ -693,5 +703,7 @@ def foundations_for_rooms(_hb_rooms):
     for hb_room in _hb_rooms:
         room_ph = getattr(hb_room.properties, "ph", None)
         if room_ph is not None:
-            sources.append(("HB Room '{}'".format(hb_room.display_name), room_ph.ph_foundations))
+            sources.append(
+                ("HB Room '{}' ({})".format(hb_room.display_name, hb_room.identifier), room_ph.ph_foundations)
+            )
     return distinct_foundations(sources)

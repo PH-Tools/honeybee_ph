@@ -159,7 +159,14 @@ class RoomPhProperties(object):
         them and counted once. Change the list with add_foundation(), remove_foundation(), or
         by assigning a new list: ph.ph_foundations = [...].
         """
-        return ReadOnlyList(self._ph_foundations, _FOUNDATIONS_LIST_MESSAGE)
+        return ReadOnlyList(self._held_foundations(), _FOUNDATIONS_LIST_MESSAGE)
+
+    def _held_foundations(self):
+        # type: () -> Tuple[PhFoundation, ...]
+        """The HB Room's Foundations, read-only again after copy.deepcopy(), which copies them without protection."""
+        if not all(f.is_read_only for f in self._ph_foundations):
+            self._ph_foundations = tuple(f.as_read_only() for f in self._ph_foundations)
+        return self._ph_foundations
 
     @ph_foundations.setter
     def ph_foundations(self, foundations):
@@ -169,8 +176,7 @@ class RoomPhProperties(object):
         Raises ValueError if two different Foundations share an identifier; an equal
         repeat is kept once.
         """
-        name = "HB Room '{}'".format(self.host.display_name) if self.host else "this HB Room"
-        foundations = distinct_foundations([(name, [f for f in foundations if f is not None])])
+        foundations = distinct_foundations([(self._host_label(), [f for f in foundations if f is not None])])
         self._ph_foundations = tuple(f.as_read_only() for f in foundations)
 
     def __copy__(self, new_host=None):
@@ -193,7 +199,7 @@ class RoomPhProperties(object):
         # -- same ground interfaces.
         new_obj._ph_bldg_segment = self.ph_bldg_segment
         new_obj._thermal_bridges = self._thermal_bridges
-        new_obj._ph_foundations = self._ph_foundations
+        new_obj._ph_foundations = self._held_foundations()
 
         return new_obj
 
@@ -295,6 +301,11 @@ class RoomPhProperties(object):
         for space_dict in space_dicts:
             self.add_new_space(space.Space.from_dict(space_dict, self.host))
 
+        # -- A v1 abridged dict embeds its Foundations. The HB Model loader then replaces
+        # -- them with the shared ones; this keeps them for older direct callers.
+        if room_prop_dict.get("ph_foundations"):
+            self.ph_foundations = [PhFoundationFactory.from_dict(d) for d in room_prop_dict["ph_foundations"]]
+
         return None
 
     def add_new_space(self, _new_space):
@@ -313,21 +324,25 @@ class RoomPhProperties(object):
         """
         if _ph_foundation is None:
             return
-        self.ph_foundations = list(self._ph_foundations) + [_ph_foundation]
+        self.ph_foundations = list(self._held_foundations()) + [_ph_foundation]
 
     def remove_foundation(self, identifier):
         # type: (str) -> None
         """Detach the Foundation with this identifier from this HB Room. Raises KeyError if it has none."""
-        kept = tuple(f for f in self._ph_foundations if f.identifier != identifier)
+        kept = tuple(f for f in self._held_foundations() if f.identifier != identifier)
         if len(kept) == len(self._ph_foundations):
             raise KeyError(
-                "HB Room '{}' has no Foundation '{}'. It has: {}.".format(
-                    self.host.display_name if self.host else "",
-                    identifier,
-                    [f.identifier for f in self._ph_foundations],
+                "{} has no Foundation '{}'. It has: {}.".format(
+                    self._host_label(), identifier, [f.identifier for f in self._ph_foundations]
                 )
             )
         self._ph_foundations = kept
+
+    def _host_label(self):
+        # type: () -> str
+        """Name the host HB Room in messages."""
+        name = getattr(self.host, "display_name", None)
+        return "HB Room '{}'".format(name) if name else "this HB Room"
 
     def merge_new_space(self, _new_space):
         # type: (space.Space) -> None

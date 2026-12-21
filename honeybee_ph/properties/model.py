@@ -535,6 +535,10 @@ def _v2_room_foundations(ph_dict, room_ph_dicts):
         if "ph_foundation_ids" not in rm_dict:
             raise ValueError("An HB Room has no 'ph_foundation_ids' (use [] for no Foundations).")
         ids = rm_dict["ph_foundation_ids"]
+        if not isinstance(ids, list) or not all(isinstance(k, str) or _is_unicode(k) for k in ids):
+            raise ValueError(
+                "An HB Room's 'ph_foundation_ids' must be a list of Foundation identifiers. Got: {!r}.".format(ids)
+            )
         if len(set(ids)) != len(ids):
             raise ValueError("An HB Room links to one Foundation twice: {}.".format(ids))
         missing = [k for k in ids if k not in definitions]
@@ -556,3 +560,12 @@ def _unique(items):
     """Return the items without repeats of the same object, in order."""
     seen = set()
     return [x for x in items if not (id(x) in seen or seen.add(id(x)))]
+
+
+def _is_unicode(value):
+    # type: (Any) -> bool
+    """True for a Python 2 unicode string (IronPython reads JSON strings as unicode)."""
+    try:
+        return isinstance(value, unicode)  # type: ignore # noqa: F821
+    except NameError:
+        return False

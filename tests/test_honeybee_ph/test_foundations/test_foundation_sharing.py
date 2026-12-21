@@ -41,6 +41,18 @@ def _all_zero(cls):
     return foundation
 
 
+def _authored(cls):
+    """A Foundation of cls whose every numeric field holds its own non-default value."""
+    foundation = cls()
+    foundation.identifier = "authored_{}".format(cls.__name__)
+    for i, (key, value) in enumerate(sorted(vars(foundation).items())):
+        if isinstance(value, float) or (key == "floor_slab_u_value"):
+            setattr(foundation, key, 10.25 + i)
+    if isinstance(foundation, foundations.PhSlabOnGrade):
+        foundation.perim_insulation_position = "2-HORIZONTAL"
+    return foundation
+
+
 SUBTYPES = [
     foundations.PhFoundation,
     foundations.PhHeatedBasement,
@@ -105,6 +117,34 @@ def test_copies_of_an_hb_room_share_its_foundations_and_leave_the_input_unchange
 
     assert copy.properties.ph.ph_foundations[0] is source.properties.ph.ph_foundations[0]
     assert [f.identifier for f in source.properties.ph.ph_foundations] == ["slab"]
+
+
+def test_a_deep_copied_hb_room_restores_protection_before_sharing_its_foundations():
+    import copy
+
+    room = _room("A")
+    room.properties.ph.add_foundation(_slab())
+    copied = copy.deepcopy(room)
+    one, two = copied.duplicate(), copied.duplicate()
+
+    held = one.properties.ph.ph_foundations[0]
+    assert held.is_read_only and held is two.properties.ph.ph_foundations[0]
+    with pytest.raises(ReadOnlyError):
+        held.floor_slab_area_m2 = 9.0
+
+
+def test_a_conflict_names_the_differing_fields_and_both_hb_rooms():
+    a, b = _room("A"), _room("B", 4.0)
+    a.properties.ph.add_foundation(_slab(area=100.0))
+    b.properties.ph.add_foundation(_slab(area=90.0))
+    with pytest.raises(ValueError, match=r"\(A\).*\(B\).*differ in: floor_slab_area_m2\)"):
+        foundations_for_rooms([a, b])
+
+
+def test_older_direct_callers_of_the_room_dict_reader_keep_embedded_foundations():
+    room = _room("A")
+    room.properties.ph.apply_properties_from_dict({"ph_foundations": [_slab().to_dict()]})
+    assert [f.identifier for f in room.properties.ph.ph_foundations] == ["slab"]
 
 
 @pytest.mark.parametrize("identifier", ["", "   ", None])
@@ -202,7 +242,7 @@ def _dict_of(foundation):
 
 
 @pytest.mark.parametrize("cls", SUBTYPES)
-@pytest.mark.parametrize("make", [lambda c: c(), _all_zero])
+@pytest.mark.parametrize("make", [lambda c: c(), _all_zero, _authored], ids=["defaults", "zero", "authored"])
 def test_every_field_and_zero_survive_copies_transforms_units_and_hbjson(cls, make):
     foundation = make(cls)
     foundation.identifier = "f"
@@ -300,6 +340,10 @@ def _break(data, kind):
         rooms[2]["ph_foundations"] = []
     elif kind == "unknown_link":
         rooms[2]["ph_foundation_ids"] = ["lost"]
+    elif kind == "link_text":
+        rooms[1]["ph_foundation_ids"] = "slab"
+    elif kind == "link_dict":
+        rooms[1]["ph_foundation_ids"] = {"slab": False}
     elif kind == "repeated_link":
         rooms[1]["ph_foundation_ids"] = ["slab", "slab"]
     elif kind == "repeated_definition":
@@ -322,6 +366,8 @@ def _break(data, kind):
         "missing_link_key",
         "embedded_on_abridged_room",
         "unknown_link",
+        "link_text",
+        "link_dict",
         "repeated_link",
         "repeated_definition",
         "definition_without_identifier",
