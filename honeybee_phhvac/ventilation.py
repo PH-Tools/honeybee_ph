@@ -4,7 +4,6 @@
 """Honeybee-PH-HVAC-Equipment: Ventilation (ERV) Devices."""
 
 import sys
-import uuid
 from copy import copy, deepcopy
 
 try:
@@ -18,7 +17,7 @@ except ImportError as e:
     raise ImportError("Failed to import ladybug_geometry", e)
 
 try:
-    from honeybee_phhvac import _base, ducting
+    from honeybee_phhvac import _base, _shared_systems, ducting
 except ImportError as e:
     raise ImportError("\nFailed to import honeybee_phhvac:\n\t{}".format(e))
 
@@ -627,43 +626,13 @@ def distinct_ventilation_systems(_sources):
     --------
         * List[PhVentilationSystem]: The distinct systems.
     """
-    found = {}  # type: Dict[str, Tuple[PhVentilationSystem, str]]
-    order = []  # type: List[str]
-    for source_name, system in _sources:
-        if system is None:
-            continue
-        check_ventilation_system_identifier(system)
-        first = found.get(system.identifier)
-        if first is None:
-            found[system.identifier] = (system, source_name)
-            order.append(system.identifier)
-            _check_ducts(system, source_name)
-        elif not first[0].has_same_configuration(system):
-            raise ValueError(
-                "Two different Ventilation Systems share the identifier '{}': '{}' on {} and '{}' on {} "
-                "(they differ in: {}). A Ventilation System is one installation. Recompute every branch "
-                "that carries it, or give a separate installation its own new Ventilation System.".format(
-                    system.identifier,
-                    first[0].display_name,
-                    first[1],
-                    system.display_name,
-                    source_name,
-                    _differences(first[0], system),
-                )
-            )
-    return [found[k][0] for k in order]
+    return _shared_systems.distinct_systems(_sources, PhVentilationSystem, "Ventilation System", _check_ducts)
 
 
 def check_ventilation_system_identifier(_system):
     # type: (PhVentilationSystem) -> None
     """Raise if the object is not a Ventilation System, or its identifier is not nonblank text (or a UUID)."""
-    if not isinstance(_system, PhVentilationSystem):
-        raise TypeError("Expected a PhVentilationSystem. Got: {!r}.".format(_system))
-    raw = _system._identifier  # -- Before str(): 1 and "1", or None and "None", must not pass as one
-    if isinstance(raw, uuid.UUID):
-        return
-    if not isinstance(raw, _TEXT) or not raw.strip():
-        raise ValueError("A Ventilation System needs a nonblank text identifier. Got: {!r}.".format(raw))
+    _shared_systems.check_system_identifier(_system, PhVentilationSystem, "Ventilation System")
 
 
 def _check_ducts(_system, _source_name):
@@ -686,15 +655,6 @@ def _check_ducts(_system, _source_name):
             "Ventilation System '{}' on {} lists different Duct Elements under the identifiers {}. Give each "
             "duct its own identifier.".format(_system.display_name, _source_name, repeated)
         )
-
-
-def _differences(_a, _b):
-    # type: (PhVentilationSystem, PhVentilationSystem) -> str
-    """Name the fields in which two Ventilation Systems differ."""
-    if type(_a) is not type(_b):
-        return "type ({} and {})".format(type(_a).__name__, type(_b).__name__)
-    a, b = _a.durable_dict(), _b.durable_dict()
-    return ", ".join(sorted(k for k in set(a) | set(b) if a.get(k) != b.get(k)))
 
 
 # -----------------------------------------------------------------------------

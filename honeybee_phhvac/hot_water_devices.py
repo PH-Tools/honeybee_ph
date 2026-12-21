@@ -3,7 +3,7 @@
 
 """Honeybee-PH-HVAC: Hot Water Devices."""
 
-from copy import copy
+from copy import copy, deepcopy
 
 try:
     from typing import Any, Dict, Union
@@ -17,6 +17,7 @@ except ImportError as e:
 
 try:
     from honeybee_ph_utils import enumerables
+    from honeybee_ph_utils.identifiers import derived_id
 except ImportError as e:
     raise ImportError("Failed to import honeybee_ph_utils", e)
 
@@ -97,7 +98,7 @@ class PhHvacHotWaterTank(_base._PhHVACBase):
 
         new_obj.display_name = self.display_name
         new_obj.identifier = self.identifier
-        new_obj.user_data = copy(self.user_data)
+        new_obj.user_data = deepcopy(self.user_data)
         new_obj.quantity = self.quantity
         new_obj._tank_type = copy(self._tank_type)
         new_obj.in_conditioned_space = self.in_conditioned_space
@@ -115,6 +116,13 @@ class PhHvacHotWaterTank(_base._PhHVACBase):
     def duplicate(self):
         # type: () -> PhHvacHotWaterTank
         return self.__copy__()
+
+    def prefixed(self, prefix):
+        # type: (str) -> PhHvacHotWaterTank
+        """Return an editable copy for a new physical installation, its identifier derived from the prefix."""
+        new_obj = self.duplicate()
+        new_obj.identifier = derived_id("hot_water_tank", prefix, self.identifier)
+        return new_obj
 
     def to_dict(self, _include_properties=False):
         # type: (bool) -> dict[str, Any]
@@ -183,12 +191,19 @@ class PhHvacHotWaterHeater(_base._PhHVACBase):
 
     def __copy__(self):
         # type: () -> PhHvacHotWaterHeater
-        # TODO: Implement copy on all the subclasses
-        return self
+        return self.duplicate()
 
     def duplicate(self):
         # type: () -> PhHvacHotWaterHeater
-        return self.__copy__()
+        """Return an editable copy with the same identifier that shares nothing with this heater."""
+        return deepcopy(self)
+
+    def prefixed(self, prefix):
+        # type: (str) -> PhHvacHotWaterHeater
+        """Return an editable copy for a new physical installation, its identifier derived from the prefix."""
+        new_obj = self.duplicate()
+        new_obj.identifier = derived_id("hot_water_heater", prefix, self.identifier)
+        return new_obj
 
     def to_dict(self, _include_properties=False):
         # type: (bool) -> dict
@@ -385,6 +400,7 @@ class PhHvacHotWaterHeaterDistrict(PhHvacHotWaterHeater):
 
         new_obj.identifier = _input_dict["identifier"]
         new_obj.display_name = _input_dict["display_name"]
+        new_obj.user_data = _input_dict.get("user_data", {})
         new_obj.percent_coverage = _input_dict["percent_coverage"]
         new_obj.in_conditioned_space = _input_dict["in_conditioned_space"]
 

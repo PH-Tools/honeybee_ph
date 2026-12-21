@@ -4,7 +4,7 @@
 """HB-PH-HVAC Model Properties."""
 
 try:
-    from typing import Any, Dict, List, Optional
+    from typing import Any, Callable, Dict, List, Optional
 except ImportError:
     pass  # Python 2.7
 
@@ -21,7 +21,11 @@ except ImportError as e:
 try:
     from honeybee_phhvac.heat_pumps import PhHeatPumpSystemBuilder
     from honeybee_phhvac.heating import PhHeatingSystemBuilder
-    from honeybee_phhvac.hot_water_system import PhHotWaterSystem
+    from honeybee_phhvac.hot_water_system import (
+        PhHotWaterSystem,
+        distinct_hot_water_systems,
+        merge_v1_hot_water_copies,
+    )
     from honeybee_phhvac.renewable_devices import PhRenewableEnergyDeviceBuilder
     from honeybee_phhvac.supportive_device import PhSupportiveDevice
     from honeybee_phhvac.ventilation import PhExhaustDeviceBuilder, PhVentilationSystem, distinct_ventilation_systems
@@ -34,15 +38,64 @@ except ImportError as e:
     raise ImportError("\nFailed to import honeybee_ph:\n\t{}".format(e))
 
 
-# -- The Model 'ph_hvac' layout. 2 stores each Ventilation System once at the Model level and
-# -- links each HB Room to it by identifier. The other HVAC categories are still written on each
-# -- HB Room until their own phases. Files without the key are v1.
+# -- The Model 'ph_hvac' layout. 2 stores each Ventilation and Hot Water System once at the Model
+# -- level and links each HB Room to it by identifier. The other HVAC categories are still written
+# -- on each HB Room until their own phases. Files without the key are v1.
 REGISTRY_VERSION = 2
 
 try:
     _TEXT = basestring  # type: ignore
 except NameError:
     _TEXT = str
+
+
+class _SharedSystemCategory(object):
+    """How one kind of shared system (one per HB Room, at most) is stored in an HB Model dict."""
+
+    def __init__(
+        self,
+        kind,
+        registry_key,
+        link_key,
+        inline_key,
+        system_class,
+        distinct,
+        merge_v1_copies=None,
+        migrated_late=False,
+    ):
+        # type: (str, str, str, str, type, Callable, Optional[Callable], bool) -> None
+        self.kind = kind  # -- The name in messages, such as 'Hot Water System'
+        self.registry_key = registry_key  # -- The Model's list of definitions (v2)
+        self.link_key = link_key  # -- Each abridged HB Room's link (v2)
+        self.inline_key = inline_key  # -- Each HB Room's embedded system (v1, and standalone HB Rooms)
+        self.system_class = system_class
+        self.distinct = distinct  # -- distinct_*_systems: refuses two different systems under one identifier
+        # -- Repairs a v1 defect that saved one installation under several identifiers, or None.
+        self.merge_v1_copies = merge_v1_copies
+        # -- Moved to the Model after registry 2 was first written, so a registry 2 file without
+        # -- its Model list still embeds it on each HB Room (integration-branch files only).
+        self.migrated_late = migrated_late
+
+
+VENTILATION_SYSTEMS = _SharedSystemCategory(
+    "Ventilation System",
+    "ventilation_systems",
+    "ventilation_system_id",
+    "ventilation_system",
+    PhVentilationSystem,
+    distinct_ventilation_systems,
+)
+HOT_WATER_SYSTEMS = _SharedSystemCategory(
+    "Hot Water System",
+    "hot_water_systems",
+    "hot_water_system_id",
+    "hot_water_system",
+    PhHotWaterSystem,
+    distinct_hot_water_systems,
+    merge_v1_hot_water_copies,
+    migrated_late=True,
+)
+SHARED_SYSTEM_CATEGORIES = (VENTILATION_SYSTEMS, HOT_WATER_SYSTEMS)
 
 
 class ModelPhHvacProperties(object):
@@ -79,6 +132,20 @@ class ModelPhHvacProperties(object):
                 sources.append(("HB Room '{}'".format(hb_room.display_name), room_hvac.ventilation_system))
         return distinct_ventilation_systems(sources)
 
+    @property
+    def hot_water_systems(self):
+        # type: () -> List[PhHotWaterSystem]
+        """Every distinct Hot Water System serving the Model's HB Rooms, in the order they first use them.
+
+        Raises ValueError if two different systems share an identifier.
+        """
+        sources = []
+        for hb_room in self.host.rooms if self.host else ():
+            room_hvac = getattr(hb_room.properties, "ph_hvac", None)
+            if room_hvac is not None:
+                sources.append(("HB Room '{}'".format(hb_room.display_name), room_hvac.hot_water_system))
+        return distinct_hot_water_systems(sources)
+
     def to_dict(self, abridged=False):
         # type: (bool) -> dict[str, dict]
         d = {}
@@ -86,9 +153,11 @@ class ModelPhHvacProperties(object):
             d["type"] = "ModelPhHvacProperties"
         else:
             d["type"] = "ModelPhHvacPropertiesAbridged"
-        # -- Each Ventilation System is written once. Each HB Room has a 'ventilation_system_id'.
+        # -- Each Ventilation and Hot Water System is written once, in full whatever 'abridged' is.
+        # -- Each HB Room has a 'ventilation_system_id' and a 'hot_water_system_id'.
         d["registry_version"] = REGISTRY_VERSION
         d["ventilation_systems"] = [sys.to_dict() for sys in self.ventilation_systems]
+        d["hot_water_systems"] = [sys.to_dict() for sys in self.hot_water_systems]
         return {"ph_hvac": d}
 
     @classmethod
@@ -106,8 +175,8 @@ class ModelPhHvacProperties(object):
         # type: (list[dict]) -> dict[str, dict[str, Any]]
         """Return a dict of the mechanical systems each HB Room embeds, keyed by system-type then identifier.
 
-        v1 HB Rooms embed every system. In a v2 file the Ventilation Systems are
-        read from the Model instead (see load_room_ventilation_systems_from_dict).
+        v1 HB Rooms embed every system. In a v2 file the Ventilation and Hot Water Systems
+        are read from the Model instead (see load_room_systems_from_dict).
         """
 
         mechanical_systems = {
@@ -120,12 +189,13 @@ class ModelPhHvacProperties(object):
             "hot_water_systems": {},
         }
 
-        embedded = [(d or {}).get("ventilation_system") for d in data]
-        systems = [PhVentilationSystem.from_dict(d) for d in embedded if d]
-        sources = [("HB Room {} in the file".format(i), sys) for i, sys in enumerate(systems)]
-        # -- Copies of one identifier must agree once loaded. The exporter's 'id_num' is ignored.
-        for sys in distinct_ventilation_systems(sources):
-            mechanical_systems["ventilation_systems"][sys.identifier] = sys
+        for category in SHARED_SYSTEM_CATEGORIES:
+            embedded = [(d or {}).get(category.inline_key) for d in data]
+            systems = [category.system_class.from_dict(d) for d in embedded if d]
+            sources = [("HB Room {} in the file".format(i), sys) for i, sys in enumerate(systems)]
+            # -- Copies of one identifier must agree once loaded. The exporter's 'id_num' is ignored.
+            for sys in category.distinct(sources):
+                mechanical_systems[category.registry_key][sys.identifier] = sys
 
         for room_dict in data:
             room_dict = room_dict or {}
@@ -143,10 +213,6 @@ class ModelPhHvacProperties(object):
 
             for d in room_dict.get("renewable_devices", []):
                 mechanical_systems["renewable_devices"][d["identifier"]] = PhRenewableEnergyDeviceBuilder.from_dict(d)
-
-            d = room_dict.get("hot_water_system", {})
-            if d:
-                mechanical_systems["hot_water_systems"][d["identifier"]] = PhHotWaterSystem.from_dict(d)
 
         return mechanical_systems
 
@@ -179,36 +245,57 @@ class ModelPhHvacProperties(object):
         return None
 
     @staticmethod
-    def load_room_ventilation_systems_from_dict(hvac_dict, room_hvac_dicts):
-        # type: (Dict[str, Any], List[Optional[Dict[str, Any]]]) -> List[Optional[PhVentilationSystem]]
-        """Return the Ventilation System of each HB Room in a Model 'ph_hvac' dict, in HB Room order.
+    def load_room_systems_from_dict(category, hvac_dict, room_hvac_dicts):
+        # type: (_SharedSystemCategory, Dict[str, Any], List[Optional[Dict[str, Any]]]) -> List[Any]
+        """Return the shared system of one category for each HB Room in a Model 'ph_hvac' dict, in HB Room order.
 
-        A v2 file ('registry_version': 2) defines each system once in the Model's
-        'ventilation_systems' and links each HB Room by 'ventilation_system_id' (null for
-        none). A v1 file embeds a full system on each HB Room. Either way each identifier
+        A v2 file ('registry_version': 2) defines each system once in the Model's list (such as
+        'hot_water_systems') and links each HB Room by identifier (such as 'hot_water_system_id',
+        null for none). A v1 file embeds a full system on each HB Room. Either way each identifier
         becomes one read-only system shared by the HB Rooms that link to it.
 
         Arguments:
         ----------
+            * category (_SharedSystemCategory): VENTILATION_SYSTEMS or HOT_WATER_SYSTEMS.
             * hvac_dict (Dict[str, Any]): The Model's 'ph_hvac' properties dict.
             * room_hvac_dicts (List[Optional[Dict[str, Any]]]): Each HB Room's 'ph_hvac'
                 properties dict, or None.
 
         Returns:
         --------
-            * List[Optional[PhVentilationSystem]]: One per HB Room, None for no system.
+            * List[Any]: One system per HB Room, None for no system.
         """
         if _registry_version(hvac_dict) is None:
-            if "ventilation_systems" in hvac_dict:
-                raise ValueError("This HB Model has Model Ventilation Systems but no 'registry_version'.")
-            systems = _v1_ventilation_systems(room_hvac_dicts)
+            if category.registry_key in hvac_dict:
+                raise ValueError("This HB Model has Model {}s but no 'registry_version'.".format(category.kind))
+            systems = _v1_systems(category, room_hvac_dicts)
+        elif category.migrated_late and category.registry_key not in hvac_dict:
+            # -- Written while only some categories were migrated (registry 2 files from the
+            # -- integration branch before this category moved): it is still embedded per HB Room.
+            systems = _v1_systems(category, room_hvac_dicts)
         else:
-            systems = _v2_ventilation_systems(hvac_dict, room_hvac_dicts)
-        shared = {}  # type: Dict[str, PhVentilationSystem]
+            systems = _v2_systems(category, hvac_dict, room_hvac_dicts)
+        shared = {}  # type: Dict[str, Any]
         for sys in systems:
             if sys is not None and sys.identifier not in shared:
                 shared[sys.identifier] = sys.as_read_only()
         return [shared[sys.identifier] if sys is not None else None for sys in systems]
+
+    @classmethod
+    def load_room_ventilation_systems_from_dict(cls, hvac_dict, room_hvac_dicts):
+        # type: (Dict[str, Any], List[Optional[Dict[str, Any]]]) -> List[Optional[PhVentilationSystem]]
+        """Return the Ventilation System of each HB Room in a Model 'ph_hvac' dict (see load_room_systems_from_dict)."""
+        return cls.load_room_systems_from_dict(VENTILATION_SYSTEMS, hvac_dict, room_hvac_dicts)
+
+    @classmethod
+    def load_room_hot_water_systems_from_dict(cls, hvac_dict, room_hvac_dicts):
+        # type: (Dict[str, Any], List[Optional[Dict[str, Any]]]) -> List[Optional[PhHotWaterSystem]]
+        """Return the Hot Water System of each HB Room in a Model 'ph_hvac' dict (see load_room_systems_from_dict).
+
+        A v1 file may hold one installation under several identifiers: v1 gave each copied HB
+        Room a copy with a new identifier (see merge_v1_hot_water_copies).
+        """
+        return cls.load_room_systems_from_dict(HOT_WATER_SYSTEMS, hvac_dict, room_hvac_dicts)
 
     def apply_properties_from_dict(self, data):
         # type: (Dict[str, Any]) -> None
@@ -264,16 +351,27 @@ class ModelPhHvacProperties(object):
         # -- 3) Re-Build all of the mechanical HVAC objects from the HB-Model dict as python objects
         hvac_dict = data["properties"]["ph_hvac"]
         rm_ventilation_systems = self.load_room_ventilation_systems_from_dict(hvac_dict, room_ph_dicts)
+        rm_hot_water_systems = self.load_room_hot_water_systems_from_dict(hvac_dict, room_ph_dicts)
         mechanical_systems = self._build_mechanical_devices_from_dict(room_ph_dicts)
-        mechanical_systems["ventilation_systems"] = dict((s.identifier, s) for s in rm_ventilation_systems if s)
+        for category, rm_systems in (
+            (VENTILATION_SYSTEMS, rm_ventilation_systems),
+            (HOT_WATER_SYSTEMS, rm_hot_water_systems),
+        ):
+            mechanical_systems[category.registry_key] = _systems_by_room_key(category, room_ph_dicts, rm_systems)
 
         # -------------------------------------------------------------------------------
         # -- Pass the Mechanical Devices to the Rooms
-        for room, room_dict, vent_system in zip(self.host.rooms, room_ph_dicts, rm_ventilation_systems):
+        for room, room_dict, vent_system, hw_system in zip(
+            self.host.rooms, room_ph_dicts, rm_ventilation_systems, rm_hot_water_systems
+        ):
             if not room_dict:
                 continue
-            room.properties.ph_hvac.apply_properties_from_dict(room_dict, mechanical_systems)
-            room.properties.ph_hvac.set_ventilation_system(vent_system)  # -- Read-only, shared
+            ph_hvac = room.properties.ph_hvac
+            # -- A v1 HB Room's own embedded copy may differ from the system it now shares, so
+            # -- the shared systems are set after the per-HB Room lookup.
+            ph_hvac.apply_properties_from_dict(room_dict, mechanical_systems)
+            ph_hvac.set_ventilation_system(vent_system)  # -- Read-only, shared
+            ph_hvac.set_hot_water_system(hw_system)  # -- Read-only, shared
 
         # -- Pull out all the Apertures, Faces, Shades, and Doors from the HB-Model
         apertures, faces, shades, doors = [], [], [], []
@@ -308,43 +406,62 @@ def _registry_version(hvac_dict):
     return version
 
 
-def _v1_ventilation_systems(room_hvac_dicts):
-    # type: (List[Optional[Dict[str, Any]]]) -> List[Optional[PhVentilationSystem]]
+def _systems_by_room_key(category, room_hvac_dicts, rm_systems):
+    # type: (_SharedSystemCategory, List[Optional[Dict[str, Any]]], List[Optional[Any]]) -> Dict[str, Any]
+    """Map the identifier each HB Room dict names (its link, or its v1 embedded copy's) to its loaded system.
+
+    A merged v1 copy (see merge_v1_hot_water_copies) is reached by the identifier its HB Room still names.
+    """
+    by_key = {}  # type: Dict[str, Any]
+    for rm_dict, system in zip(room_hvac_dicts, rm_systems):
+        if system is None:
+            continue
+        rm_dict = rm_dict or {}
+        key = rm_dict.get(category.link_key) or (rm_dict.get(category.inline_key) or {}).get("identifier")
+        by_key[key or system.identifier] = system
+    return by_key
+
+
+def _v1_systems(category, room_hvac_dicts):
+    # type: (_SharedSystemCategory, List[Optional[Dict[str, Any]]]) -> List[Optional[Any]]
     """Read the full system each v1 HB Room embeds. Copies of one identifier must agree, once loaded."""
-    systems = []  # type: List[Optional[PhVentilationSystem]]
+    systems = []  # type: List[Optional[Any]]
     sources = []
     for i, rm_dict in enumerate(room_hvac_dicts):
         rm_dict = rm_dict or {}
-        if "ventilation_system_id" in rm_dict:
-            raise ValueError("This HB Model has HB Room Ventilation System links but no 'registry_version'.")
-        sys_dict = rm_dict.get("ventilation_system")
+        if category.link_key in rm_dict:
+            raise ValueError("This HB Model has HB Room {} links but no 'registry_version'.".format(category.kind))
+        sys_dict = rm_dict.get(category.inline_key)
         # -- Compare loaded systems, so copies that differ only in omitted legacy defaults agree.
-        system = PhVentilationSystem.from_dict(sys_dict) if sys_dict else None
+        system = category.system_class.from_dict(sys_dict) if sys_dict else None
         systems.append(system)
         sources.append(("HB Room {} in the file".format(i), system))
-    distinct_ventilation_systems(sources)  # -- Refuses different copies under one identifier
+    category.distinct(sources)  # -- Refuses different copies under one identifier
+    if category.merge_v1_copies is not None:
+        systems = category.merge_v1_copies(systems)
     return systems
 
 
-def _v2_ventilation_systems(hvac_dict, room_hvac_dicts):
-    # type: (Dict[str, Any], List[Optional[Dict[str, Any]]]) -> List[Optional[PhVentilationSystem]]
-    """Resolve each HB Room's 'ventilation_system_id' against the Model's 'ventilation_systems'."""
-    definition_dicts = hvac_dict.get("ventilation_systems", [])
+def _v2_systems(category, hvac_dict, room_hvac_dicts):
+    # type: (_SharedSystemCategory, Dict[str, Any], List[Optional[Dict[str, Any]]]) -> List[Optional[Any]]
+    """Resolve each HB Room's link against the Model's definitions of one category."""
+    kind = category.kind
+    definition_dicts = hvac_dict.get(category.registry_key, [])
     if not isinstance(definition_dicts, list):
-        raise ValueError("The HB Model's 'ventilation_systems' must be a list. Got: {!r}.".format(definition_dicts))
-    definitions = {}  # type: Dict[str, PhVentilationSystem]
+        raise ValueError(
+            "The HB Model's '{}' must be a list. Got: {!r}.".format(category.registry_key, definition_dicts)
+        )
+    definitions = {}  # type: Dict[str, Any]
     for sys_dict in definition_dicts:
         raw_id = sys_dict.get("identifier") if isinstance(sys_dict, dict) else None
         if not raw_id or not isinstance(raw_id, _TEXT):
-            raise ValueError(
-                "The HB Model defines a Ventilation System whose identifier is not text: {!r}.".format(raw_id)
-            )
+            raise ValueError("The HB Model defines a {} whose identifier is not text: {!r}.".format(kind, raw_id))
         if raw_id in definitions:
-            raise ValueError("The HB Model defines Ventilation System {!r} twice.".format(raw_id))
-        definitions[raw_id] = PhVentilationSystem.from_dict(sys_dict)
-    distinct_ventilation_systems(("the HB Model", s) for s in definitions.values())  # -- Checks each one's ducts
+            raise ValueError("The HB Model defines {} {!r} twice.".format(kind, raw_id))
+        definitions[raw_id] = category.system_class.from_dict(sys_dict)
+    category.distinct(("the HB Model", s) for s in definitions.values())  # -- Checks each one's children
 
-    systems = []  # type: List[Optional[PhVentilationSystem]]
+    systems = []  # type: List[Optional[Any]]
     used = set()
     for rm_dict in room_hvac_dicts:
         if rm_dict is None:  # -- An HB Room without PH-HVAC properties
@@ -352,29 +469,26 @@ def _v2_ventilation_systems(hvac_dict, room_hvac_dicts):
             continue
         if not isinstance(rm_dict, dict):
             raise ValueError("An HB Room's 'ph_hvac' properties must be a dict. Got: {!r}.".format(rm_dict))
-        if "ventilation_system" in rm_dict:
-            raise ValueError(
-                "An HB Room in an HB Model must link to its Ventilation System by 'ventilation_system_id'."
-            )
-        if "ventilation_system_id" not in rm_dict:
-            raise ValueError("An HB Room has no 'ventilation_system_id' (use null for no Ventilation System).")
-        key = rm_dict["ventilation_system_id"]
+        if category.inline_key in rm_dict:
+            raise ValueError("An HB Room in an HB Model must link to its {} by '{}'.".format(kind, category.link_key))
+        if category.link_key not in rm_dict:
+            raise ValueError("An HB Room has no '{}' (use null for no {}).".format(category.link_key, kind))
+        key = rm_dict[category.link_key]
         if key is None:
             systems.append(None)
             continue
         if not isinstance(key, _TEXT):
             raise ValueError(
-                "An HB Room's 'ventilation_system_id' must be a Ventilation System identifier or null. "
-                "Got: {!r}.".format(key)
+                "An HB Room's '{}' must be a {} identifier or null. Got: {!r}.".format(category.link_key, kind, key)
             )
         if key not in definitions:
             raise ValueError(
-                "An HB Room links to Ventilation System {!r}, which this HB Model does not define. The "
-                "program that wrote the file lost it: export the HB Model again.".format(key)
+                "An HB Room links to {} {!r}, which this HB Model does not define. The program that wrote "
+                "the file lost it: export the HB Model again.".format(kind, key)
             )
         used.add(key)
         systems.append(definitions[key])
     unused = sorted(set(definitions) - used)
     if unused:
-        raise ValueError("No HB Room uses Ventilation Systems: {}.".format(", ".join(unused)))
+        raise ValueError("No HB Room uses {}s: {}.".format(kind, ", ".join(unused)))
     return systems

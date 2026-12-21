@@ -12,7 +12,6 @@ Umbrella: https://github.com/PH-Tools/honeybee_ph/issues/199
 
 import json
 
-import pytest
 from honeybee.model import Model
 from honeybee.room import Room
 from ladybug_geometry.geometry3d.pointvector import Point3D
@@ -66,11 +65,7 @@ def test_shared_ventilation_system_is_written_once_and_reloads_as_one_object():
     assert isinstance(loaded, PhVentilationSystem)
 
 
-@pytest.mark.xfail(
-    strict=True,
-    raises=KnownV1Failure,
-    reason="v1: every HB Room writes its own full Hot Water System (HB #75). Fixed in phase 05.",
-)
+# -- Phase 05 fixed this (HB #213): no longer a known v1 failure.
 def test_shared_hot_water_system_is_written_once_and_reloads_as_one_object():
     system = PhHotWaterSystem()
     system.number_tap_points = 4
@@ -86,11 +81,7 @@ def test_shared_hot_water_system_is_written_once_and_reloads_as_one_object():
     assert loaded.number_tap_points == 4
 
 
-@pytest.mark.xfail(
-    strict=True,
-    raises=KnownV1Failure,
-    reason="v1: copying a Hot Water System mints a new ID and aliases its heater. Fixed in phase 05.",
-)
+# -- Phase 05 fixed this (HB #213): no longer a known v1 failure.
 def test_room_duplicate_keeps_hot_water_identity_and_isolates_children():
     system = PhHotWaterSystem()
     system.add_heater(PhHvacHotWaterHeaterElectric())
