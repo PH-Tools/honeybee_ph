@@ -17,6 +17,7 @@ from ladybug_geometry.geometry3d.pointvector import Point3D, Vector3D
 from honeybee_ph.space import Space
 from honeybee_ph_utils.read_only import ReadOnlyError
 from honeybee_phhvac.ducting import PhDuctElement, PhDuctSegment
+from honeybee_phhvac.properties.room import RoomPhHvacProperties, get_ventilation_system_from_space
 from honeybee_phhvac.ventilation import PhVentilationSystem, Ventilator
 
 
@@ -231,7 +232,7 @@ def _six_room_model():
     """One system on three HB Rooms (one without PH Spaces), a second on two, one HB Room unassigned."""
     rooms = _rooms("ABCDEF")
     for room in rooms[:2] + rooms[3:5] + rooms[5:]:
-        room.properties.ph.add_new_space(Space())
+        room.properties.ph.add_new_space(Space(room))
     first, second = _system("ERV-1", n_ducts=0), _system("ERV-2", n_ducts=2)
     for room in rooms[:3]:
         room.properties.ph_hvac.set_ventilation_system(first)
@@ -508,3 +509,87 @@ def test_a_copy_moved_without_a_prefix_conflicts_when_recombined():
 
     with pytest.raises(ValueError, match="differ in: exhaust_ducting, supply_ducting"):
         Model("m", [room, moved]).properties.ph_hvac.ventilation_systems
+
+
+# -----------------------------------------------------------------------------
+# -- Review round 1
+
+
+def _space_service(model):
+    """Each PH Space's Ventilation System identifier, through its host HB Room."""
+    systems = [get_ventilation_system_from_space(sp) for rm in model.rooms for sp in rm.properties.ph.spaces]
+    return [s.identifier if s else None for s in systems]
+
+
+def test_ph_spaces_reach_their_service_through_the_host_live_and_after_reload():
+    model, first, second = _six_room_model()
+    expected = [first.identifier] * 2 + [second.identifier] * 2 + [None]
+
+    assert _space_service(model) == expected
+    assert _space_service(_reload(model)) == expected
+
+
+@pytest.mark.parametrize("raw", [1, None, ""])
+def test_a_non_text_or_blank_raw_identifier_is_refused(raw):
+    system = _system()
+    system.identifier = raw
+
+    with pytest.raises(ValueError, match="nonblank text identifier"):
+        _rooms("A")[0].properties.ph_hvac.set_ventilation_system(system)
+
+
+@pytest.mark.parametrize("payload", [{}, [], 0])
+def test_a_malformed_v2_hb_room_payload_is_refused_not_read_as_absent(payload):
+    data, _ = _v2_data()
+    data["rooms"][1]["properties"]["ph_hvac"] = payload
+
+    with pytest.raises(Exception, match="ventilation_system_id|must be a dict"):
+        Model.from_dict(data)
+
+
+def test_one_duct_element_on_two_systems_is_refused():
+    first = _system("ERV-1")
+    second = _system("ERV-2")
+    second.supply_ducting = [first.supply_ducting[0].duplicate()]
+    rooms = _rooms("AB")
+    rooms[0].properties.ph_hvac.set_ventilation_system(first)
+    rooms[1].properties.ph_hvac.set_ventilation_system(second)
+
+    with pytest.raises(ValueError, match="belongs to two Ventilation Systems: 'ERV-1' on HB Room 'A' and 'ERV-2'"):
+        Model("m", rooms).properties.ph_hvac.ventilation_systems
+
+
+def test_a_duct_element_listing_one_segment_twice_is_refused():
+    d = _duct(1).to_dict()
+    (seg,) = d["segments"].values()
+    d["segments"]["other-key"] = dict(seg, diameter=0.3)
+
+    with pytest.raises(ValueError, match="twice"):
+        PhDuctElement.from_dict(d)
+
+
+@pytest.mark.parametrize("drop, link", [("ph_hvac", "ventilation_system_id"), ("ph", "ph_bldg_segment_id")])
+def test_room_links_without_their_model_extension_are_refused(drop, link):
+    data, _ = _v2_data()
+    del data["properties"][drop]
+
+    with pytest.raises(Exception, match="'{}'.*no '{}' properties".format(link, drop)):
+        Model.from_dict(data)
+
+
+def test_direct_room_apply_refuses_an_unresolved_reference():
+    properties = RoomPhHvacProperties(_host=None)
+    payload = {"id_num": 0, "ventilation_system_id": "lost"}
+
+    with pytest.raises(ValueError, match="'lost', which is not given"):
+        properties.apply_properties_from_dict(payload, {"ventilation_systems": {}})
+
+
+def test_a_system_listing_one_duct_identifier_twice_is_refused():
+    system = _system()
+    system.exhaust_ducting[0].identifier = system.supply_ducting[0].identifier
+    room = _rooms("A")[0]
+    room.properties.ph_hvac.set_ventilation_system(system)
+
+    with pytest.raises(ValueError, match="more than once"):
+        Model("m", [room]).properties.ph_hvac.ventilation_systems

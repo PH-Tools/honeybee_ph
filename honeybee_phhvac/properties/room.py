@@ -295,7 +295,10 @@ class RoomPhHvacProperties(object):
         hot_water_sys_id = hot_water_sys_dict.get("identifier", None)
 
         # -- Pull out the actual mechanical systems from the dictionary and apply them to the Properties
-        self.set_ventilation_system(mech_systems.get("ventilation_systems", {}).get(vent_system_id, None))
+        vent_systems = mech_systems.get("ventilation_systems", {})
+        if vent_system_id is not None and vent_system_id not in vent_systems:
+            raise ValueError("An HB Room links to Ventilation System {!r}, which is not given.".format(vent_system_id))
+        self.set_ventilation_system(vent_systems.get(vent_system_id))
 
         for sys in (mech_systems.get("heating_systems", {}).get(_id) for _id in heating_system_ids):
             self.add_heating_system(sys)

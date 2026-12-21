@@ -4,6 +4,7 @@
 """Honeybee-PH-HVAC-Equipment: Ventilation (ERV) Devices."""
 
 import sys
+import uuid
 from copy import copy, deepcopy
 
 try:
@@ -628,6 +629,7 @@ def distinct_ventilation_systems(_sources):
     """
     found = {}  # type: Dict[str, Tuple[PhVentilationSystem, str]]
     order = []  # type: List[str]
+    duct_owners = {}  # type: Dict[str, Tuple[PhVentilationSystem, str]]
     for source_name, system in _sources:
         if system is None:
             continue
@@ -636,6 +638,7 @@ def distinct_ventilation_systems(_sources):
         if first is None:
             found[system.identifier] = (system, source_name)
             order.append(system.identifier)
+            _check_duct_owners(system, source_name, duct_owners)
         elif not first[0].has_same_configuration(system):
             raise ValueError(
                 "Two different Ventilation Systems share the identifier '{}': '{}' on {} and '{}' on {} "
@@ -654,12 +657,40 @@ def distinct_ventilation_systems(_sources):
 
 def check_ventilation_system_identifier(_system):
     # type: (PhVentilationSystem) -> None
-    """Raise if the object is not a Ventilation System, or its identifier is not nonblank text."""
+    """Raise if the object is not a Ventilation System, or its identifier is not nonblank text (or a UUID)."""
     if not isinstance(_system, PhVentilationSystem):
         raise TypeError("Expected a PhVentilationSystem. Got: {!r}.".format(_system))
-    identifier = _system.identifier
-    if not isinstance(identifier, _TEXT) or not identifier.strip():
-        raise ValueError("A Ventilation System needs a nonblank text identifier. Got: {!r}.".format(identifier))
+    raw = _system._identifier  # -- Before str(): 1 and "1", or None and "None", must not pass as one
+    if isinstance(raw, uuid.UUID):
+        return
+    if not isinstance(raw, _TEXT) or not raw.strip():
+        raise ValueError("A Ventilation System needs a nonblank text identifier. Got: {!r}.".format(raw))
+
+
+def _check_duct_owners(_system, _source_name, _owners):
+    # type: (PhVentilationSystem, str, Dict[str, Tuple[PhVentilationSystem, str]]) -> None
+    """Raise if a Duct Element of this system already belongs to a different Ventilation System."""
+    ducts = list(_system.supply_ducting) + list(_system.exhaust_ducting)
+    repeated = sorted(set(d.identifier for d in ducts if [x.identifier for x in ducts].count(d.identifier) > 1))
+    if repeated:
+        raise ValueError(
+            "Ventilation System '{}' on {} lists Duct Elements {} more than once. Give each duct its own "
+            "identifier.".format(_system.display_name, _source_name, repeated)
+        )
+    for duct in ducts:
+        owner = _owners.setdefault(duct.identifier, (_system, _source_name))
+        if owner[0].identifier != _system.identifier:
+            raise ValueError(
+                "Duct Element '{}' ({}) belongs to two Ventilation Systems: '{}' on {} and '{}' on {}. A duct is "
+                "part of one installation: give each system its own ducts.".format(
+                    duct.display_name,
+                    duct.identifier,
+                    owner[0].display_name,
+                    owner[1],
+                    _system.display_name,
+                    _source_name,
+                )
+            )
 
 
 def _differences(_a, _b):

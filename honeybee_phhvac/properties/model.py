@@ -28,6 +28,11 @@ try:
 except ImportError as e:
     raise ImportError("\nFailed to import honeybee_phhvac:\n\t{}".format(e))
 
+try:
+    from honeybee_ph.properties.model import check_links_have_their_model_extension
+except ImportError as e:
+    raise ImportError("\nFailed to import honeybee_ph:\n\t{}".format(e))
+
 
 # -- The Model 'ph_hvac' layout. 2 stores each Ventilation System once at the Model level and
 # -- links each HB Room to it by identifier. The other HVAC categories are still written on each
@@ -201,8 +206,8 @@ class ModelPhHvacProperties(object):
             systems = _v2_ventilation_systems(hvac_dict, room_hvac_dicts)
         shared = {}  # type: Dict[str, PhVentilationSystem]
         for sys in systems:
-            if sys is not None:
-                shared.setdefault(sys.identifier, sys.as_read_only())
+            if sys is not None and sys.identifier not in shared:
+                shared[sys.identifier] = sys.as_read_only()
         return [shared[sys.identifier] if sys is not None else None for sys in systems]
 
     def apply_properties_from_dict(self, data):
@@ -237,6 +242,9 @@ class ModelPhHvacProperties(object):
             return None
 
         assert "ph_hvac" in data["properties"], "Error: Dictionary possesses no ModelPhHvacProperties?"
+        check_links_have_their_model_extension(
+            data, "ph", ("ph_bldg_segment_id", "ph_foundation_ids", "thermal_bridge_collection_id")
+        )
 
         # -------------------------------------------------------------------------------
         # -- 1) Re-build all of the 'ModelPhHvac' objects from the HB-Model dict as python objects
@@ -338,9 +346,11 @@ def _v2_ventilation_systems(hvac_dict, room_hvac_dicts):
     systems = []  # type: List[Optional[PhVentilationSystem]]
     used = set()
     for rm_dict in room_hvac_dicts:
-        if not rm_dict:  # -- An HB Room without PH-HVAC properties
+        if rm_dict is None:  # -- An HB Room without PH-HVAC properties
             systems.append(None)
             continue
+        if not isinstance(rm_dict, dict):
+            raise ValueError("An HB Room's 'ph_hvac' properties must be a dict. Got: {!r}.".format(rm_dict))
         if "ventilation_system" in rm_dict:
             raise ValueError(
                 "An HB Room in an HB Model must link to its Ventilation System by 'ventilation_system_id'."
