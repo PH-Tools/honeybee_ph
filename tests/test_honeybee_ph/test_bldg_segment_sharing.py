@@ -413,3 +413,14 @@ def test_the_older_two_argument_room_apply_still_resolves_the_segment():
     assert room.properties.ph.ph_bldg_segment is shared
     with pytest.raises(ValueError, match="not given"):
         room.properties.ph.apply_properties_from_dict({"ph_bldg_segment_id": "missing"}, {})
+
+
+def test_climate_conversion_assumptions_are_part_of_the_configuration():
+    from honeybee_ph.site import ClimateProvenance
+
+    a, b = BldgSegment(), BldgSegment()
+    b.identifier = a.identifier
+    a.site.climate.provenance = ClimateProvenance(assumptions={"method": {"identifier": "A"}})
+    b.site.climate.provenance = ClimateProvenance(assumptions={"method": {"identifier": "B"}})
+    a.site.climate.provenance.identifier = b.site.climate.provenance.identifier
+    assert not a.has_same_configuration(b)

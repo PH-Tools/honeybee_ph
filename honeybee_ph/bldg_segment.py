@@ -632,15 +632,20 @@ class BldgSegment(_base._Base):
 ## -- Membership
 
 
+# -- Free-form JSON the user or a converter wrote: compared exactly as written.
+_OPAQUE_KEYS = ("user_data", "assumptions")
+
+
 def _durable(_value, _top=True):
     # type: (Any, bool) -> Any
-    """Return a Building Segment dict without the identifiers of its nested objects.
+    """Return a Building Segment dict without the identifiers of its nested Honeybee-PH objects.
 
-    'user_data' is kept exactly as written: it is the user's, not a modeled object.
+    A nested Honeybee-PH object's dict is recognized by its 'user_data' key. Free-form
+    data ('user_data', climate 'assumptions') is kept exactly as written.
     """
     if isinstance(_value, dict):
-        d = dict((k, v if k == "user_data" else _durable(v, False)) for k, v in _value.items())
-        if not _top and "identifier" in d:
+        d = dict((k, v if k in _OPAQUE_KEYS else _durable(v, False)) for k, v in _value.items())
+        if not _top and "user_data" in d and "identifier" in d:
             child_id = d.pop("identifier")
             if "display_name" in d and d["display_name"] == child_id:
                 del d["display_name"]  # -- A name that only repeats the generated identifier
