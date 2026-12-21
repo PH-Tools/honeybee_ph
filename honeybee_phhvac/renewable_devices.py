@@ -18,7 +18,7 @@ except ImportError as e:
 
 try:
     from honeybee_ph_utils.identifiers import derived_id
-    from honeybee_ph_utils.read_only import is_read_only, make_read_only
+    from honeybee_ph_utils.read_only import ReadOnlyError, is_read_only, make_read_only
 except ImportError as e:
     raise ImportError("\nFailed to import honeybee_ph_utils:\n\t{}".format(e))
 
@@ -325,6 +325,23 @@ class PhPhotovoltaicDevice(PhRenewableEnergyDevice):
 
 
 # -----------------------------------------------------------------------------
+
+
+HELD_SET_MESSAGE = (
+    "An HB Room's renewable_devices is read-only: the HB Rooms an array serves share it. Use "
+    "ph_hvac.add_renewable_device(device) and ph_hvac.remove_renewable_device(device) instead."
+)
+
+
+def _refuse_held_set_change(self, *args, **kwargs):
+    raise ReadOnlyError(HELD_SET_MESSAGE)
+
+
+class HeldRenewableDevices(frozenset):
+    """The read-only set of Renewable Energy Devices an HB Room holds. Changing it names the methods to use."""
+
+    add = remove = discard = clear = pop = update = _refuse_held_set_change
+    difference_update = intersection_update = symmetric_difference_update = _refuse_held_set_change
 
 
 def check_renewable_device_identifier(_device):

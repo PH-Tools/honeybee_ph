@@ -455,3 +455,79 @@ def test_a_registry_2_file_written_before_pv_moved_still_reads_embedded_arrays()
     rooms = Model.from_dict(data).rooms
     assert _pv(rooms[0])[0].identifier == roof.identifier
     assert any(d is _pv(rooms[0])[0] for d in _pv(rooms[1]))
+
+
+# -----------------------------------------------------------------------------
+# -- Review round 1
+
+
+def test_changing_the_held_set_names_the_methods_to_use():
+    room = _rooms("A")[0]
+    room.properties.ph_hvac.add_renewable_device(_array())
+
+    for change in ("add", "remove", "discard"):
+        with pytest.raises(ReadOnlyError, match="add_renewable_device"):
+            getattr(room.properties.ph_hvac.renewable_devices, change)(_array())
+    with pytest.raises(ReadOnlyError, match="remove_renewable_device"):
+        room.properties.ph_hvac.renewable_devices.clear()
+
+
+def test_a_deep_copied_array_edited_before_first_use_keeps_its_link_in_step():
+    model = _model([_array(identifier="a")])
+    copied_model, copied_array = copy.deepcopy((model, _pv(model.rooms[0])[0]))
+    copied_array.identifier = "b"  # -- Still editable: the copied HB Room has not protected it yet
+
+    data = _json(copied_model)
+    assert _room_hvac(data, 0)["renewable_device_ids"] == ["b"]
+    assert [d.identifier for d in Model.from_dict(data).properties.ph_hvac.renewable_devices] == ["b"]
+
+
+def test_a_prefix_that_fails_leaves_the_arrays_in_place():
+    from honeybee_phhvac.renewable_devices import PhRenewableEnergyDevice
+
+    room = _rooms("A")[0]
+    room.properties.ph_hvac.add_renewable_device(_array(identifier="pv"))
+    base = PhRenewableEnergyDevice()
+    base.identifier = "base"
+    room.properties.ph_hvac.add_renewable_device(base.as_read_only())
+
+    with pytest.raises(NotImplementedError):
+        room.properties.ph_hvac.add_prefix("B")
+    assert sorted(d.identifier for d in room.properties.ph_hvac.renewable_devices) == ["base", "pv"]
+
+
+def test_remove_refuses_another_kind_of_object_with_the_same_identifier():
+    from honeybee_phhvac.hot_water_system import PhHotWaterSystem
+
+    hvac = _rooms("A")[0].properties.ph_hvac
+    hvac.add_renewable_device(_array(identifier="p"))
+    other = PhHotWaterSystem()
+    other.identifier = "p"
+
+    with pytest.raises(TypeError, match="Renewable Energy Device or its identifier"):
+        hvac.remove_renewable_device(other)
+    assert len(hvac.renewable_devices) == 1
+
+
+@pytest.mark.parametrize(
+    "ids, given",
+    [("pv", {"p": None, "v": None}), (["p", "p"], {"p": None}), (["x"], {"x": None})],
+    ids=["a string", "repeated", "given as None"],
+)
+def test_a_direct_room_load_checks_its_links_like_the_model_reader(ids, given):
+    given = dict((k, _array(identifier=k)) if v is None and k != "x" else (k, v) for k, v in given.items())
+    hvac_dict = {"id_num": 0, "renewable_device_ids": ids}
+
+    with pytest.raises(ValueError):
+        RoomPhHvacProperties(None).apply_properties_from_dict(hvac_dict, {"renewable_devices": given})
+
+
+def test_applying_a_room_dict_replaces_the_arrays_it_had():
+    hvac = _rooms("A")[0].properties.ph_hvac
+    hvac.add_renewable_device(_array(identifier="p"))
+    q = _array(identifier="q")
+
+    hvac.apply_properties_from_dict({"id_num": 0, "renewable_device_ids": ["q"]}, {"renewable_devices": {"q": q}})
+    assert [d.identifier for d in hvac.renewable_devices] == ["q"]
+    hvac.apply_properties_from_dict({"id_num": 0, "renewable_device_ids": []}, {})
+    assert hvac.renewable_devices == frozenset()

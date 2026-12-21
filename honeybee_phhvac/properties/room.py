@@ -4,7 +4,7 @@
 """HB-Room Passive-House-HVAC-Equipment Properties."""
 
 try:
-    from typing import Any, Dict, FrozenSet, Optional, Set
+    from typing import Any, Dict, Optional, Set
 except ImportError:
     pass  # Python2.7
 
@@ -40,6 +40,12 @@ try:
     from honeybee_ph_utils.read_only import make_read_only
 except ImportError as e:
     raise ImportError("\nFailed to import honeybee_ph_utils:\n\t{}".format(e))
+
+
+try:
+    _TEXT = basestring  # type: ignore
+except NameError:
+    _TEXT = str
 
 
 class RoomPhHvacProperties_FromDictError(Exception):
@@ -104,17 +110,28 @@ class RoomPhHvacProperties(object):
 
     @property
     def renewable_devices(self):
-        # type: () -> FrozenSet[PhRenewableEnergyDevice]
+        # type: () -> renewable_devices.HeldRenewableDevices
         """The read-only Renewable Energy Devices (PV arrays) serving this HB Room.
 
         HB Rooms served by one array share it. Use add_renewable_device() and
         remove_renewable_device() to change which arrays serve this HB Room.
         """
-        for key, device in list(self._renewable_devices.items()):
-            if not device.is_read_only:
-                # -- After copy.deepcopy() of an HB Room: protect the copy in place (see ventilation_system).
-                self._renewable_devices[key] = make_read_only(device, renewable_devices.READ_ONLY_MESSAGE)
-        return frozenset(self._renewable_devices.values())
+        if any(not device.is_read_only for device in self._renewable_devices.values()):
+            # -- After copy.deepcopy() of an HB Room: protect the copies in place (see ventilation_system),
+            # -- keyed by their identifiers as they are now.
+            self._renewable_devices = dict(
+                (device.identifier, make_read_only(device, renewable_devices.READ_ONLY_MESSAGE))
+                for device in self._renewable_devices.values()
+            )
+        return renewable_devices.HeldRenewableDevices(self._renewable_devices.values())
+
+    def _set_renewable_devices(self, _devices):
+        # type: (Any) -> None
+        """Make these devices the ones serving this HB Room, all or none: each is checked before any is stored."""
+        held = RoomPhHvacProperties(self._host)
+        for device in _devices:
+            held.add_renewable_device(device)
+        self._renewable_devices = held._renewable_devices
 
     @property
     def hot_water_system(self):
@@ -175,10 +192,7 @@ class RoomPhHvacProperties(object):
             self.set_ventilation_system(self.ventilation_system.prefixed(prefix))
         if self.hot_water_system is not None:
             self.set_hot_water_system(self.hot_water_system.prefixed(prefix))
-        devices = sorted(self.renewable_devices)
-        self._renewable_devices = {}
-        for device in devices:
-            self.add_renewable_device(device.prefixed(prefix))
+        self._set_renewable_devices([device.prefixed(prefix) for device in sorted(self.renewable_devices)])
 
     def add_heating_system(self, _heating_system):
         # type: (Optional[PhHeatingSystem]) -> None
@@ -233,7 +247,15 @@ class RoomPhHvacProperties(object):
 
         The device keeps serving any other HB Room. Raises KeyError if it does not serve this one.
         """
-        key = getattr(_renewable_device, "identifier", _renewable_device)
+        if isinstance(_renewable_device, PhRenewableEnergyDevice):
+            key = _renewable_device.identifier
+        elif isinstance(_renewable_device, _TEXT):
+            key = _renewable_device
+        else:
+            raise TypeError(
+                "Expected a Renewable Energy Device or its identifier. Got: {!r}.".format(_renewable_device)
+            )
+        self.renewable_devices  # -- Keys follow the identifiers (see renewable_devices)
         if key not in self._renewable_devices:
             raise KeyError("Renewable Energy Device {!r} does not serve HB Room '{}'.".format(key, self._host_name()))
         del self._renewable_devices[key]
@@ -297,7 +319,7 @@ class RoomPhHvacProperties(object):
 
         if abridged:
             # -- Resolved against the Model's 'renewable_devices'
-            d["renewable_device_ids"] = sorted(self._renewable_devices)
+            d["renewable_device_ids"] = sorted(device.identifier for device in self.renewable_devices)
         else:
             d["renewable_devices"] = [device.to_dict() for device in sorted(self.renewable_devices)]
 
@@ -381,6 +403,12 @@ class RoomPhHvacProperties(object):
         renewable_device_ids = room_prop_dict.get(
             "renewable_device_ids", [sys.get("identifier") for sys in room_prop_dict.get("renewable_devices", [])]
         )
+        if not isinstance(renewable_device_ids, list) or len(set(renewable_device_ids)) != len(renewable_device_ids):
+            raise ValueError(
+                "An HB Room's 'renewable_device_ids' must be a list naming each device once. Got: {!r}.".format(
+                    renewable_device_ids
+                )
+            )
         hot_water_sys_dict = room_prop_dict.get("hot_water_system", {}) or {}
         hot_water_sys_id = room_prop_dict.get("hot_water_system_id", hot_water_sys_dict.get("identifier", None))
 
@@ -403,10 +431,13 @@ class RoomPhHvacProperties(object):
             self.add_supportive_device(sys)
 
         given_renewables = mech_systems.get("renewable_devices", {})
+        devices = []
         for _id in renewable_device_ids:
-            if _id not in given_renewables:
+            device = given_renewables.get(_id)
+            if not isinstance(device, PhRenewableEnergyDevice) or device.identifier != _id:
                 raise ValueError("An HB Room links to Renewable Energy Device {!r}, which is not given.".format(_id))
-            self.add_renewable_device(given_renewables[_id])
+            devices.append(device)
+        self._set_renewable_devices(devices)  # -- The dict lists every device serving this HB Room
 
         hot_water_systems = mech_systems.get("hot_water_systems", {})
         if hot_water_sys_id is not None and hot_water_sys_id not in hot_water_systems:
@@ -696,11 +727,11 @@ def get_supportive_devices_from_space(_hph_space):
 
 
 def get_renewable_devices_from_space(_hph_space):
-    # type: (space.Space) -> FrozenSet[PhRenewableEnergyDevice]
+    # type: (space.Space) -> renewable_devices.HeldRenewableDevices
     """Return a set of all the Renewable Energy Devices found on a space's host HB Room."""
     hvac_prop_ph = get_ph_hvac_from_space(_hph_space)
     if not hvac_prop_ph:
-        return frozenset()
+        return renewable_devices.HeldRenewableDevices()
     else:
         return hvac_prop_ph.renewable_devices
 
