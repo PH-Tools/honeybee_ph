@@ -7,12 +7,12 @@ ISSUE: [Honeybee-PH #75](https://github.com/PH-Tools/honeybee_ph/issues/75) (rel
 
 **First action at kickoff.** Create the umbrella and the new phase 00 issue. Follow the [GitHub issue checklist and template](ISSUES.md) before beginning each phase. Link the parent, predecessor, related problem reports, plan and any companion issues in both directions. The phase issue column must contain a real URL before its row can start.
 
-**Umbrella issue** · To file at kickoff. **Next work is 00, baseline and branch setup.** The Thermal Bridge experiment is accepted as the pattern to develop. Its three branch tips are preserved in [local Git bundles](REFERENCE.md). No production phase, version bump, release or merge has started. The table tracks production work independently of the pilot.
+**Umbrella issue** · [#199](https://github.com/PH-Tools/honeybee_ph/issues/199). **Phase 00 is in progress** ([#200](https://github.com/PH-Tools/honeybee_ph/issues/200)). The Thermal Bridge experiment is accepted as the pattern to develop. Its three branch tips are preserved in [local Git bundles](REFERENCE.md). No production phase, version bump, release or merge has started. The table tracks production work independently of the pilot.
 
 | Order | Scope | Phase issue | State | Honeybee-PH | Grasshopper | PHX | Evidence required to advance |
 |---|---|---|---|---|---|---|---|
 | Pilot | [Thermal Bridge reference](PROTOTYPE.md) | Prior experiment | Complete | `97606ca` | `a74a518` | `eaadec3` | [Native tests](NATIVE-REPLAY.md#physical-copies-with-native-hb-move) and [limits](REFERENCE.md) |
-| 00 | [Reproduce and prepare](PLAN.md#00-prepare-three-isolated-checkouts) | To file | Scoped | — | — | — | Match the reference, freeze v1 and agree the first three-way test |
+| 00 | [Reproduce and prepare](PLAN.md#00-prepare-three-isolated-checkouts) | [#200](https://github.com/PH-Tools/honeybee_ph/issues/200) | In progress | — | — | — | Match the reference, freeze v1 and agree the first three-way test |
 | 01 | [Thermal Bridges](phases/01-thermal-bridges.md) | To file | Scoped | — | — | — | 3 → 6 → 9 runs under physical copies |
 | 02 | [Building Segments and Certification](phases/02-building-segments.md) | To file | Scoped | — | — | — | Case membership, Site and neighbor shading |
 | 03 | [Foundations](phases/03-foundations.md) | To file | Scoped | — | — | — | Each ground interface once |
@@ -25,6 +25,14 @@ ISSUE: [Honeybee-PH #75](https://github.com/PH-Tools/honeybee_ph/issues/75) (rel
 | 10 | [Heat Pump Systems and cooling](phases/10-heat-pumps.md) | To file | Scoped | — | — | — | Heating and cooling uses, COP and modes |
 | 11 | [Integrated candidate](PLAN.md#11-complete-model-acceptance) | To file | Scoped | — | — | — | Combined fixtures, old canvases, clean installs, validation and target files |
 | 12 | [Coordinated release](RELEASE.md) | To file | Scoped | — | — | — | Three reviewed heads, release rehearsal, migration guide and rollback evidence |
+
+### Working agreements
+
+Agreed with Ed May at kickoff, 2026-12-20.
+
+- **Branch.** `refactor/shared-collections-v2` in all three repositories, cut from `origin/main`. Each lives in its own worktree in a directory outside the repositories, so local deploy tooling never copies candidate code into a production Rhino installation.
+- **Phase PRs.** One PR per phase per repository, from a short phase branch into `refactor/shared-collections-v2`. Review, then merge into the integration branch only. `main` receives nothing from this work before phase 12.
+- **Planning updates.** This packet stays on `main` and is updated there as phases advance. Planning-only pushes do not trigger a release.
 
 ### Handoff rule
 

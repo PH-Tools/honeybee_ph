@@ -9,18 +9,18 @@ Use the [tracker](STATUS.md) to select the first unfinished row. Carry one entit
 
 ## 00 Prepare three isolated checkouts
 
-**Phase 00 issue** · To file. Create the umbrella and a separate new phase 00 issue using the [issue checklist](ISSUES.md). Record the URLs here and in the tracker before setup.
+**Phase 00 issue** · [#200](https://github.com/PH-Tools/honeybee_ph/issues/200), child of the umbrella [#199](https://github.com/PH-Tools/honeybee_ph/issues/199).
 
 Read [GH #118](https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/118) for the failing subset operation, [HB #75](https://github.com/PH-Tools/honeybee_ph/issues/75) for the seven shared HVAC categories, and [PHX #266](https://github.com/PH-Tools/PHX/issues/266) for an identity error that survives a successful read. Freeze examples of all three before changing dependencies.
 
 1. Read each repository's local instructions, the glossary and the [prototype handoff](REFERENCE.md). Check its issues, main, outstanding PRs, active release runs and relevant installed versions. Document differences from the reviewed revisions. Preserve any other work in progress.
 2. Reproduce the small v1 failure and the matching pilot success in separate processes. Record the three base SHAs and three reference SHAs. Keep a frozen v1 reader, representative v1 files, known failing cases and unmodified saved definitions. Never let the candidate silently replace the baseline environment.
-3. Create **one new long-lived feature branch and worktree in each repo** from updated main. Suggested branch `codex/shared-collections-v2` in each. For example, from the parent of three clean repositories, with `V2_ROOT` set to a fresh directory outside them:
+3. Create **one new long-lived feature branch and worktree in each repo** from updated main. Branch `refactor/shared-collections-v2` in each. For example, from the parent of three clean repositories, with `V2_ROOT` set to a fresh directory outside them:
 
 ```sh
 for repo in honeybee_ph honeybee_grasshopper_ph PHX; do
   git -C "$repo" fetch origin || exit 1
-  git -C "$repo" worktree add -b codex/shared-collections-v2 "$V2_ROOT/$repo" origin/main || exit 1
+  git -C "$repo" worktree add -b refactor/shared-collections-v2 "$V2_ROOT/$repo" origin/main || exit 1
 done
 ```
 
