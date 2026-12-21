@@ -588,7 +588,9 @@ def test_adding_a_different_child_under_a_stored_identifier_is_refused(add):
 
     with pytest.raises(ValueError, match="share the identifier"):
         add(system)
-    system.add_heater(list(system.heaters)[0].duplicate())  # -- An equal child again is fine
+    system.add_heater(list(system.heaters)[0].duplicate())  # -- An equal heater again is fine
+    with pytest.raises(ValueError, match="listed twice"):  # -- An equal pipe again is not: it counts
+        system.add_recirc_piping(list(system.recirc_piping)[0].duplicate())
 
 
 def test_a_file_with_two_different_heaters_under_one_identifier_is_refused():
@@ -727,8 +729,19 @@ def test_one_segment_twice_in_a_pipe_is_refused():
 def test_an_equal_replacement_never_hides_a_stored_childs_conflict():
     system = _system()
     trunk = list(system.distribution_piping)[0]
-    _repeat_first_fixture(system)
-    system.add_distribution_piping(trunk.duplicate())  # -- Serializes equal; the stored Trunk stays
+    replacement = trunk.duplicate()
+    _repeat_first_fixture(system)  # -- The stored Trunk, or the incoming one: either order is refused
 
-    with pytest.raises(ValueError, match="twice in one Trunk or Branch"):
-        distinct_hot_water_systems([("A", system)])
+    with pytest.raises(ValueError, match="listed twice"):
+        system.add_distribution_piping(replacement)
+
+
+def test_recirculation_hours_round_half_up_from_exact_sums():
+    system = PhHotWaterSystem()
+    for length in (1.0, 1.1, 4.4):
+        pipe = _pipe(length)
+        pipe.segments[0].daily_period = 12.5
+        pipe.segments[0].water_temp_c = 55.0
+        system.add_recirc_piping(pipe)
+
+    assert system.recirc_hours == 13 and system.recirc_temp == pytest.approx(55.0)

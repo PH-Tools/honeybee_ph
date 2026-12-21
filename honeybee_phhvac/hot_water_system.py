@@ -4,7 +4,7 @@
 """Honeybee-PH-HVAC: Hot Water System."""
 
 from copy import deepcopy
-from math import fsum
+from math import floor, fsum
 from uuid import uuid4
 
 try:
@@ -142,22 +142,28 @@ class PhHotWaterSystem(Freezable):
     def recirc_temp(self):
         # type: () -> float
         """Return the length weighted average of recirculation piping temperatures"""
-        if not self._recirc_piping or self.total_recirc_pipe_length == 0:
-            return 60.0
-        return fsum([v.water_temp_c * v.length for v in self._recirc_piping.values()]) / self.total_recirc_pipe_length
+        return self._recirc_average("water_temp_c", 60.0)
 
     @property
     def recirc_hours(self):
         # type: () -> int
         """Return the length-weighted average of recirculation piping hours, to the nearest hour."""
-        if not self._recirc_piping or self.total_recirc_pipe_length == 0:
-            return 24
-        # -- Rounded, not truncated: a float sum of 24 h pipes can come to 23.999...
-        return int(
-            round(
-                fsum([v.daily_period * v.length for v in self._recirc_piping.values()]) / self.total_recirc_pipe_length
-            )
-        )
+        average = self._recirc_average("daily_period", 24)
+        # -- Half up, the same in IronPython 2.7 and CPython 3 (whose round() goes to even); a
+        # -- float sum of 24 h pipes can come to 23.999..., so never truncate.
+        return int(floor(round(average, 6) + 0.5))
+
+    def _recirc_average(self, _attr, _default):
+        # type: (str, float) -> float
+        """The length-weighted average of a segment value over the recirculation piping.
+
+        Summed exactly over every segment (fsum), so equal pipes give the same value in any order.
+        """
+        segments = [seg for pipe in self._recirc_piping.values() for seg in pipe.segments]
+        length = fsum(seg.length for seg in segments)
+        if not segments or length == 0:
+            return _default
+        return fsum(getattr(seg, _attr) * seg.length for seg in segments) / length
 
     @property
     def number_tap_points(self):
@@ -204,7 +210,7 @@ class PhHotWaterSystem(Freezable):
             return
 
         assert hasattr(_heater, "to_dict"), 'Error: HW-Heater "{}" is not serializable?'.format(_heater)
-        hwp.insert_keyed(self._heaters, _heater.identifier, _heater, "Hot Water heaters")
+        hwp.insert_keyed(self._heaters, _heater.identifier, _heater, "Hot Water heaters", _strict=False)
 
     def add_distribution_piping(self, _distribution_piping, _key=None):
         # type: (Union[hwp.PhHvacPipeTrunk, hwp.PhHvacPipeBranch, hwp.PhHvacPipeElement], Optional[str]) -> None
@@ -790,12 +796,12 @@ def _check_children(_system, _source_name):
     first = {}  # type: Dict[str, Dict[str, Any]]
     conflicts = set()
     repeated = set()
-    counted = set()  # type: set
+    counted = {}  # type: Dict[int, List[Any]] # -- Holds each list, so no id is reused while we run
     for kind, child, siblings in _children(_system):
         if first.setdefault(child.identifier, child.to_dict()) != child.to_dict():
             conflicts.add(child.identifier)
         if siblings and id(siblings) not in counted:  # -- Each list once
-            counted.add(id(siblings))
+            counted[id(siblings)] = siblings
             ids = [c.identifier for c in siblings]
             repeated.update("{} {}".format(kind, i) for i in set(ids) if ids.count(i) > 1)
     if conflicts:

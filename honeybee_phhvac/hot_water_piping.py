@@ -35,18 +35,26 @@ except ImportError as e:
     raise ImportError("Failed to import ph_units", e)
 
 
-def insert_keyed(_store, _key, _child, _kind):
-    # type: (Dict[str, Any], str, Any, str) -> None
-    """Store a child under its key, refusing a different child already stored under it.
+def insert_keyed(_store, _key, _child, _kind, _strict=True):
+    # type: (Dict[str, Any], str, Any, str, bool) -> None
+    """Store a child under its key, refusing a second child already stored under it.
 
-    An equal child (the same pipe added twice) leaves the stored one in place, so a later
-    check still sees everything it holds. A different one would silently overwrite it, so it
-    is refused.
+    Adding the stored object again changes nothing. Another object under the key would
+    silently replace it, so it is refused: a pipe counts toward taps and length, and an
+    equal-looking copy can hold children its dict collapses. With _strict=False (heaters)
+    an equal copy leaves the stored one in place; only a different one is refused.
     """
     existing = _store.get(_key)
     if existing is None:
         _store[_key] = _child
-    elif existing is not _child and existing.to_dict() != _child.to_dict():
+    elif existing is _child:
+        return
+    elif _strict:
+        raise ValueError(
+            "{} share the identifier {!r}: one is listed twice, or two differ. Give each its own identifier, "
+            "or add it once.".format(_kind, _key)
+        )
+    elif existing.to_dict() != _child.to_dict():
         raise ValueError(
             "Two different {} share the identifier {!r}. Give each its own identifier.".format(_kind, _key)
         )
