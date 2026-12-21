@@ -163,7 +163,7 @@ from how the modeler chose to split Rooms. See [decision 0002](decisions/0002-dw
 
 ## Relationships
 
-- A **Room** hosts zero or more **Spaces**, exactly one **Building Segment** reference, and at most one **Ventilation System**.
+- A **Room** hosts zero or more **Spaces**, exactly one **Building Segment** reference, and at most one **Ventilation System**, shared read-only with the other Rooms it serves.
 - A **Space** contains one or more **Space Volumes**; each Space Volume has one **Space Floor**; each Space Floor has one or more **Floor Segments**.
 - A **Building Segment** has exactly one **Site**, one **PHI Certification**, one **Phius Certification** and one **Setpoints**.
 - A **Room** has exactly one **Thermal Bridge Collection**, often shared with other Rooms. Building Segments hold no Thermal Bridges.

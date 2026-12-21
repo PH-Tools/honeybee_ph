@@ -51,11 +51,7 @@ def _check_written_once(data, rooms_reloaded, registry, reference, inline, syste
     return loaded[0]
 
 
-@pytest.mark.xfail(
-    strict=True,
-    raises=KnownV1Failure,
-    reason="v1: every HB Room writes its own full Ventilation System (HB #75). Fixed in phase 04.",
-)
+# -- Phase 04 fixed this (HB #211): no longer a known v1 failure.
 def test_shared_ventilation_system_is_written_once_and_reloads_as_one_object():
     system = PhVentilationSystem()
     rooms = _three_rooms()

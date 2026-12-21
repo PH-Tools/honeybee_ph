@@ -342,6 +342,7 @@ class ModelPhProperties(object):
             * None
         """
         assert "ph" in data["properties"], "Dictionary possesses no ModelPhProperties?"
+        check_links_have_their_model_extension(data, "ph_hvac", ("ventilation_system_id",))
 
         # collect lists of .ph property dictionaries at the sub-model level (room, face, etc)
         (
@@ -393,6 +394,27 @@ class ModelPhProperties(object):
             if not dr_dict:
                 continue
             door.properties.ph.apply_properties_from_dict(dr_dict)
+
+
+def check_links_have_their_model_extension(data, extension, link_keys):
+    # type: (Dict[str, Any], str, Tuple[str, ...]) -> None
+    """Raise if HB Rooms link to definitions of a Model extension that the HB Model dict lacks.
+
+    Honeybee applies only the extensions a Model dict carries, so links whose Model
+    extension is missing would otherwise load as no assignment at all.
+    """
+    if data.get("properties", {}).get(extension) is not None:
+        return
+    for rm in data.get("rooms", []):
+        rm_ext = (rm.get("properties") or {}).get(extension) or {}
+        found = [k for k in link_keys if isinstance(rm_ext, dict) and k in rm_ext]
+        if found:
+            raise ValueError(
+                "HB Room '{}' links to the HB Model's {} by '{}', but the HB Model has no '{}' properties. "
+                "The program that wrote the file lost them: export the HB Model again.".format(
+                    rm.get("identifier"), extension, found[0], extension
+                )
+            )
 
 
 def _registry_version(ph_dict):

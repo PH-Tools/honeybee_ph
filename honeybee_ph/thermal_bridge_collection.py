@@ -3,9 +3,7 @@
 
 """The Thermal Bridges assigned to an HB Room, shared safely between HB Rooms."""
 
-from binascii import hexlify
 from copy import deepcopy
-from uuid import UUID, uuid5
 
 try:
     from typing import Any, Dict, Iterable, Iterator, List, Optional, Tuple
@@ -22,23 +20,16 @@ try:
 except ImportError as e:
     raise ImportError("\nFailed to import honeybee_energy_ph:\n\t{}".format(e))
 
+try:
+    from honeybee_ph_utils.identifiers import derived_id as _derived_id
+except ImportError as e:
+    raise ImportError("\nFailed to import honeybee_ph_utils:\n\t{}".format(e))
+
 
 try:
     _TEXT = basestring  # type: ignore
 except NameError:
     _TEXT = str
-
-
-# -- Part of the HBJSON and copy contract: never change this namespace or the encoding below.
-_NAMESPACE = UUID("5ba295b9-826d-45f8-ba33-f28914bb277c")
-
-
-def _derived_id(kind, *fields):
-    # type: (str, str) -> str
-    """Return a stable UUID string for the fields. Identical in IronPython 2.7 and CPython 3."""
-    # -- Hex-encode each field so any text, including separators and non-ASCII, stays unambiguous.
-    encoded = [hexlify(field.encode("utf-8")).decode("ascii") for field in fields]
-    return str(uuid5(_NAMESPACE, str(":".join([kind] + encoded))))
 
 
 def _clean_identifier(identifier):

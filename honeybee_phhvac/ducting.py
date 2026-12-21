@@ -22,6 +22,11 @@ try:
 except ImportError as e:
     raise ImportError("\nFailed to import honeybee_phhvac:\n\t{}".format(e))
 
+try:
+    from honeybee_ph_utils.identifiers import derived_id
+except ImportError as e:
+    raise ImportError("\nFailed to import honeybee_ph_utils:\n\t{}".format(e))
+
 
 class PhDuctSegment(_base._PhHVACBase):
     """A single duct segment (linear) with geometry and attributes.
@@ -392,6 +397,17 @@ class PhDuctElement(_base._PhHVACBase):
         # type: () -> PhDuctElement
         return self.__copy__()
 
+    def prefixed(self, prefix):
+        # type: (str) -> PhDuctElement
+        """Return an editable copy for a new physical installation, with identifiers derived from the prefix."""
+        new_obj = self._duplicate_without_segments()
+        new_obj.identifier = derived_id("duct", prefix, self.identifier)
+        for segment in self.segments:
+            new_segment = segment.duplicate()
+            new_segment.identifier = derived_id("duct_segment", prefix, segment.identifier)
+            new_obj.add_segment(new_segment)
+        return new_obj
+
     def to_dict(self):
         # type: () -> Dict[str, Union[str, dict]]
         d = super(PhDuctElement, self).to_dict()
@@ -409,7 +425,15 @@ class PhDuctElement(_base._PhHVACBase):
         new_obj = cls()
 
         for seg_dict in _input_dict["segments"].values():
-            new_obj._segments[seg_dict["identifier"]] = PhDuctSegment.from_dict(seg_dict)
+            segment = PhDuctSegment.from_dict(seg_dict)
+            # -- By the text identifier it is written under, so 1 and "1" are one segment, refused.
+            if segment.identifier in new_obj._segments:
+                raise ValueError(
+                    "Duct Element '{}' lists Duct Segment {!r} twice.".format(
+                        _input_dict.get("display_name"), segment.identifier
+                    )
+                )
+            new_obj._segments[segment.identifier] = segment
         new_obj.identifier = _input_dict["identifier"]
         new_obj.display_name = _input_dict["display_name"]
         new_obj.duct_type = _input_dict["duct_type"]

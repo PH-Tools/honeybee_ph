@@ -4,10 +4,11 @@
 """Honeybee-PH-HVAC-Equipment: Ventilation (ERV) Devices."""
 
 import sys
+import uuid
 from copy import copy, deepcopy
 
 try:
-    from typing import Any, Dict, List, Optional
+    from typing import Any, Dict, Iterable, List, Optional, Tuple
 except ImportError:
     pass  # IronPython
 
@@ -22,9 +23,24 @@ except ImportError as e:
     raise ImportError("\nFailed to import honeybee_phhvac:\n\t{}".format(e))
 
 try:
+    from honeybee_ph_utils.identifiers import derived_id
+    from honeybee_ph_utils.read_only import is_read_only, make_read_only
     from honeybee_ph_utils.validation import is_finite_real
 except ImportError as e:
     raise ImportError("\nFailed to import honeybee_ph_utils:\n\t{}".format(e))
+
+try:
+    _TEXT = basestring  # type: ignore
+except NameError:
+    _TEXT = str
+
+
+READ_ONLY_MESSAGE = (
+    "This Ventilation System is read-only: the HB Rooms it serves share it. To change it, edit a copy "
+    "and assign it to each of those HB Rooms: sys = ph_hvac.ventilation_system.duplicate(); (edit sys); "
+    "ph_hvac.set_ventilation_system(sys). A separate installation needs a new Ventilation System with "
+    "its own identifier."
+)
 
 
 # -----------------------------------------------------------------------------
@@ -164,6 +180,13 @@ class Ventilator(_base._PhHVACBase):
         new_obj.preheated_intake_temperature_c = self.preheated_intake_temperature_c
         return new_obj
 
+    def prefixed(self, prefix):
+        # type: (str) -> Ventilator
+        """Return an editable copy for a new physical installation, its identifier derived from the prefix."""
+        new_obj = self.duplicate()
+        new_obj.identifier = derived_id("ventilator", prefix, self.identifier)
+        return new_obj
+
     def __lt__(self, other):
         # type: (PhVentilationSystem) -> bool
         return self.identifier < other.identifier
@@ -187,6 +210,11 @@ class PhVentilationSystem(_base._PhHVACBase):
     Construct a selected balanced HRV/ERV with ``balanced_hrv()``. Represent
     no mechanical ventilation as ``None`` on the Room HVAC properties; summer
     window ACH inputs are separate and do not create this object.
+
+    One system can serve several HB Rooms. They share it read-only; ``duplicate()``
+    gives an editable copy with the same identifier. The system, its selected
+    Ventilator and its Duct Elements each keep their own identifier. ``id_num``
+    is a number an exporter assigns: it is not part of the system's identity.
 
     Attributes:
         display_name (str): User-facing name for the ventilation system.
@@ -284,13 +312,11 @@ class PhVentilationSystem(_base._PhHVACBase):
     @ventilation_unit.setter
     def ventilation_unit(self, _in):
         # type: (Optional[Ventilator]) -> None
+        if _in and _in.display_name == "_unnamed_ventilator_":
+            # -- Name an unnamed Ventilator after its system, on a copy: the caller's stays unchanged.
+            _in = _in.duplicate()
+            _in.display_name = self.display_name
         self._ventilation_unit = _in
-
-        if not self._ventilation_unit:
-            return None
-
-        if self._ventilation_unit.display_name == "_unnamed_ventilator_":
-            self._ventilation_unit.display_name = self.display_name
         return None
 
     def add_supply_duct_element(self, _duct_element):
@@ -378,6 +404,67 @@ class PhVentilationSystem(_base._PhHVACBase):
             obj.ventilation_unit = Ventilator.from_dict(vent_unit_dict)
 
         return obj
+
+    @property
+    def is_read_only(self):
+        # type: () -> bool
+        """True for a system held by HB Rooms. duplicate() returns an editable copy."""
+        return is_read_only(self)
+
+    def as_read_only(self):
+        # type: () -> PhVentilationSystem
+        """Return a read-only system that HB Rooms can share: this one if it already is, else a copy.
+
+        The copy keeps every identifier and shares nothing with this system, which stays editable.
+        """
+        if self.is_read_only:
+            return self
+        # -- A deep copy, so nothing the caller holds (Ventilator, ducts, user data) is frozen or shared.
+        return make_read_only(deepcopy(self), READ_ONLY_MESSAGE)
+
+    def durable_dict(self):
+        # type: () -> dict[str, Any]
+        """The system's dict without 'id_num', which an exporter assigns: what identity compares."""
+        d = self.to_dict()
+        d.pop("id_num", None)
+        return d
+
+    def has_same_configuration(self, other):
+        # type: (PhVentilationSystem) -> bool
+        """True if the two systems are the same installation: same type, identifiers, Ventilator,
+        ducts and user data. The exporter-assigned 'id_num' is ignored."""
+        if self is other:
+            return True
+        return type(self) is type(other) and self.durable_dict() == other.durable_dict()
+
+    def prefixed(self, prefix):
+        # type: (str) -> PhVentilationSystem
+        """Return a new physical installation copied from this one, its identifiers derived from the prefix.
+
+        The system, its Ventilator and every duct get new identifiers. HB Rooms copied
+        with the same prefix derive the same ones, so a system shared before the copy
+        stays shared after it. A blank prefix returns this system: the copy is the same
+        installation (a design option, or a label).
+
+        Arguments:
+        ----------
+            * prefix (str): The Honeybee prefix of the copied HB Rooms.
+
+        Returns:
+        --------
+            * PhVentilationSystem: The new, editable system, or this one for a blank prefix.
+        """
+        if not isinstance(prefix, _TEXT):
+            raise TypeError("Expected a text prefix for a Ventilation System. Got: {!r}.".format(prefix))
+        if not prefix.strip():
+            return self
+        new_obj = self._duplicate_without_ducts()
+        new_obj.identifier = derived_id("ventilation_system", prefix, self.identifier)
+        if self.ventilation_unit:
+            new_obj._ventilation_unit = self.ventilation_unit.prefixed(prefix)
+        new_obj.supply_ducting = [duct.prefixed(prefix) for duct in self.supply_ducting]
+        new_obj.exhaust_ducting = [duct.prefixed(prefix) for duct in self.exhaust_ducting]
+        return new_obj
 
     def _duplicate_without_ducts(self):
         # type: () -> PhVentilationSystem
@@ -521,6 +608,93 @@ class PhVentilationSystem(_base._PhHVACBase):
             duct_element.scale(scale_factor, origin_pt3D) for duct_element in self.exhaust_ducting
         ]
         return new_system
+
+
+def distinct_ventilation_systems(_sources):
+    # type: (Iterable[Tuple[str, Optional[PhVentilationSystem]]]) -> List[PhVentilationSystem]
+    """Return one Ventilation System per identifier, in the order the sources first use them.
+
+    The same identifier on several HB Rooms is one installation serving all of them.
+    Raise ValueError if two different systems share an identifier, before either is
+    chosen. The exporter-assigned 'id_num' is not compared.
+
+    Arguments:
+    ----------
+        * _sources (Iterable[Tuple[str, Optional[PhVentilationSystem]]]): Each source's
+            name (for messages, such as an HB Room's display name) with its system, or None.
+
+    Returns:
+    --------
+        * List[PhVentilationSystem]: The distinct systems.
+    """
+    found = {}  # type: Dict[str, Tuple[PhVentilationSystem, str]]
+    order = []  # type: List[str]
+    for source_name, system in _sources:
+        if system is None:
+            continue
+        check_ventilation_system_identifier(system)
+        first = found.get(system.identifier)
+        if first is None:
+            found[system.identifier] = (system, source_name)
+            order.append(system.identifier)
+            _check_ducts(system, source_name)
+        elif not first[0].has_same_configuration(system):
+            raise ValueError(
+                "Two different Ventilation Systems share the identifier '{}': '{}' on {} and '{}' on {} "
+                "(they differ in: {}). A Ventilation System is one installation. Recompute every branch "
+                "that carries it, or give a separate installation its own new Ventilation System.".format(
+                    system.identifier,
+                    first[0].display_name,
+                    first[1],
+                    system.display_name,
+                    source_name,
+                    _differences(first[0], system),
+                )
+            )
+    return [found[k][0] for k in order]
+
+
+def check_ventilation_system_identifier(_system):
+    # type: (PhVentilationSystem) -> None
+    """Raise if the object is not a Ventilation System, or its identifier is not nonblank text (or a UUID)."""
+    if not isinstance(_system, PhVentilationSystem):
+        raise TypeError("Expected a PhVentilationSystem. Got: {!r}.".format(_system))
+    raw = _system._identifier  # -- Before str(): 1 and "1", or None and "None", must not pass as one
+    if isinstance(raw, uuid.UUID):
+        return
+    if not isinstance(raw, _TEXT) or not raw.strip():
+        raise ValueError("A Ventilation System needs a nonblank text identifier. Got: {!r}.".format(raw))
+
+
+def _check_ducts(_system, _source_name):
+    # type: (PhVentilationSystem, str) -> None
+    """Raise if the system lists two different Duct Elements under one identifier.
+
+    Ducts are owned by their system: two systems may each hold a copy of one source duct
+    (each installation then has that duct), but within one system an identifier is one duct.
+    An equal repeat (the same duct listed twice, which older versions accepted) is that one
+    duct, as PHX has always counted it.
+    """
+    first = {}  # type: Dict[str, Dict[str, Any]]
+    repeated = set()
+    for duct in list(_system.supply_ducting) + list(_system.exhaust_ducting):
+        if first.setdefault(duct.identifier, duct.to_dict()) != duct.to_dict():
+            repeated.add(duct.identifier)
+    repeated = sorted(repeated)
+    if repeated:
+        raise ValueError(
+            "Ventilation System '{}' on {} lists different Duct Elements under the identifiers {}. Give each "
+            "duct its own identifier.".format(_system.display_name, _source_name, repeated)
+        )
+
+
+def _differences(_a, _b):
+    # type: (PhVentilationSystem, PhVentilationSystem) -> str
+    """Name the fields in which two Ventilation Systems differ."""
+    if type(_a) is not type(_b):
+        return "type ({} and {})".format(type(_a).__name__, type(_b).__name__)
+    a, b = _a.durable_dict(), _b.durable_dict()
+    return ", ".join(sorted(k for k in set(a) | set(b) if a.get(k) != b.get(k)))
 
 
 # -----------------------------------------------------------------------------
