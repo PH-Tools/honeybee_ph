@@ -182,9 +182,10 @@ def test_legacy_model_with_blank_thermal_bridge_group_type_loads():
     # -- A v1 file: the run is stored on the Building Segment and there is no registry_version.
     model_dict = Model("legacy_tb_model", [room]).to_dict()
     ph = model_dict["properties"]["ph"]
-    for key in ("registry_version", "thermal_bridge_collections", "thermal_bridges"):
+    for key in ("registry_version", "thermal_bridge_collections", "thermal_bridges", "foundations"):
         del ph[key]
     del model_dict["rooms"][0]["properties"]["ph"]["thermal_bridge_collection_id"]
+    del model_dict["rooms"][0]["properties"]["ph"]["ph_foundation_ids"]
     ph["bldg_segments"][0]["thermal_bridges"] = {"tb_legacy": tb_dict}
 
     reloaded = Model.from_dict(model_dict)

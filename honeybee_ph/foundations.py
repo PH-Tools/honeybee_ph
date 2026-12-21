@@ -3,10 +3,10 @@
 
 """PH Foundation Objects."""
 
-from copy import copy
+from copy import copy, deepcopy
 
 try:
-    from typing import Any, Dict, List, Union
+    from typing import Any, Dict, Iterable, List, Tuple, Union
 except ImportError:
     pass  # Python2.7
 
@@ -17,8 +17,17 @@ except ImportError as e:
 
 try:
     from honeybee_ph_utils import enumerables
+    from honeybee_ph_utils.read_only import is_read_only, make_read_only
 except ImportError as e:
     raise ImportError("\nFailed to import honeybee_ph_utils:\n\t{}".format(e))
+
+
+READ_ONLY_MESSAGE = (
+    "This Foundation is read-only: the HB Rooms it is attached to share it. To change it, edit a copy "
+    "and swap it in on each of those HB Rooms: f = foundation.duplicate(); (edit f); "
+    "ph.remove_foundation(f.identifier); ph.add_foundation(f). A separate ground interface needs a new "
+    "Foundation with its own identifier."
+)
 
 
 # -----------------------------------------------------------------------------
@@ -87,15 +96,40 @@ class PhFoundation(_base._Base):
         super(PhFoundation, self).__init__()
         self.foundation_type = PhFoundationType("5-NONE")
 
+    @property
+    def is_read_only(self):
+        # type: () -> bool
+        """True for a Foundation held by HB Rooms. duplicate() returns an editable copy."""
+        return is_read_only(self)
+
+    def as_read_only(self):
+        # type: () -> PhFoundation
+        """Return a read-only Foundation that HB Rooms can share: this one if it already is, else a copy.
+
+        The copy keeps the identifier and shares nothing with this Foundation, which stays editable.
+        """
+        if self.is_read_only:
+            return self
+        # -- A deep copy, so nothing the caller holds (even an extra attribute) is frozen or shared.
+        return make_read_only(deepcopy(self), READ_ONLY_MESSAGE)
+
+    def has_same_configuration(self, other):
+        # type: (PhFoundation) -> bool
+        """True if the two Foundations have the same type, identifier and values, user data included."""
+        if self is other:
+            return True
+        return type(self) is type(other) and self.to_dict() == other.to_dict()
+
     def duplicate(self):
         # type: () -> PhFoundation
+        """Return an editable copy with the same identifier: the same ground interface."""
         return self.__copy__()
 
     def __copy__(self):
         new_obj = self.__class__()
         new_obj.display_name = self.display_name
         new_obj.identifier = self.identifier
-        new_obj.user_data = copy(self.user_data)
+        new_obj.user_data = deepcopy(self.user_data)
         new_obj.foundation_type = PhFoundationType(self.foundation_type.value)
         return new_obj
 
@@ -192,7 +226,7 @@ class PhHeatedBasement(PhFoundation):
         obj = self.__class__()
         obj.display_name = self.display_name
         obj.identifier = self.identifier
-        obj.user_data = copy(self.user_data)
+        obj.user_data = deepcopy(self.user_data)
         obj.foundation_type = copy(self.foundation_type)
         obj.floor_slab_area_m2 = self.floor_slab_area_m2
         obj.floor_slab_u_value = self.floor_slab_u_value
@@ -273,7 +307,7 @@ class PhUnheatedBasement(PhFoundation):
         obj = self.__class__()
         obj.display_name = self.display_name
         obj.identifier = self.identifier
-        obj.user_data = copy(self.user_data)
+        obj.user_data = deepcopy(self.user_data)
         obj.foundation_type = copy(self.foundation_type)
         obj.floor_ceiling_area_m2 = self.floor_ceiling_area_m2
         obj.ceiling_u_value = self.ceiling_u_value
@@ -381,7 +415,7 @@ class PhSlabOnGrade(PhFoundation):
         obj = self.__class__()
         obj.display_name = self.display_name
         obj.identifier = self.identifier
-        obj.user_data = copy(self.user_data)
+        obj.user_data = deepcopy(self.user_data)
         obj.foundation_type = copy(self.foundation_type)
         obj.floor_slab_area_m2 = self.floor_slab_area_m2
         obj.floor_slab_u_value = self.floor_slab_u_value
@@ -481,7 +515,7 @@ class PhVentedCrawlspace(PhFoundation):
         obj = self.__class__()
         obj.display_name = self.display_name
         obj.identifier = self.identifier
-        obj.user_data = copy(self.user_data)
+        obj.user_data = deepcopy(self.user_data)
         obj.foundation_type = copy(self.foundation_type)
         obj.crawlspace_floor_slab_area_m2 = self.crawlspace_floor_slab_area_m2
         obj.ceiling_above_crawlspace_u_value = self.ceiling_above_crawlspace_u_value
@@ -591,3 +625,85 @@ class PhFoundationFactory(object):
         new_foundation = foundation_class.from_dict(_input_dict)
 
         return new_foundation
+
+
+# -----------------------------------------------------------------------------
+# --- Shared Foundations
+
+
+def check_foundation_identifier(_foundation):
+    # type: (PhFoundation) -> None
+    """Raise unless _foundation is a PhFoundation with a non-blank identifier."""
+    if not isinstance(_foundation, PhFoundation):
+        raise TypeError("Expected a PhFoundation. Got: {!r}.".format(_foundation))
+    # -- 'identifier' is str(_identifier), so an identifier set to None reads "None".
+    if _foundation._identifier is None or not _foundation.identifier.strip():
+        raise ValueError("Foundation '{}' has no identifier. Give it one.".format(_foundation.display_name))
+
+
+def distinct_foundations(_sources):
+    # type: (Iterable[Tuple[str, Iterable[PhFoundation]]]) -> List[PhFoundation]
+    """Return one Foundation per identifier, in the order the sources first use them.
+
+    A Foundation is one ground interface: the same identifier on several sources is
+    the same interface, counted once. Raise ValueError if two different Foundations
+    share an identifier, before either is chosen.
+
+    Arguments:
+    ----------
+        * _sources (Iterable[Tuple[str, Iterable[PhFoundation]]]): Each source's name
+            (for messages, such as an HB Room's display name) with its Foundations.
+
+    Returns:
+    --------
+        * List[PhFoundation]: The distinct Foundations.
+    """
+    found = {}  # type: Dict[str, Tuple[PhFoundation, str]]
+    order = []  # type: List[str]
+    for source_name, source_foundations in _sources:
+        for foundation in source_foundations:
+            check_foundation_identifier(foundation)
+            first = found.get(foundation.identifier)
+            if first is None:
+                found[foundation.identifier] = (foundation, source_name)
+                order.append(foundation.identifier)
+            elif not first[0].has_same_configuration(foundation):
+                raise ValueError(
+                    "Two different Foundations share the identifier '{}': '{}' on {} and '{}' on {} "
+                    "(they differ in: {}). A Foundation is one ground interface. Recompute every branch "
+                    "that carries it, or give a separate ground interface its own new Foundation.".format(
+                        foundation.identifier,
+                        first[0].display_name,
+                        first[1],
+                        foundation.display_name,
+                        source_name,
+                        _differences(first[0], foundation),
+                    )
+                )
+    return [found[k][0] for k in order]
+
+
+def _differences(_a, _b):
+    # type: (PhFoundation, PhFoundation) -> str
+    """Name the fields in which two Foundations differ."""
+    if type(_a) is not type(_b):
+        return "type ({} and {})".format(type(_a).__name__, type(_b).__name__)
+    a, b = _a.to_dict(), _b.to_dict()
+    return ", ".join(sorted(k for k in set(a) | set(b) if a.get(k) != b.get(k)))
+
+
+def foundations_for_rooms(_hb_rooms):
+    # type: (Iterable[Any]) -> List[PhFoundation]
+    """Return the distinct Foundations attached to any of the HB Rooms, in the order they first use them.
+
+    HB Rooms without Honeybee-PH properties are skipped. Raise ValueError if two
+    different Foundations share an identifier.
+    """
+    sources = []
+    for hb_room in _hb_rooms:
+        room_ph = getattr(hb_room.properties, "ph", None)
+        if room_ph is not None:
+            sources.append(
+                ("HB Room '{}' ({})".format(hb_room.display_name, hb_room.identifier), room_ph.ph_foundations)
+            )
+    return distinct_foundations(sources)

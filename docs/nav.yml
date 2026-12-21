@@ -5,6 +5,7 @@ nav:
     - Ventilation systems: ventilation-systems.md
     - Thermal Bridges: thermal-bridges.md
     - Building Segments: building-segments.md
+    - Foundations: foundations.md
   - Packages:
     - Overview: packages.md
   - API Reference:

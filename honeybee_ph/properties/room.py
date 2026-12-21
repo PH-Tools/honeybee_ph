@@ -4,7 +4,7 @@
 """HB-Room Passive House (PH) Properties."""
 
 try:
-    from typing import Any, Dict, List, Optional, Union
+    from typing import Any, Dict, Iterable, List, Optional, Tuple, Union
 except ImportError:
     pass  # Python2.7
 
@@ -20,15 +20,16 @@ except ImportError as e:
     raise ImportError("\nFailed to import honeybee:\n\t{}".format(e))
 
 try:
-    from honeybee_ph import space
+    from honeybee_ph import bldg_segment, foundations, space
     from honeybee_ph.bldg_segment import BldgSegment, new_read_only_bldg_segment
-    from honeybee_ph.foundations import PhFoundation, PhFoundationFactory
+    from honeybee_ph.foundations import PhFoundation, PhFoundationFactory, distinct_foundations
     from honeybee_ph.thermal_bridge_collection import ThermalBridgeCollection
 except ImportError as e:
     raise ImportError("\nFailed to import honeybee_ph:\n\t{}".format(e))
 
 try:
     from honeybee_ph_utils import enumerables
+    from honeybee_ph_utils.read_only import ReadOnlyList, make_read_only
 except ImportError as e:
     raise ImportError("\nFailed to import honeybee_ph_utils:\n\t{}".format(e))
 
@@ -82,7 +83,7 @@ class RoomPhProperties(object):
         self._spaces = list()  # type: List[space.Space]
         self._ph_bldg_segment = None  # type: Optional[BldgSegment] # -- The default is made on first use
         self._thermal_bridges = ThermalBridgeCollection()
-        self._ph_foundations = {}  # type: Dict[str, PhFoundation]
+        self._ph_foundations = ()  # type: Tuple[PhFoundation, ...] # -- Read-only, shared with other HB Rooms
         self.specific_heat_capacity = PhSpecificHeatCapacity("1-LIGHTWEIGHT")
         self.specific_heat_capacity_wh_m2k = None  # type: None | int
 
@@ -99,8 +100,10 @@ class RoomPhProperties(object):
         if self._ph_bldg_segment is None:
             self._ph_bldg_segment = new_read_only_bldg_segment()
         elif not self._ph_bldg_segment.is_read_only:
-            # -- copy.deepcopy() of an HB Room copies the segment without its protection
-            self._ph_bldg_segment = self._ph_bldg_segment.as_read_only()
+            # -- copy.deepcopy() of an HB Room copies the segment without its protection. The copy
+            # -- belongs to the deep copy alone, so protect it in place: HB Rooms copied together
+            # -- keep sharing it.
+            self._ph_bldg_segment = make_read_only(self._ph_bldg_segment, bldg_segment.READ_ONLY_MESSAGE)
         return self._ph_bldg_segment
 
     @ph_bldg_segment.setter
@@ -152,7 +155,35 @@ class RoomPhProperties(object):
     @property
     def ph_foundations(self):
         # type: () -> List[PhFoundation]
-        return list(self._ph_foundations.values())
+        """The read-only Foundations (ground interfaces) attached to this HB Room, in the order added.
+
+        A Foundation attached to several HB Rooms is one ground interface, shared by all of
+        them and counted once. Change the list with add_foundation(), remove_foundation(), or
+        by assigning a new list: ph.ph_foundations = [...].
+        """
+        return ReadOnlyList(self._held_foundations(), _FOUNDATIONS_LIST_MESSAGE)
+
+    def _held_foundations(self):
+        # type: () -> Tuple[PhFoundation, ...]
+        """The HB Room's Foundations, read-only again after copy.deepcopy(), which copies them without protection.
+
+        The copies belong to the deep copy alone, so they are protected in place: HB Rooms
+        copied together keep sharing them.
+        """
+        if not all(f.is_read_only for f in self._ph_foundations):
+            self._ph_foundations = tuple(make_read_only(f, foundations.READ_ONLY_MESSAGE) for f in self._ph_foundations)
+        return self._ph_foundations
+
+    @ph_foundations.setter
+    def ph_foundations(self, foundations):
+        # type: (Iterable[PhFoundation]) -> None
+        """Replace this HB Room's Foundations. Editable ones are copied, never frozen or shared.
+
+        Raises ValueError if two different Foundations share an identifier; an equal
+        repeat is kept once.
+        """
+        foundations = distinct_foundations([(self._host_label(), [f for f in foundations if f is not None])])
+        self._ph_foundations = tuple(f.as_read_only() for f in foundations)
 
     def __copy__(self, new_host=None):
         # type: (Any, bool) -> RoomPhProperties
@@ -170,12 +201,11 @@ class RoomPhProperties(object):
             for sp in self._spaces:
                 new_obj._spaces.append(sp.duplicate(_host))
 
-        # -- Read-only, so shared: the copy stays in the same Building Segment.
+        # -- Read-only, so shared: the copy stays in the same Building Segment and on the
+        # -- same ground interfaces.
         new_obj._ph_bldg_segment = self.ph_bldg_segment
         new_obj._thermal_bridges = self._thermal_bridges
-
-        for f in self.ph_foundations:
-            new_obj.add_foundation(f.duplicate())
+        new_obj._ph_foundations = self._held_foundations()
 
         return new_obj
 
@@ -202,7 +232,8 @@ class RoomPhProperties(object):
         else:
             d["type"] = "RoomPhPropertiesAbridged"
             d["ph_bldg_segment_id"] = self.ph_bldg_segment.identifier
-            d["ph_foundations"] = [f.to_dict() for f in self.ph_foundations]
+            # -- Resolved against the Model's 'foundations'
+            d["ph_foundation_ids"] = [f.identifier for f in self.ph_foundations]
             # -- Resolved against the Model's 'thermal_bridge_collections'
             d["thermal_bridge_collection_id"] = self.thermal_bridges.identifier
 
@@ -232,8 +263,10 @@ class RoomPhProperties(object):
         for sp in (space.Space.from_dict(d, host) for d in _input_dict.get("spaces", [])):
             new_prop.add_new_space(sp)
 
-        for f_dict in _input_dict.get("ph_foundations", []):
-            new_prop.add_foundation(PhFoundationFactory.from_dict(f_dict))
+        if "ph_foundation_ids" in _input_dict:
+            raise ValueError("A Foundation reference needs its HB Model. Save a standalone HB Room unabridged.")
+        # -- 'ph_foundations' was added in v1.10.0: older HBJSON lacks it
+        new_prop.ph_foundations = [PhFoundationFactory.from_dict(d) for d in _input_dict.get("ph_foundations", [])]
 
         migrate_legacy_equipment_collections([host])
 
@@ -243,8 +276,8 @@ class RoomPhProperties(object):
         # type: (Dict[str, Any], Optional[Dict[str, BldgSegment]]) -> None
         """Apply properties from a RoomPhPropertiesAbridged dictionary.
 
-        The HB Model loader sets the Building Segment and Thermal Bridges, which the
-        abridged dictionary only refers to by identifier.
+        The HB Model loader sets the Building Segment, Thermal Bridges and Foundations,
+        which the abridged dictionary only refers to by identifier.
 
         Arguments:
         ----------
@@ -274,8 +307,9 @@ class RoomPhProperties(object):
         for space_dict in space_dicts:
             self.add_new_space(space.Space.from_dict(space_dict, self.host))
 
-        # -- 'ph_foundations' was added in v1.10.0: older HBJSON lacks it
-        for f_dict in room_prop_dict.get("ph_foundations", []):
+        # -- A v1 abridged dict embeds its Foundations. The HB Model loader then replaces
+        # -- them with the shared ones; this keeps them for older direct callers.
+        for f_dict in room_prop_dict.get("ph_foundations") or []:
             self.add_foundation(PhFoundationFactory.from_dict(f_dict))
 
         return None
@@ -287,10 +321,34 @@ class RoomPhProperties(object):
             self._spaces.append(_new_space)
 
     def add_foundation(self, _ph_foundation):
-        # type: (PhFoundation) -> None
-        if not _ph_foundation:
+        # type: (Optional[PhFoundation]) -> None
+        """Attach a Foundation (ground interface) to this HB Room. None is ignored.
+
+        An editable Foundation is copied, so later edits to it never reach this HB Room.
+        Attaching the same Foundation again changes nothing. A different Foundation with
+        an identifier this HB Room already holds raises ValueError: remove the old one first.
+        """
+        if _ph_foundation is None:
             return
-        self._ph_foundations[_ph_foundation.identifier] = _ph_foundation
+        self.ph_foundations = list(self._held_foundations()) + [_ph_foundation]
+
+    def remove_foundation(self, identifier):
+        # type: (str) -> None
+        """Detach the Foundation with this identifier from this HB Room. Raises KeyError if it has none."""
+        kept = tuple(f for f in self._held_foundations() if f.identifier != identifier)
+        if len(kept) == len(self._ph_foundations):
+            raise KeyError(
+                "{} has no Foundation '{}'. It has: {}.".format(
+                    self._host_label(), identifier, [f.identifier for f in self._ph_foundations]
+                )
+            )
+        self._ph_foundations = kept
+
+    def _host_label(self):
+        # type: () -> str
+        """Name the host HB Room in messages."""
+        name = getattr(self.host, "display_name", None)
+        return "HB Room '{}'".format(name) if name else "this HB Room"
 
     def merge_new_space(self, _new_space):
         # type: (space.Space) -> None
@@ -310,7 +368,8 @@ class RoomPhProperties(object):
         Called by Honeybee's Room.add_prefix. Every HB Room copied with the same prefix
         derives the same new run identifiers, so runs shared before the copy stay
         shared after it. A blank prefix keeps the identifiers. The Building Segment
-        is unchanged.
+        and the Foundations are unchanged: a prefix can be a label only, so a separate
+        ground interface needs its own new Foundation.
 
         Arguments:
         ----------
@@ -322,7 +381,10 @@ class RoomPhProperties(object):
         # type: (Vector3D) -> None
         """Move the RoomPhProperties and its Volumes along a vector.
 
-        The Building Segment holds no geometry, so every transform keeps it.
+        The Building Segment and the Foundations hold no geometry, so every transform
+        keeps them. A Foundation's areas and lengths are absolute SI values: units
+        conversion (which scales) must not change them, and after a deliberate scale
+        they are recomputed from the new geometry by whoever built them.
 
         Args:
             moving_vec3D: A Vector3D with the direction and distance to move the ray.
@@ -379,7 +441,11 @@ class RoomPhProperties(object):
         self._spaces = [space.scale(scale_factor, origin_pt3D) for space in self.spaces]
         self._thermal_bridges = self._thermal_bridges.transformed("scale", scale_factor, origin_pt3D)
 
-    # TODO: Transform Foundations....
+
+_FOUNDATIONS_LIST_MESSAGE = (
+    "This list of an HB Room's Foundations is read-only. Use ph.add_foundation(f), "
+    "ph.remove_foundation(identifier), or assign a new list: ph.ph_foundations = [...]."
+)
 
 
 def thermal_bridges_from_room_dict(_input_dict):
