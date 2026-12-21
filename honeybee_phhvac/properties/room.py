@@ -116,9 +116,9 @@ class RoomPhHvacProperties(object):
         HB Rooms served by one array share it. Use add_renewable_device() and
         remove_renewable_device() to change which arrays serve this HB Room.
         """
-        if any(not device.is_read_only for device in self._renewable_devices.values()):
+        if any(not d.is_read_only or k != d.identifier for k, d in self._renewable_devices.items()):
             # -- After copy.deepcopy() of an HB Room: protect the copies in place (see ventilation_system),
-            # -- keyed by their identifiers as they are now.
+            # -- keyed by their identifiers as they are now (a copy may be renamed before it is protected).
             self._renewable_devices = dict(
                 (device.identifier, make_read_only(device, renewable_devices.READ_ONLY_MESSAGE))
                 for device in self._renewable_devices.values()
@@ -229,6 +229,7 @@ class RoomPhHvacProperties(object):
         if _renewable_device is None:
             return
         renewable_devices.check_renewable_device_identifier(_renewable_device)
+        self.renewable_devices  # -- Keys follow the identifiers (see renewable_devices)
         held = self._renewable_devices.get(_renewable_device.identifier)
         if held is not None:
             # -- Raises, naming the differing fields, if the two are not one array.
@@ -400,9 +401,13 @@ class RoomPhHvacProperties(object):
         heat_pump_system_ids = [sys.get("identifier") for sys in room_prop_dict.get("heat_pump_systems", [])]
         exhaust_vent_ids = [sys.get("identifier") for sys in room_prop_dict.get("exhaust_vent_devices", [])]
         supportive_device_ids = [sys.get("identifier") for sys in room_prop_dict.get("supportive_devices", [])]
-        renewable_device_ids = room_prop_dict.get(
-            "renewable_device_ids", [sys.get("identifier") for sys in room_prop_dict.get("renewable_devices", [])]
-        )
+        if "renewable_device_ids" in room_prop_dict:
+            renewable_device_ids = room_prop_dict["renewable_device_ids"]
+        else:  # -- Embedded (v1): equal copies of one array on an HB Room are that one array
+            renewable_device_ids = []
+            for sys in room_prop_dict.get("renewable_devices", []):
+                if sys.get("identifier") not in renewable_device_ids:
+                    renewable_device_ids.append(sys.get("identifier"))
         if not isinstance(renewable_device_ids, list) or len(set(renewable_device_ids)) != len(renewable_device_ids):
             raise ValueError(
                 "An HB Room's 'renewable_device_ids' must be a list naming each device once. Got: {!r}.".format(

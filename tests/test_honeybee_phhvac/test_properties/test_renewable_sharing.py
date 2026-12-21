@@ -531,3 +531,30 @@ def test_applying_a_room_dict_replaces_the_arrays_it_had():
     assert [d.identifier for d in hvac.renewable_devices] == ["q"]
     hvac.apply_properties_from_dict({"id_num": 0, "renewable_device_ids": []}, {})
     assert hvac.renewable_devices == frozenset()
+
+
+def test_hb_rooms_sharing_a_renamed_deep_copy_all_follow_its_identifier():
+    roof = _array(identifier="a").as_read_only()
+    model = Model("m", _rooms("AB"))
+    for room in model.rooms:
+        room.properties.ph_hvac.add_renewable_device(roof)
+    copied_model, copied_array = copy.deepcopy((model, roof))
+    copied_array.identifier = "b"
+    first, second = [r.properties.ph_hvac for r in copied_model.rooms]
+    first.renewable_devices  # -- Protects the shared copy before the second HB Room looks
+
+    second.remove_renewable_device("b")
+    assert second.renewable_devices == frozenset()
+    with pytest.raises(KeyError):
+        first.remove_renewable_device("a")
+    first.add_renewable_device(_array(identifier="a"))
+    assert sorted(d.identifier for d in first.renewable_devices) == ["a", "b"]
+
+
+def test_a_v1_hb_room_embedding_two_equal_copies_of_one_array_loads_it_once():
+    data = as_v1(_v2_data()[0])
+    embedded = _room_hvac(data, 0)["renewable_devices"]
+    embedded.append(copy.deepcopy(embedded[0]))
+
+    rooms = Model.from_dict(data).rooms
+    assert len(rooms[0].properties.ph_hvac.renewable_devices) == 1
