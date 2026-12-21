@@ -14,7 +14,7 @@ Each heat pump is one installation. `percent_coverage` is the fraction (0.0 to
 `cooling_params.percent_coverage` the fraction of its cooling load. Neither is a
 share of each HB Room's load, so a heat pump at 0.6 on six HB Rooms still covers
 60%. An HB Room may be served by several heat pumps, and one heat pump may serve
-many HB Rooms: every one of them holds the same read-only object.
+many HB Rooms: every one of them holds it read-only.
 
 `add_heat_pump_system(system)` stores a read-only snapshot, so the caller's
 object stays editable and later edits to it never reach the HB Rooms. Make a

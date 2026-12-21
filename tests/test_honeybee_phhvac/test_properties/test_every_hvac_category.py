@@ -33,6 +33,9 @@ REGISTRIES = {
     "hot_water_systems",
 }
 
+# -- Heating coverage of the two categories that heat, which must not be mixed up
+COVERAGE = {"heating_systems": 0.4, "heat_pump_systems": 0.6}
+
 
 def _system_of(category):
     system = {
@@ -45,6 +48,8 @@ def _system_of(category):
         "hot_water_systems": PhHotWaterSystem,
     }[category.registry_key]()
     system.display_name = category.kind
+    if category.registry_key in COVERAGE:
+        system.percent_coverage = COVERAGE[category.registry_key]
     if category.registry_key == "ventilation_systems":
         system.ventilation_unit = Ventilator()
     if category.registry_key == "hot_water_systems":
@@ -104,6 +109,8 @@ def test_every_shared_system_reloads_as_one_shared_object_with_the_same_values(t
         assert len(a) == 1 and a[0] is b[0] and c == [], category.kind
         assert a[0].is_read_only and a[0].has_same_configuration(_held(three_rooms.rooms[0], category)[0])
         assert len(getattr(loaded.properties.ph_hvac, category.registry_key)) == 1
+        if category.registry_key in COVERAGE:
+            assert [s.percent_coverage for s in a + b] == [COVERAGE[category.registry_key]] * 2
     assert _json(loaded) == data
 
 
