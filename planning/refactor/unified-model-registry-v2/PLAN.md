@@ -104,7 +104,7 @@ The implementation belongs in the three tracked repositories. Include the follow
 
 ## 11 Complete Model acceptance
 
-**Phase 11 issue** · To file. [Create a new issue](ISSUES.md) before integrated testing. Link the parent, phase 10, all ten implementation results and related reports. Record the reciprocal URLs here and in the tracker.
+**Phase 11 issue** · [#225](https://github.com/PH-Tools/honeybee_ph/issues/225), child of [#199](https://github.com/PH-Tools/honeybee_ph/issues/199), after [#223](https://github.com/PH-Tools/honeybee_ph/issues/223).
 
 **Carried from phase 10.** Heads: Honeybee-PH `388c5c0`, PHX `68177f7`, Grasshopper `445e098`.
 

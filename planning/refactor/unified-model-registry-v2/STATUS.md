@@ -23,7 +23,7 @@ ISSUE: [Honeybee-PH #75](https://github.com/PH-Tools/honeybee_ph/issues/75) (rel
 | 08 | [Exhaust Ventilators](phases/08-exhaust.md) | [#219](https://github.com/PH-Tools/honeybee_ph/issues/219) | Implemented on branch | `0f19526` · 2033 passed | `5b16eee` · 300 passed | `99769ea` · 2083 passed, 11 skipped, 8 xfailed (PHX #266, #267, #259) | [Phase 08 record](phases/08-exhaust.md#phase-08-record); native replay passed |
 | 09 | [Heating Systems](phases/09-heating.md) | [#221](https://github.com/PH-Tools/honeybee_ph/issues/221) | Implemented on branch | `6d5d07e` · 2086 passed | `dd97871` · 333 passed | `611157a` · 2131 passed, 11 skipped, 8 xfailed (PHX #266, #267, #259) | [Phase 09 record](phases/09-heating.md#phase-09-record); native replay passed |
 | 10 | [Heat Pump Systems and cooling](phases/10-heat-pumps.md) | [#223](https://github.com/PH-Tools/honeybee_ph/issues/223) | Implemented on branch | `388c5c0` · 2148 passed | `445e098` · 372 passed | `68177f7` · 2180 passed, 11 skipped, 8 xfailed (PHX #266, #267, #259) | [Phase 10 record](phases/10-heat-pumps.md#phase-10-record); native replay passed |
-| 11 | [Integrated candidate](PLAN.md#11-complete-model-acceptance) | To file | Scoped | — | — | — | Combined fixtures, old canvases, clean installs, validation and target files |
+| 11 | [Integrated candidate](PLAN.md#11-complete-model-acceptance) | [#225](https://github.com/PH-Tools/honeybee_ph/issues/225) | In progress | — | — | — | Combined fixtures, old canvases, clean installs, validation and target files |
 | 12 | [Coordinated release](RELEASE.md) | To file | Scoped | — | — | — | Three reviewed heads, release rehearsal, migration guide and rollback evidence |
 
 ### Working agreements
