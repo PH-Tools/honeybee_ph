@@ -20,6 +20,8 @@ from honeybee_phhvac.ducting import PhDuctElement, PhDuctSegment
 from honeybee_phhvac.properties.room import RoomPhHvacProperties, get_ventilation_system_from_space
 from honeybee_phhvac.ventilation import PhVentilationSystem, Ventilator
 
+from ._v1_hbjson import as_v1
+
 
 def _duct(duct_type, length=3.0, name="duct"):
     element = PhDuctElement(name, duct_type)
@@ -253,7 +255,13 @@ def test_v2_writes_each_system_once_and_links_every_hb_room():
     assert links == [first.identifier] * 3 + [second.identifier] * 2 + [None]
     assert all("ventilation_system" not in r["properties"]["ph_hvac"] for r in data["rooms"])
     # -- The other HVAC categories are still embedded on each HB Room until their own phases.
-    assert set(hvac) == {"type", "registry_version", "ventilation_systems", "hot_water_systems"}
+    assert set(hvac) == {
+        "type",
+        "registry_version",
+        "ventilation_systems",
+        "hot_water_systems",
+        "renewable_devices",
+    }
 
 
 def test_v2_reload_twice_gives_one_shared_object_per_system_and_the_same_file():
@@ -328,16 +336,7 @@ def test_strict_v2_reader_refuses_broken_links_and_definitions(corrupt, message)
 
 
 def _as_v1(data):
-    """Rewrite a v2 dict the way v1 wrote it: a full system on every HB Room, nothing at the Model."""
-    hvac = data["properties"]["ph_hvac"]
-    hvac.pop("registry_version")
-    for category in ("ventilation_system", "hot_water_system"):
-        definitions = dict((d["identifier"], d) for d in hvac.pop(category + "s"))
-        for rm in data["rooms"]:
-            rm_hvac = rm["properties"]["ph_hvac"]
-            key = rm_hvac.pop(category + "_id")
-            rm_hvac[category] = copy.deepcopy(definitions[key]) if key else None
-    return data
+    return as_v1(data)
 
 
 def test_v1_embedded_copies_load_as_one_shared_system_each():

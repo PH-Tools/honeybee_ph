@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 # -*- Python Version: 2.7 -*-
 
-"""Identity rules for an HVAC system that the HB Rooms it serves share (Ventilation, Hot Water)."""
+"""Identity rules for an HVAC system or device that the HB Rooms it serves share (Ventilation, Hot Water, Renewables)."""
 
 import uuid
 
