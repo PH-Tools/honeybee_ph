@@ -83,10 +83,14 @@ Date 2026-12-21 · Implemented on branch · [#202](https://github.com/PH-Tools/h
 
 - IronPython 2.7.12 (Rhino 8's `IronPython.dll` in a standalone .NET 8 host, never in Ed's Rhino): touched files compile; Model round trip, prefixed copy, v1 load and frozen runs work; collection ID `6328c1aa-…` and prefixed IDs match CPython (pinned in the HB tests).
 - Benchmark (`scripts/shared_collections_benchmark.py`), 315 HB Rooms × 113 runs, against phase 00: to_dict 0.26 s (0.25), from_dict 0.58 s (0.57), duplicate 0.52 s (1.70), move 10 m 2.60 s (2.71), peak to that point 71 MB (61). Thermal Bridge moves 35,595 = 315 × 113, the same as v1. Moved Model to_dict 0.71 s. Per-Room HB Move copy 5.8 s, then to_dict 0.86 s. v1 load 0.64 s. Zero-run control: move 0.56 s, peak 34 MB.
+- Copies: 3 runs on two HB Rooms in one segment, plus prefixed copies B and C, give 9 runs and 2.7 W/K live and after a JSON round trip, grouped and ungrouped; converting the same live Model twice gives the same result.
+- Old reader: a released v1 Honeybee-PH loads a v2 file with Thermal Bridges and reports zero runs without an error. This is why the runtime version gate (D3) is a release condition.
 - Review: Codex `gpt-6.3-astra`, verified by Claude Sonnet. Round 1: 8 P2 and 7 P3 across the three PRs, all fixed except the two below. Round 2 (HB): 1 P2, fixed. No P0/P1.
 
 **Known limits and owed work**
 
+- PHX now refuses a run assigned to HB Rooms in two certified segments. A v1 model where Add Thermal Bridges ran on HB Rooms that never went through one Bldg Segment (each HB Room keeps its own default segment) now fails export with that message; v1 counted those runs once per Variant. The GH Add help still describes the old behavior.
+- Not run yet: HB Dump/Load, older embedded component wrappers, the GH tree and Data Dam in Rhino. `IGH.component_solve_key` has run only against the test double.
 - No transform cache: per-Room transforms cost the same as v1. Restore sharing only if a budget demands it.
 - IronPython 2.7's `hasattr(segment, "thermal_bridges")` returns False instead of raising.
 - A run removed upstream while a Data Dam holds it still survives, as in v1 (the pilot's revision tracking caught it).

@@ -61,16 +61,19 @@ For native verification read `examples/README.md` at the GH head. Run `scripts/r
 
 ## Script migration
 
-| Existing call | Prototype replacement | Meaning |
+Phase 01 shipped these replacements. The old segment calls raise `SegmentThermalBridgesRemovedError` naming them (under IronPython 2.7, `hasattr` still returns False).
+
+| Existing call | Replacement | Meaning |
 |---|---|---|
-| Read `segment.thermal_bridges` | `room.properties.ph.thermal_bridges` | Assignment on one HB Room. Old getter warns and sees legacy data only. |
+| Read `segment.thermal_bridges` | `room.properties.ph.thermal_bridges` | Assignment on one HB Room. |
 | Treat one Room as the building | `ThermalBridgeCollection.for_rooms(rooms)` | Union over the provided group, including old data. Select the intended segment first. |
 | Inspect the whole Model | `model.properties.ph.thermal_bridges` | Physical runs across the Model. Separate accounting is still required. |
 | `segment.add_new_thermal_bridge(run)` | `ph.thermal_bridges = ph.thermal_bridges.with_added([run])` | Update a duplicated output Room. Keep its upstream branch unchanged. |
 | Write the old dictionary | `ph.thermal_bridges = ThermalBridgeCollection(values)` | Supply run objects, e.g. `old_dict.values()`. This replaces one assignment. |
-| Prefix a v1 building | On a working duplicate call `model.properties.ph.promote_legacy_thermal_bridges()` once before splitting | Promote all segment assignments before moving and prefixing the copy. Discard a failed duplicate if HB Core already changed its name. |
+| Remove runs | `ph.thermal_bridges = ph.thermal_bridges.without(identifiers)` | Explicit removal from one assignment. |
+| Prefix a v1 building | Load it, then duplicate, move and prefix | v1 segment runs migrate to HB Room collections on load. The pilot's `promote_legacy_thermal_bridges()` was not shipped. |
 
-The restored prototype's `docs/thermal-bridges.md` includes Python examples. [Pilot](PROTOTYPE.md), [prefix behavior](COPYING.md) and [native replay](NATIVE-REPLAY.md) are reproduced here for readers without local worktrees.
+Honeybee-PH's `docs/thermal-bridges.md` includes Python examples. [Pilot](PROTOTYPE.md), [prefix behavior](COPYING.md) and [native replay](NATIVE-REPLAY.md) are reproduced here for readers without local worktrees.
 
 ## Evidence limits
 

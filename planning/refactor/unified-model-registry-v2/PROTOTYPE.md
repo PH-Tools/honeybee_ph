@@ -5,6 +5,8 @@ STATUS: Complete
 AUTHOR: Codex
 ISSUE: [Grasshopper #118](https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/118) is the subset reproduction. No closure or release.
 
+**Production status (2026-12-21).** [Phase 01](phases/01-thermal-bridges.md#phase-01-record) implemented this pattern with simplifications Ed approved: v2 writes only v2, v1 migrates on load (no `promote_legacy_thermal_bridges`), no weak transform cache, no live source revisions and no compatibility projection. Read this page as the pilot's record.
+
 Use the [snapshot recovery instructions](REFERENCE.md#recover-and-run) to recreate the three temporary prototype worktrees. The [production rollout](STATUS.md) is scoped separately. This experiment informs the current [PRD](PRD.md) — explicit collection membership per HB Room, keeping common definitions and lists at Model level. It leaves default segment identity and HVAC untouched.
 
 ## What is shared
