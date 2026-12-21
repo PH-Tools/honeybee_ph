@@ -36,8 +36,8 @@ Date 2026-12-21 · Implemented on branch · [#208](https://github.com/PH-Tools/h
 
 | Repo | Integration base | Merged | PR | Result |
 |---|---|---|---|---|
-| Honeybee-PH | `f8b6517` | `3927bd2` | [#209](https://github.com/PH-Tools/honeybee_ph/pull/209) | 1744 passed, 3 xfailed, 84% |
-| PHX | `9956fd6` | `940bf92` | [PHX #281](https://github.com/PH-Tools/PHX/pull/281) | 1955 passed, 11 skipped, 2 xfailed |
+| Honeybee-PH | `f8b6517` | `3927bd2`, `2f3e635` | [#209](https://github.com/PH-Tools/honeybee_ph/pull/209), [#210](https://github.com/PH-Tools/honeybee_ph/pull/210) | 1745 passed, 3 xfailed, 84% |
+| PHX | `9956fd6` | `940bf92`, docs `6c68cda` | [PHX #281](https://github.com/PH-Tools/PHX/pull/281), [#284](https://github.com/PH-Tools/PHX/pull/284) | 1955 passed, 11 skipped, 2 xfailed |
 | Grasshopper | `3045d17` | `a47c94f` | [GH #123](https://github.com/PH-Tools/honeybee_grasshopper_ph/pull/123) | 234 passed |
 
 **Design (as shipped)**
@@ -59,13 +59,16 @@ Date 2026-12-21 · Implemented on branch · [#208](https://github.com/PH-Tools/h
 - IronPython 2.7.12 (Rhino 8 `IronPython.dll`, .NET host): every refusal incl. slice assignment, sharing through every transform and units conversion, zero values, non-ASCII identifier, Model round trip to an identical dict, both GH workers; the GH identifier UUID5 matches CPython. (IronPython's own `json.dumps` cannot encode a non-ASCII string in that host; the check uses `deepcopy` for the round trip.)
 - Native, disposable Rhino 8: new `scripts/replay_foundations.py` places the worktree's Create and Add Foundations user objects into the Thermal Bridges fixture: typed slab U-value 0, 0.12, 0 each give one read-only Foundation on 4 HB Rooms through HB Model, HB Move and HBJSON with one identifier across recomputes; a held stale Foundation conflicts with its recompute and the prior file stays untouched. `replay_thermal_bridges.py` and `replay_thermal_bridge_prefixes.py` (12 of 12) still pass. Passing a CPython list of IronPython objects into the private engine crashed Rhino twice; the replay now passes a .NET `List[Object]`.
 - Downstream inventory: PH-Composer `foundation_sections.py` (`add_foundation` with editable records, `ph_foundations` read by identifier) works unchanged. No other caller of the Foundation API in the PH-Tools checkouts.
-- Review: Codex `gpt-6.3-astra`, verified by Claude Sonnet. Round 1: HB 3 P2 and 3 P3, PHX 2 P3 plus 3 pre-existing, GH 4 P3 plus 3 pre-existing. No P0/P1. All fixed except the pre-existing items filed below and two accepted limits. Round 2: PHX and GH clean; HB 2 P2 (deep copy of a Model split a shared Foundation; the v1 room reader replaced held Foundations), fixed; round 3 clean. One pre-existing HB P2 (an editable duplicate shared nested user data) fixed too.
+- Review: Codex `gpt-6.3-astra`, verified by Claude Sonnet. Round 1: HB 3 P2 and 3 P3, PHX 2 P3 plus 3 pre-existing, GH 4 P3 plus 3 pre-existing. No P0/P1. All fixed except the pre-existing items filed below and two accepted limits. Round 2: PHX and GH clean; HB 2 P2 (deep copy of a Model split a shared Foundation; the v1 room reader replaced held Foundations), fixed; round 3 clean. One pre-existing HB P2 (an editable duplicate shared nested user data) fixed too, and a capped round-2 P3 (a non-text definition identifier resolved as text) fixed in #210.
 
 **Migration (D5).** `ph.ph_foundations.append(f)` and any in-place edit of a held Foundation raise `ReadOnlyError` naming `add_foundation` / `duplicate()` (in v1 `append` silently did nothing). `add_foundation` of a different Foundation under a held identifier raises instead of replacing.
 
 **Known limits and follow-ups**
 
 - Accepted: `user_data` `{"flag": True}` and `{"flag": 1}` compare equal (Python equality), as for Building Segments. Re-adding an equal Foundation keeps the HB Room's existing object, so sharing is by value, not always by object; HBJSON writes one definition either way.
+- Accepted: Create Foundation's `_type` uses the repo-wide selector parser (`input_to_int`, the first digit run), as `get_component_inputs` already did, so `"Rev 2 - Slab"` selects type 2. Every selector in the repo parses this way.
+- Definition lists are written in first-use order, as Building Segments are, not sorted by identifier as the PRD's canonical-write rule says; the order decides the WUFI index, the METr `lFoundPH` order and PHPP's single Foundation. Reconcile the PRD (or the writers) before release.
+- `scripts/shared_collections_benchmark.py` was not rerun: it holds no Foundations, and `Room.duplicate()` now shares them instead of copying.
 - Accepted: a reordered GH tree changes Create Foundation's solve key, so a held stale copy from another iteration is a second Foundation, as v1's random identifiers always were.
 - Filed (pre-existing): [PHX #282](https://github.com/PH-Tools/PHX/issues/282) WUFI drops an unheated basement's `BasementVentilationACH`; [PHX #283](https://github.com/PH-Tools/PHX/issues/283) PHPP Ground: one Foundation can absorb another Variant's ground area, value checks run mid-write; [GH #124](https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/124) dynamic-input components read only the first item of the first branch.
 - GH #82 also names `create_space_conditioning_sys.py` (same truthiness pattern): owned by phase 09.
