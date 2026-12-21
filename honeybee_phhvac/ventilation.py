@@ -4,7 +4,7 @@
 """Honeybee-PH-HVAC-Equipment: Ventilation (ERV) Devices."""
 
 import sys
-from copy import copy, deepcopy
+from copy import deepcopy
 
 try:
     from typing import Any, Dict, Iterable, List, Optional, Tuple
@@ -659,10 +659,21 @@ def _check_ducts(_system, _source_name):
 
 # -----------------------------------------------------------------------------
 # -- Exhaust Ventilators are not part of the Ventilation System,
-# -- but instead are treated more like appliances which get added to the Room.
+# -- but instead are treated more like appliances: any number serve an HB Room.
 
 
-class _ExhaustVentilatorBase(_base._PhHVACBase):
+class _ExhaustVentilatorBase(_shared_systems.SharedDevice):
+    """Base class for a local exhaust device: one installation of 'quantity' identical units.
+
+    Attributes:
+        quantity (int): Number of identical units.
+        annual_runtime_minutes (float): Yearly operating time of one unit, in minutes.
+        exhaust_flow_rate_m3s (float): Exhaust airflow of one unit, in m3/s.
+    """
+
+    KIND = "Exhaust Ventilator"
+    NOUN = "exhaust_vent_device"
+
     def __init__(self):
         super(_ExhaustVentilatorBase, self).__init__()
         self.device_class_name = self.__class__.__name__
@@ -692,10 +703,6 @@ class _ExhaustVentilatorBase(_base._PhHVACBase):
         new_obj.annual_runtime_minutes = _input_dict["annual_runtime_minutes"]
         new_obj.exhaust_flow_rate_m3s = _input_dict["exhaust_flow_rate_m3s"]
         return new_obj
-
-    def __lt__(self, other):
-        # type: (_ExhaustVentilatorBase) -> bool
-        return self.identifier < other.identifier
 
     def __str__(self):
         return "{}(display_name={!r}, exhaust_flow_rate_m3s={:0.02f})".format(
@@ -764,12 +771,20 @@ class _ExhaustVentilatorBase(_base._PhHVACBase):
         pass
 
     def __copy__(self):
-        # type: () -> ExhaustVentDryer
-        raise NotImplementedError("This method must be implemented by the subclass.")
+        # type: () -> _ExhaustVentilatorBase
+        return self.duplicate()
 
     def duplicate(self):
-        # type: () -> ExhaustVentDryer
-        raise NotImplementedError("This method must be implemented by the subclass.")
+        # type: () -> _ExhaustVentilatorBase
+        new_obj = self.__class__()
+        new_obj.identifier = self.identifier
+        new_obj.display_name = self.display_name
+        new_obj.user_data = deepcopy(self.user_data)  # -- Shares nothing with a read-only source
+        new_obj.quantity = self.quantity
+        new_obj.annual_runtime_minutes = self.annual_runtime_minutes
+        new_obj.device_class_name = self.device_class_name
+        new_obj.exhaust_flow_rate_m3s = self.exhaust_flow_rate_m3s
+        return new_obj
 
 
 class ExhaustVentDryer(_ExhaustVentilatorBase):
@@ -779,22 +794,6 @@ class ExhaustVentDryer(_ExhaustVentilatorBase):
         super(ExhaustVentDryer, self).__init__()
         self.display_name = "_unnamed_dryer_exh_"
 
-    def __copy__(self):
-        # type: () -> ExhaustVentDryer
-        return self.duplicate()
-
-    def duplicate(self):
-        # type: () -> ExhaustVentDryer
-        new_obj = self.__class__()
-        new_obj.identifier = self.identifier
-        new_obj.display_name = self.display_name
-        new_obj.user_data = copy(self.user_data)
-        new_obj.quantity = self.quantity
-        new_obj.annual_runtime_minutes = self.annual_runtime_minutes
-        new_obj.device_class_name = self.device_class_name
-        new_obj.exhaust_flow_rate_m3s = self.exhaust_flow_rate_m3s
-        return new_obj
-
 
 class ExhaustVentKitchenHood(_ExhaustVentilatorBase):
     """Exhaust ventilation device representing a kitchen range hood."""
@@ -802,22 +801,6 @@ class ExhaustVentKitchenHood(_ExhaustVentilatorBase):
     def __init__(self):
         super(ExhaustVentKitchenHood, self).__init__()
         self.display_name = "_unnamed_kitchen_hood_exh_"
-
-    def __copy__(self):
-        # type: () -> ExhaustVentKitchenHood
-        return self.duplicate()
-
-    def duplicate(self):
-        # type: () -> ExhaustVentKitchenHood
-        new_obj = self.__class__()
-        new_obj.identifier = self.identifier
-        new_obj.display_name = self.display_name
-        new_obj.user_data = copy(self.user_data)
-        new_obj.quantity = self.quantity
-        new_obj.annual_runtime_minutes = self.annual_runtime_minutes
-        new_obj.device_class_name = self.device_class_name
-        new_obj.exhaust_flow_rate_m3s = self.exhaust_flow_rate_m3s
-        return new_obj
 
 
 class ExhaustVentUserDefined(_ExhaustVentilatorBase):
@@ -827,21 +810,31 @@ class ExhaustVentUserDefined(_ExhaustVentilatorBase):
         super(ExhaustVentUserDefined, self).__init__()
         self.display_name = "_unnamed_user_defined_exh_"
 
-    def __copy__(self):
-        # type: () -> ExhaustVentUserDefined
-        return self.duplicate()
 
-    def duplicate(self):
-        # type: () -> ExhaustVentUserDefined
-        new_obj = self.__class__()
-        new_obj.identifier = self.identifier
-        new_obj.display_name = self.display_name
-        new_obj.user_data = copy(self.user_data)
-        new_obj.quantity = self.quantity
-        new_obj.annual_runtime_minutes = self.annual_runtime_minutes
-        new_obj.device_class_name = self.device_class_name
-        new_obj.exhaust_flow_rate_m3s = self.exhaust_flow_rate_m3s
-        return new_obj
+class HeldExhaustVentDevices(_shared_systems.HeldDevices):
+    """The read-only set of Exhaust Ventilators an HB Room holds."""
+
+    DEVICE_CLASS = _ExhaustVentilatorBase
+
+
+def distinct_exhaust_vent_devices(_sources):
+    # type: (Iterable[Tuple[str, Optional[_ExhaustVentilatorBase]]]) -> List[_ExhaustVentilatorBase]
+    """Return one Exhaust Ventilator per identifier, in the order the sources first use them.
+
+    The same identifier on several HB Rooms is one installation (of its 'quantity' of units)
+    serving all of them. Raise ValueError if two different devices share an identifier,
+    before either is chosen. Equal devices under different identifiers stay separate.
+
+    Arguments:
+    ----------
+        * _sources (Iterable[Tuple[str, Optional[_ExhaustVentilatorBase]]]): Each source's
+            name (for messages, such as an HB Room's display name) with its device.
+
+    Returns:
+    --------
+        * List[_ExhaustVentilatorBase]: The distinct devices.
+    """
+    return _shared_systems.distinct_devices(_sources, _ExhaustVentilatorBase)
 
 
 class PhExhaustDeviceBuilder(object):

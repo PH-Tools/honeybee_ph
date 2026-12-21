@@ -2,7 +2,7 @@
 # -*- Python Version: 2.7 -*-
 
 """Identity rules for an HVAC system or device that the HB Rooms it serves share (Ventilation, Hot Water, Renewables,
-Supportive Devices), and the store of the devices serving one HB Room."""
+Supportive Devices, Exhaust Ventilators), and the store of the devices serving one HB Room."""
 
 import uuid
 from copy import deepcopy

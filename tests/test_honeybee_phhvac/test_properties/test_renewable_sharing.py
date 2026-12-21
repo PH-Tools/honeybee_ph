@@ -402,7 +402,8 @@ def test_a_standalone_hb_room_embeds_its_arrays_and_refuses_a_detached_link():
     assert _pv(Room.from_dict(room_dict))[0].has_same_configuration(_pv(room)[0])
 
     hvac_dict = room.properties.ph_hvac.to_dict(abridged=True)["ph_hvac"]
-    del hvac_dict["ventilation_system_id"], hvac_dict["hot_water_system_id"], hvac_dict["supportive_device_ids"]
+    for other in ("ventilation_system_id", "hot_water_system_id", "supportive_device_ids", "exhaust_vent_device_ids"):
+        del hvac_dict[other]
     with pytest.raises(ValueError, match="Renewable Energy Device reference needs its HB Model"):
         RoomPhHvacProperties.from_dict(hvac_dict, None)
 
