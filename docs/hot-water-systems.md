@@ -47,10 +47,13 @@ system once. Two different systems under one identifier are refused before
 either is chosen, naming both HB Rooms and the fields that differ. `id_num` is
 a number an exporter assigns and is not part of identity. A system owns its
 tanks, heaters and pipes: within one system, two different children under one
-identifier are refused, and a Trunk listing one Branch twice (or a Branch one
+identifier are refused (adding one is refused at once, rather than silently
+replacing the first), and a Trunk listing one Branch twice (or a Branch one
 Fixture pipe twice) is refused, since the file keys those lists by identifier
 and would keep only one. One Fixture pipe given to two Branches is that one
-pipe in each.
+pipe in each. A Branch or Fixture pipe added on its own gets a Trunk (and
+Branch) with identifiers derived from its own, so the same input always gives
+the same system.
 
 **Transforms and copies.** Moving, rotating, reflecting or scaling a Model
 moves each pipe once; units conversion scales pipe geometry but never
@@ -66,14 +69,18 @@ system. Both system type names, `PhHvacHotWaterSystemPh` and
 `PhHvacHotWaterSystemAbridged`, still read. The reader loads v1 files, where
 every HB Room embeds a full copy: equal copies become one shared system and
 different copies under one identifier are refused. v1 gave every copied HB Room
-a copy of its system under a new identifier, so v1 copies equal in everything
-but their identifier load as the first of them.
+a copy of its system under a new identifier; nothing in such a file tells that
+copy from a second installation with equal settings, so each identifier stays
+one system. Export the HB Model again from this version to count it once.
 
 **PHX.** Each certified Building Segment's Variant gets the distinct systems
 serving its HB Rooms, including HB Rooms without PH Spaces, and sums their tap
 points. Tanks, heaters, Trunks and recirculation pipes keep their source
 identifiers; one identifier is one device or pipe in the Variant, and two
-different ones under one identifier are refused before anything is built.
+different ones under one identifier are refused before anything is built. A
+tank or heater may serve two systems (shared plant: one device); a Trunk or
+recirculation pipe belongs to one system, since its fixture pipes are that
+system's taps.
 Recirculation temperature, hours and the piping method are one setting per
 Variant, so PHX names the systems when they disagree. A system with piping or
 tap points serving two certified segments is refused, since both Variants

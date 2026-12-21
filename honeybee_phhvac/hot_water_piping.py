@@ -35,6 +35,21 @@ except ImportError as e:
     raise ImportError("Failed to import ph_units", e)
 
 
+def insert_keyed(_store, _key, _child, _kind):
+    # type: (Dict[str, Any], str, Any, str) -> None
+    """Store a child under its key, refusing a different child already stored under it.
+
+    An equal child (the same pipe added twice) replaces the stored one. A different one
+    would silently overwrite it, so it is refused.
+    """
+    existing = _store.get(_key)
+    if existing is not None and existing is not _child and existing.to_dict() != _child.to_dict():
+        raise ValueError(
+            "Two different {} share the identifier {!r}. Give each its own identifier.".format(_kind, _key)
+        )
+    _store[_key] = _child
+
+
 # -- Piping  Enums ------------------------------------------------------------
 
 
@@ -486,7 +501,7 @@ class PhHvacPipeElement(_base._PhHVACBase):
         ----------
             * _segment (PhHvacPipeSegment): The pipe segment to add.
         """
-        self._segments[_segment.identifier] = _segment
+        insert_keyed(self._segments, _segment.identifier, _segment, "Pipe Segments")
 
     def clear_segments(self):
         # type: () -> None
@@ -543,7 +558,7 @@ class PhHvacPipeElement(_base._PhHVACBase):
         new_obj = cls()
 
         for seg_dict in _input_dict["segments"].values():
-            new_obj._segments[seg_dict["identifier"]] = PhHvacPipeSegment.from_dict(seg_dict)
+            new_obj.add_segment(PhHvacPipeSegment.from_dict(seg_dict))
         new_obj.identifier = _input_dict["identifier"]
         new_obj.display_name = _input_dict["display_name"]
         new_obj.user_data = _input_dict["user_data"]

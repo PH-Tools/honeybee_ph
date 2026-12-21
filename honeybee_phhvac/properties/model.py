@@ -4,7 +4,7 @@
 """HB-PH-HVAC Model Properties."""
 
 try:
-    from typing import Any, Callable, Dict, List, Optional, Tuple
+    from typing import Any, Callable, Dict, List, Optional
 except ImportError:
     pass  # Python 2.7
 
@@ -48,16 +48,14 @@ except NameError:
 class _SharedSystemCategory(object):
     """How one kind of shared system (one per HB Room, at most) is stored in an HB Model dict."""
 
-    def __init__(self, kind, registry_key, link_key, inline_key, system_class, distinct, legacy_copies=False):
-        # type: (str, str, str, str, type, Callable, bool) -> None
+    def __init__(self, kind, registry_key, link_key, inline_key, system_class, distinct):
+        # type: (str, str, str, str, type, Callable) -> None
         self.kind = kind  # -- The name in messages, such as 'Hot Water System'
         self.registry_key = registry_key  # -- The Model's list of definitions (v2)
         self.link_key = link_key  # -- Each abridged HB Room's link (v2)
         self.inline_key = inline_key  # -- Each HB Room's embedded system (v1, and standalone HB Rooms)
         self.system_class = system_class
         self.distinct = distinct  # -- distinct_*_systems: refuses two different systems under one identifier
-        # -- v1 copied the system with a new identifier on every HB Room copy (Hot Water only).
-        self.legacy_copies = legacy_copies
 
 
 VENTILATION_SYSTEMS = _SharedSystemCategory(
@@ -75,7 +73,6 @@ HOT_WATER_SYSTEMS = _SharedSystemCategory(
     "hot_water_system",
     PhHotWaterSystem,
     distinct_hot_water_systems,
-    legacy_copies=True,
 )
 SHARED_SYSTEM_CATEGORIES = (VENTILATION_SYSTEMS, HOT_WATER_SYSTEMS)
 
@@ -251,6 +248,10 @@ class ModelPhHvacProperties(object):
             if category.registry_key in hvac_dict:
                 raise ValueError("This HB Model has Model {}s but no 'registry_version'.".format(category.kind))
             systems = _v1_systems(category, room_hvac_dicts)
+        elif category.registry_key not in hvac_dict:
+            # -- Written while only some categories were migrated (registry 2 files from the
+            # -- integration branch before this category moved): it is still embedded per HB Room.
+            systems = _v1_systems(category, room_hvac_dicts)
         else:
             systems = _v2_systems(category, hvac_dict, room_hvac_dicts)
         shared = {}  # type: Dict[str, Any]
@@ -270,8 +271,9 @@ class ModelPhHvacProperties(object):
         # type: (Dict[str, Any], List[Optional[Dict[str, Any]]]) -> List[Optional[PhHotWaterSystem]]
         """Return the Hot Water System of each HB Room in a Model 'ph_hvac' dict (see load_room_systems_from_dict).
 
-        A v1 file may hold one physical system under several identifiers: v1 gave each copied HB
-        Room a copy with a new identifier. Copies equal in all but their identifier become the first.
+        A v1 file may hold one physical system under several identifiers (v1 gave each copied HB
+        Room a copy with a new identifier). Nothing in the file tells such a copy from a separate
+        installation with equal settings, so each identifier stays one system.
         """
         return cls.load_room_systems_from_dict(HOT_WATER_SYSTEMS, hvac_dict, room_hvac_dicts)
 
@@ -335,7 +337,7 @@ class ModelPhHvacProperties(object):
             (VENTILATION_SYSTEMS, rm_ventilation_systems),
             (HOT_WATER_SYSTEMS, rm_hot_water_systems),
         ):
-            mechanical_systems[category.registry_key] = _systems_by_room_key(category, room_ph_dicts, rm_systems)
+            mechanical_systems[category.registry_key] = dict((s.identifier, s) for s in rm_systems if s)
 
         # -------------------------------------------------------------------------------
         # -- Pass the Mechanical Devices to the Rooms
@@ -384,22 +386,6 @@ def _registry_version(hvac_dict):
     return version
 
 
-def _systems_by_room_key(category, room_hvac_dicts, rm_systems):
-    # type: (_SharedSystemCategory, List[Optional[Dict[str, Any]]], List[Optional[Any]]) -> Dict[str, Any]
-    """Map the identifier each HB Room dict names (its link, or its v1 embedded copy's) to its loaded system.
-
-    A merged v1 copy (see _merge_legacy_copies) is reached by the identifier its HB Room still names.
-    """
-    by_key = {}  # type: Dict[str, Any]
-    for rm_dict, system in zip(room_hvac_dicts, rm_systems):
-        if system is None:
-            continue
-        rm_dict = rm_dict or {}
-        key = rm_dict.get(category.link_key) or (rm_dict.get(category.inline_key) or {}).get("identifier")
-        by_key[key or system.identifier] = system
-    return by_key
-
-
 def _v1_systems(category, room_hvac_dicts):
     # type: (_SharedSystemCategory, List[Optional[Dict[str, Any]]]) -> List[Optional[Any]]
     """Read the full system each v1 HB Room embeds. Copies of one identifier must agree, once loaded."""
@@ -414,30 +400,8 @@ def _v1_systems(category, room_hvac_dicts):
         system = category.system_class.from_dict(sys_dict) if sys_dict else None
         systems.append(system)
         sources.append(("HB Room {} in the file".format(i), system))
-    distinct = category.distinct(sources)  # -- Refuses different copies under one identifier
-    if category.legacy_copies:
-        systems = _merge_legacy_copies(systems, distinct)
+    category.distinct(sources)  # -- Refuses different copies under one identifier
     return systems
-
-
-def _merge_legacy_copies(systems, distinct):
-    # type: (List[Optional[Any]], List[Any]) -> List[Optional[Any]]
-    """Replace each system equal to an earlier one in all but its identifier with that earlier one.
-
-    v1 gave every copied HB Room (Room.duplicate, Model.duplicate and the components built on
-    them) a copy of its Hot Water System with a new identifier and the same tanks, heaters and
-    pipes, so one installation was saved under one identifier per HB Room.
-    """
-    firsts = []  # type: List[Tuple[Dict[str, Any], Any]]
-    replacement = {}  # type: Dict[str, Any]
-    for system in distinct:
-        content = system.durable_dict()
-        content.pop("identifier", None)
-        match = next((first for first_content, first in firsts if first_content == content), None)
-        if match is None:
-            firsts.append((content, system))
-        replacement[system.identifier] = match or system
-    return [replacement[s.identifier] if s is not None else None for s in systems]
 
 
 def _v2_systems(category, hvac_dict, room_hvac_dicts):

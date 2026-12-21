@@ -441,17 +441,30 @@ def test_v1_embedded_copies_load_as_one_shared_system():
     assert _hw(rooms[0]) is _hw(rooms[1]) and _hw(rooms[0]).is_read_only
 
 
-def test_v1_copies_with_new_identifiers_from_the_v1_copy_defect_load_as_one_system():
+def test_v1_systems_under_different_identifiers_stay_separate_installations():
+    # -- v1 gave a copied HB Room a new system identifier. Nothing in the file tells such a copy
+    # -- from a second installation with equal settings, so each identifier is one system.
     data = _as_v1(_v2_data())
-    copied = data["rooms"][1]["properties"]["ph_hvac"]["hot_water_system"]
-    copied["identifier"] = "minted-by-v1-room-duplicate"
-    copied["id_num"] = 3
+    data["rooms"][1]["properties"]["ph_hvac"]["hot_water_system"]["identifier"] = "second-installation"
 
     model = Model.from_dict(data)
 
-    assert _hw(model.rooms[0]) is _hw(model.rooms[1])
-    assert _taps(model) == 4
-    assert len(_hvac(_json(model))["hot_water_systems"]) == 1
+    assert _hw(model.rooms[0]) is not _hw(model.rooms[1])
+    assert _taps(model) == 8
+
+
+def test_a_registry_2_file_written_before_hot_water_moved_still_reads_embedded_systems():
+    data = _as_v1(_v2_data())
+    _hvac(data)["registry_version"] = 2
+    _hvac(data)["ventilation_systems"] = []
+    for rm in data["rooms"]:
+        rm_hvac = rm["properties"]["ph_hvac"]
+        rm_hvac.pop("ventilation_system")
+        rm_hvac["ventilation_system_id"] = None
+
+    model = Model.from_dict(data)
+
+    assert _hw(model.rooms[0]) is _hw(model.rooms[1]) and _taps(model) == 4
 
 
 def test_v1_different_systems_stay_two_and_conflicting_copies_are_refused():
@@ -477,3 +490,123 @@ def test_v1_and_v2_markers_must_not_mix():
     _hvac(data)["hot_water_systems"] = []
     with pytest.raises(Exception, match="no 'registry_version'"):
         Model.from_dict(data)
+
+
+# -----------------------------------------------------------------------------
+# -- Review round 1
+
+
+def _repeat_first_fixture(system):
+    branch = list(system.distribution_piping)[0].branches[0]
+    branch.fixtures.append(branch.fixtures[0])
+    return system
+
+
+@pytest.mark.parametrize("order", [(0, 1), (1, 0)])
+def test_a_copy_listing_a_fixture_twice_is_refused_in_either_order(order):
+    valid = _system()
+    copies = (valid, _repeat_first_fixture(valid.duplicate()))
+
+    with pytest.raises(ValueError, match="twice in one Trunk or Branch"):
+        distinct_hot_water_systems([("A", copies[order[0]]), ("B", copies[order[1]])])
+
+
+def test_a_standalone_hb_room_refuses_a_system_its_file_would_truncate():
+    with pytest.raises(ValueError, match="twice in one Trunk or Branch"):
+        _rooms("A")[0].properties.ph_hvac.set_hot_water_system(_repeat_first_fixture(_system()))
+
+
+def test_recirculation_pipes_in_another_order_are_the_same_installation():
+    system = _system()
+    for length, temp in ((1.7, 55.3), (2.9, 51.1), (0.3, 58.7)):
+        pipe = _pipe(length)
+        pipe.segments[0].water_temp_c = temp
+        system.add_recirc_piping(pipe)
+    reordered = system.duplicate()
+    reordered.clear_recirc_piping()
+    for pipe in reversed(list(system.recirc_piping)):
+        reordered.add_recirc_piping(pipe.duplicate())
+
+    assert system.has_same_configuration(reordered)
+
+
+def test_two_different_pipe_segments_under_one_identifier_are_refused():
+    system = _system()
+    trunk = list(system.distribution_piping)[0]
+    segment = trunk.branches[0].fixtures[0].segments[0]
+    other = trunk.pipe_element.segments[0]
+    trunk.pipe_element.clear_segments()
+    other.identifier = segment.identifier
+    trunk.pipe_element.add_segment(other)
+
+    with pytest.raises(ValueError, match="different tanks, heaters or pipes"):
+        distinct_hot_water_systems([("A", system)])
+
+
+def _other_heater(system):
+    heater = PhHvacHotWaterHeaterElectric()
+    heater.identifier = list(system.heaters)[0].identifier
+    heater.percent_coverage = 0.5
+    return heater
+
+
+def _other_segment(system):
+    segment = PhHvacPipeSegment(LineSegment3D.from_end_points(Point3D(0, 0, 0), Point3D(1, 0, 0)))
+    segment.identifier = list(system.recirc_piping)[0].segments[0].identifier
+    return segment
+
+
+@pytest.mark.parametrize(
+    "add",
+    [
+        lambda s: s.add_heater(_other_heater(s)),
+        lambda s: s.add_distribution_piping(_pipe(1.0), _key=list(s.distribution_piping)[0].identifier),
+        lambda s: s.add_recirc_piping(_pipe(1.0), _key=list(s.recirc_piping)[0].identifier),
+        lambda s: list(s.recirc_piping)[0].add_segment(_other_segment(s)),
+    ],
+)
+def test_adding_a_different_child_under_a_stored_identifier_is_refused(add):
+    system = _system()
+
+    with pytest.raises(ValueError, match="share the identifier"):
+        add(system)
+    system.add_heater(list(system.heaters)[0].duplicate())  # -- An equal child again is fine
+
+
+def test_a_file_with_two_different_heaters_under_one_identifier_is_refused():
+    data = _system().to_dict()
+    (heater,) = data["heaters"].values()
+    data["heaters"]["another-key"] = dict(heater, percent_coverage=0.5)
+
+    with pytest.raises(ValueError, match="share the identifier"):
+        PhHotWaterSystem.from_dict(data)
+
+
+def test_a_trunk_made_around_a_bare_branch_or_fixture_is_the_same_on_every_build():
+    branch = list(_system().distribution_piping)[0].branches[0]
+    fixture = branch.fixtures[0]
+    built = []
+    for _ in range(2):
+        system = PhHotWaterSystem()
+        system.add_distribution_piping(branch.duplicate())
+        system.add_distribution_piping(fixture.duplicate())
+        built.append(system.to_dict()["distribution_piping"])
+
+    assert built[0] == built[1] and len(built[0]) == 2
+
+
+def test_rotate_reflect_and_units_move_every_pipe_with_the_hb_rooms():
+    model = _model(_system(), "A")
+    model.rotate_xy(90, Point3D(0, 0, 0))
+    trunk = list(_hw(model.rooms[0]).distribution_piping)[0]
+    end = trunk.pipe_element.segments[0].geometry.p2
+    assert (round(end.x, 9), round(end.y, 9)) == (0, 3)
+
+    model.reflect(Plane(Vector3D(0, 1, 0), Point3D(0, 0, 0)))
+    recirc = list(_hw(model.rooms[0]).recirc_piping)[0].segments[0].geometry.p2
+    assert (round(recirc.x, 9), round(recirc.y, 9)) == (0, -3)
+
+    model.convert_to_units("Feet")
+    feet = list(_hw(model.rooms[0]).distribution_piping)[0].pipe_element
+    assert feet.length == pytest.approx(3.0 / 0.3048)
+    assert feet.segments[0].diameter_mm == pytest.approx(12.7)

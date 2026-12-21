@@ -200,14 +200,16 @@ class PhHotWaterSystem(Freezable):
             return
 
         assert hasattr(_heater, "to_dict"), 'Error: HW-Heater "{}" is not serializable?'.format(_heater)
-        self._heaters[_heater.identifier] = _heater
+        hwp.insert_keyed(self._heaters, _heater.identifier, _heater, "Hot Water heaters")
 
     def add_distribution_piping(self, _distribution_piping, _key=None):
         # type: (Union[hwp.PhHvacPipeTrunk, hwp.PhHvacPipeBranch, hwp.PhHvacPipeElement], Optional[str]) -> None
         """Add a new distribution (branch, trunk, fixture) to the system.
 
         If a branch or fixture pipe is passed, a 0-length trunk will be created and the
-        branch or fixture will be added to it before adding to the system.
+        branch or fixture will be added to it before adding to the system. Those made
+        here take identifiers derived from the pipe's, so the same input always gives
+        the same Trunk.
 
         Arguments:
         ----------
@@ -220,13 +222,13 @@ class PhHotWaterSystem(Freezable):
             new_trunk = _distribution_piping
         elif isinstance(_distribution_piping, hwp.PhHvacPipeBranch):
             # -- Build a new Trunk and add the branch to it
-            new_trunk = hwp.PhHvacPipeTrunk()
+            new_trunk = _container(hwp.PhHvacPipeTrunk(), "trunk", _distribution_piping.identifier)
             new_trunk.add_branch(_distribution_piping)
         elif isinstance(_distribution_piping, hwp.PhHvacPipeElement):
             # -- Build a new Trunk and Branch, add the fixture to it
-            new_branch = hwp.PhHvacPipeBranch()
+            new_branch = _container(hwp.PhHvacPipeBranch(), "branch", _distribution_piping.identifier)
             new_branch.add_fixture(_distribution_piping)
-            new_trunk = hwp.PhHvacPipeTrunk()
+            new_trunk = _container(hwp.PhHvacPipeTrunk(), "trunk", new_branch.identifier)
             new_trunk.add_branch(new_branch)
         else:
             raise ValueError(
@@ -235,7 +237,7 @@ class PhHotWaterSystem(Freezable):
                 )
             )
 
-        self._distribution_piping[_key or new_trunk.identifier] = new_trunk
+        hwp.insert_keyed(self._distribution_piping, _key or new_trunk.identifier, new_trunk, "Pipe Trunks")
 
     def clear_distribution_piping(self):
         """Clear all distribution piping (Trunks) from the system."""
@@ -256,7 +258,7 @@ class PhHotWaterSystem(Freezable):
             * _recirc_piping (PhHvacPipeElement): The recirculation pipe element to add.
             * _key (Optional[str]): An optional key to use for storing the pipe element.
         """
-        self._recirc_piping[_key or _recirc_piping.identifier] = _recirc_piping
+        hwp.insert_keyed(self._recirc_piping, _key or _recirc_piping.identifier, _recirc_piping, "recirculation pipes")
 
     def clear_recirc_piping(self):
         """Remove all recirculation piping from the system."""
@@ -415,9 +417,13 @@ class PhHotWaterSystem(Freezable):
 
     def durable_dict(self):
         # type: () -> Dict[str, Any]
-        """The system's dict without 'id_num', which an exporter assigns: what identity compares."""
+        """The system's dict without 'id_num', which an exporter assigns, or derived averages: what identity compares."""
         d = self.to_dict()
         d.pop("id_num", None)
+        # -- Averages derived from the piping: the pipes themselves are compared, and float
+        # -- sums taken in another order would differ.
+        d.pop("recirc_temp", None)
+        d.pop("recirc_hours", None)
         return d
 
     def has_same_configuration(self, other):
@@ -691,6 +697,23 @@ class PhHotWaterSystem(Freezable):
         return new_system
 
 
+def _container(_pipe, _kind, _source_identifier):
+    # type: (Any, str, str) -> Any
+    """Give a Trunk or Branch made around a bare pipe an identifier (and name) derived from that pipe's."""
+    _pipe.identifier = derived_id("hot_water_pipe_{}_around".format(_kind), _source_identifier)
+    _pipe.display_name = _pipe.identifier
+    _pipe.pipe_element.identifier = derived_id("hot_water_pipe_element_around", _pipe.identifier)
+    _pipe.pipe_element.display_name = _pipe.pipe_element.identifier
+    return _pipe
+
+
+def check_hot_water_system(_system, _source_name):
+    # type: (PhHotWaterSystem, str) -> None
+    """Raise if the object is not a valid Hot Water System: its identifier, and its children (see _check_children)."""
+    check_hot_water_system_identifier(_system)
+    _check_children(_system, _source_name)
+
+
 def distinct_hot_water_systems(_sources):
     # type: (Iterable[Tuple[str, Optional[PhHotWaterSystem]]]) -> List[PhHotWaterSystem]
     """Return one Hot Water System per identifier, in the order the sources first use them.
@@ -729,16 +752,21 @@ def _children(_system):
             yield "tank", tank, []
     for heater in _system.heaters:
         yield "heater", heater, []
+    pipes = []  # type: List[hwp.PhHvacPipeElement]
     for trunk in _system.distribution_piping:
         yield "trunk", trunk, []
-        yield "pipe", trunk.pipe_element, []
+        pipes.append(trunk.pipe_element)
         for branch in trunk.branches:
             yield "branch", branch, trunk.branches
-            yield "pipe", branch.pipe_element, []
+            pipes.append(branch.pipe_element)
             for fixture in branch.fixtures:
                 yield "pipe", fixture, branch.fixtures
-    for pipe in _system.recirc_piping:
+                pipes.append(fixture)
+    pipes.extend(_system.recirc_piping)
+    for pipe in pipes:
         yield "pipe", pipe, []
+        for segment in pipe.segments:
+            yield "pipe segment", segment, []
 
 
 def _check_children(_system, _source_name):

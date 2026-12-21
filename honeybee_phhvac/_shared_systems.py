@@ -42,7 +42,8 @@ def distinct_systems(_sources, _system_class, _kind, _check_children):
     The same identifier on several HB Rooms is one installation serving all of them.
     Raise ValueError if two different systems share an identifier, before either is
     chosen. Systems compare by has_same_configuration() (the exporter-assigned 'id_num'
-    is not compared). Each distinct system's children are checked once.
+    is not compared). Every system object's children are checked, since a copy can
+    serialize equal to its first occurrence yet hold a child its file would drop.
 
     Arguments:
     ----------
@@ -58,15 +59,18 @@ def distinct_systems(_sources, _system_class, _kind, _check_children):
     """
     found = {}  # type: Dict[str, Tuple[Any, str]]
     order = []  # type: List[str]
+    checked = set()  # type: set
     for source_name, system in _sources:
         if system is None:
             continue
         check_system_identifier(system, _system_class, _kind)
+        if id(system) not in checked:  # -- A shared object is checked once
+            checked.add(id(system))
+            _check_children(system, source_name)
         first = found.get(system.identifier)
         if first is None:
             found[system.identifier] = (system, source_name)
             order.append(system.identifier)
-            _check_children(system, source_name)
         elif not first[0].has_same_configuration(system):
             raise ValueError(
                 "Two different {kind}s share the identifier '{id}': '{a}' on {a_src} and '{b}' on {b_src} "
