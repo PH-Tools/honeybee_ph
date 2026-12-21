@@ -28,4 +28,36 @@ Geometry → Create Thermal Bridges → Add to selected HB Rooms → optional Bl
 3. Prove seven legacy runs stay seven on load, fourteen after promotion and physical copy. Run both wire modes, full standalone, detached fragment refusal, two round trips and PHX twice. The complete mixed fixture is expected to need phase 04.
 4. Test each [deprecated segment API](../REFERENCE.md#script-migration) and migrate every internal reader. Run actual older embedded wrappers, HB Dump/Load and connected PHX. Record any legacy downgrade that cannot express the original assignments.
 
+## Design decisions and resume state (2026-12-21)
+
+Ed May decided on 2026-12-21: **v2 writes only the v2 format and reads v1**, and **the pilot may be simplified** where every behavior test still holds. Several items above that mention compatibility output, both wire modes or promotion are superseded by the list below.
+
+**Honeybee-PH** (`honeybee_ph/thermal_bridge_collection.py`, drafted on `refactor/shared-collections-v2-phase-01`, untested)
+
+- `ThermalBridgeCollection` is immutable. Runs are stored as read-only `_FrozenThermalBridge` snapshots; `duplicate()` returns an editable `PhThermalBridge` with the same ID.
+- **The collection identifier is derived from its sorted run IDs** (UUID5, fixed namespace, hex-encoded fields so IronPython and CPython agree). Equal membership always has one ID, unions are idempotent, and a prefixed copy's collection ID follows from its run IDs. No stored or random collection IDs.
+- Operations: `with_added`, `union` (returns an existing input when it already holds every run), `for_rooms`, `transformed` (keeps IDs), `prefixed` (run ID = UUID5 of prefix and current ID; blank prefix keeps IDs).
+- Dropped from the pilot: the weak transform cache and `_intermediate`, `source_revisions`, the compatibility projection, `use_thermal_bridge_registry`, `thermal_bridge_registry_version`, `legacy_thermal_bridges` and `promote_legacy_thermal_bridges()`. If the benchmark shows a need, restore sharing after transforms with a Model-level relink, as `_relink_shared_bldg_segments` already does for segments.
+- **v1 migrates on load.** `BldgSegment.from_dict` ignores `thermal_bridges`; the Model loader and standalone `RoomPhProperties.from_dict` read the raw segment dicts and assign each segment's runs as one collection to every HB Room in it. Two copies of one segment ID with different v1 runs raise. A `registry_version: 2` file whose segment carries runs raises.
+- **`BldgSegment` no longer holds Thermal Bridges.** The `thermal_bridges` getter and setter and `add_new_thermal_bridge` raise one actionable error naming the replacements (`room.properties.ph.thermal_bridges`, `ThermalBridgeCollection.for_rooms(rooms)`, `model.properties.ph.thermal_bridges`, `ph.thermal_bridges = ph.thermal_bridges.with_added(runs)`). It does not return an empty dict, which would make old reports read zero. Not an `AttributeError` subclass, so `hasattr` cannot hide it.
+- **Wire format.** Model `ph`: `registry_version: 2`, `thermal_bridge_collections: [{identifier, thermal_bridge_ids}]` and `thermal_bridges: [definitions]`, each sorted by ID. Abridged HB Room: `thermal_bridge_collection_id` (null when empty). Unabridged HB Room: `thermal_bridge_collection: {identifier, thermal_bridges: [...]}` or null. Segment dicts no longer write `thermal_bridges`. The reader rejects an unknown version, v2 keys without the marker, duplicate or dangling IDs, unreferenced definitions or collections, and an abridged collection reference on a standalone HB Room.
+
+**Grasshopper**
+
+- Replace the pilot's revision tracking. Create derives each run ID from the live document runtime ID, component instance GUID, solve iteration and list index (UUID5). Unchanged runs keep their IDs across solves. A Data Dam holding a stale edited run now meets a different run under the same ID and fails with the existing conflict check. A run removed upstream while a dam holds it still survives, as in v1. The pilot's revision tracking caught that case, so record this limitation for Ed.
+- Add shares one collection per distinct input (`with_added`, cached per incoming collection). Bldg Segment assigns the union of its inputs to every output HB Room. Migrate `test_building_segment.py` off the segment dictionary.
+
+**PHX.** Thermal Bridges come from `ThermalBridgeCollection.for_rooms(source HB Rooms)`. Conversion refuses a run claimed by two certified segments and duplicate HB Room IDs among certified Rooms with Thermal Bridges. Remove the segment-dictionary read path.
+
+**CI fix needed before the phase 01 PRs.** The sibling-install step must prefer the same-named phase branch, e.g. `refactor/shared-collections-v2-phase-01` via `git ls-remote --exit-code`, and fall back to the integration branch. Otherwise the PHX and Grasshopper PRs test against a Honeybee-PH without phase 01.
+
+**Verification still owed.**
+- Benchmark: add a zero-run control with 315 Rooms, count Thermal Bridge transforms, build runs through Room assignment, and load a synthetic v1 file.
+- IronPython 2.7: the Mono `ipy` on the machine is IronPython 3. Use Rhino 8's `IronPython.dll` through a small dotnet host, or a disposable Rhino.
+- Native replay: confirm with Ed that a disposable, empty Rhino is available. Never load worktree code into his production Rhino.
+- File a companion issue for HBPH+ `reporting/build_thermal_bridges.py`, which reads `ph_bldg_segment.thermal_bridges`.
+- Update UBIQUITOUS_LANGUAGE, `docs/nav.yml` and a docs page.
+
+**Carried from phase 00.** A frozen v1 reader environment, the two-certified-segments-plus-neighbor fixture and agreed performance budgets.
+
 Update the [tracker](../STATUS.md) with all three revisions, actual results and open questions. Keep the changes on the integration branches. Next after review — [Building Segments and Certification](02-building-segments.md).
