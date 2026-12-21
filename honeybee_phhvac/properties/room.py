@@ -26,6 +26,7 @@ except ImportError as e:
     raise ImportError("\nFailed to import honeybee_ph:\n\t{}".format(e))
 
 try:
+    from honeybee_phhvac import ventilation
     from honeybee_phhvac.heat_pumps import PhHeatPumpSystem, PhHeatPumpSystemBuilder
     from honeybee_phhvac.heating import PhHeatingSystem, PhHeatingSystemBuilder
     from honeybee_phhvac.hot_water_system import PhHotWaterSystem
@@ -34,6 +35,11 @@ try:
     from honeybee_phhvac.ventilation import PhExhaustDeviceBuilder, PhVentilationSystem, _ExhaustVentilatorBase
 except ImportError as e:
     raise ImportError("\nFailed to import honeybee_phhvac:\n\t{}".format(e))
+
+try:
+    from honeybee_ph_utils.read_only import make_read_only
+except ImportError as e:
+    raise ImportError("\nFailed to import honeybee_ph_utils:\n\t{}".format(e))
 
 
 class RoomPhHvacProperties_FromDictError(Exception):
@@ -47,7 +53,7 @@ class RoomPhHvacProperties(object):
         # type: (Optional[RoomProperties]) -> None
         self._host = _host
         self.id_num = 0
-        self._ventilation_system = None  # type: Optional[PhVentilationSystem]
+        self._ventilation_system = None  # type: Optional[PhVentilationSystem] # -- Read-only, shared
         self._heating_systems = set()  # type: set[PhHeatingSystem]
         self._heat_pump_systems = set()  # type: set[PhHeatPumpSystem]
         self._exhaust_vent_devices = set()  # type: set[_ExhaustVentilatorBase]
@@ -63,6 +69,17 @@ class RoomPhHvacProperties(object):
     @property
     def ventilation_system(self):
         # type: () -> Optional[PhVentilationSystem]
+        """The read-only Ventilation System serving this HB Room's PH Spaces, or None.
+
+        HB Rooms served by one system share it. To change it, assign an edited copy to
+        each of them: sys = ph_hvac.ventilation_system.duplicate(); (edit sys);
+        ph_hvac.set_ventilation_system(sys).
+        """
+        if self._ventilation_system is not None and not self._ventilation_system.is_read_only:
+            # -- copy.deepcopy() of an HB Room copies the system without its protection. The copy
+            # -- belongs to the deep copy alone, so protect it in place: HB Rooms copied together
+            # -- keep sharing it.
+            self._ventilation_system = make_read_only(self._ventilation_system, ventilation.READ_ONLY_MESSAGE)
         return self._ventilation_system
 
     @property
@@ -97,8 +114,39 @@ class RoomPhHvacProperties(object):
 
     def set_ventilation_system(self, _ventilation_system):
         # type: (Optional[PhVentilationSystem]) -> None
-        """Set the Ventilation System serving the Room."""
-        self._ventilation_system = _ventilation_system
+        """Set the Ventilation System serving this HB Room, or None for no mechanical ventilation.
+
+        An editable system is copied, so later edits to it never reach this HB Room. Assign
+        the same system (or a read-only one) to every HB Room it serves.
+        """
+        if _ventilation_system is None:
+            self._ventilation_system = None
+            return
+        ventilation.check_ventilation_system_identifier(_ventilation_system)
+        self._ventilation_system = _ventilation_system.as_read_only()
+
+    def _transform_ventilation_system(self, method, *args):
+        # type: (str, Any) -> None
+        """Replace the system with a transformed, read-only copy. Identifiers are kept."""
+        if self.ventilation_system is None:
+            return
+        moved = getattr(self.ventilation_system, method)(*args)
+        self._ventilation_system = make_read_only(moved, ventilation.READ_ONLY_MESSAGE)
+
+    def add_prefix(self, prefix):
+        # type: (str) -> None
+        """Make this HB Room's Ventilation System a new physical installation, named by the prefix.
+
+        Called by Honeybee's Room.add_prefix. Every HB Room copied with the same prefix
+        derives the same new identifiers, so a system shared before the copy stays shared
+        after it. A blank prefix keeps the system.
+
+        Arguments:
+        ----------
+            * prefix (str): The Honeybee prefix of the copied HB Room.
+        """
+        if self.ventilation_system is not None:
+            self.set_ventilation_system(self.ventilation_system.prefixed(prefix))
 
     def add_heating_system(self, _heating_system):
         # type: (Optional[PhHeatingSystem]) -> None
@@ -156,7 +204,11 @@ class RoomPhHvacProperties(object):
 
         d["id_num"] = self.id_num
 
-        d["ventilation_system"] = self.ventilation_system.to_dict() if self.ventilation_system else None
+        if abridged:
+            # -- Resolved against the Model's 'ventilation_systems'
+            d["ventilation_system_id"] = self.ventilation_system.identifier if self.ventilation_system else None
+        else:
+            d["ventilation_system"] = self.ventilation_system.to_dict() if self.ventilation_system else None
 
         d["heating_systems"] = [sys.to_dict() for sys in sorted([_ for _ in self.heating_systems if _ is not None])]
 
@@ -189,6 +241,8 @@ class RoomPhHvacProperties(object):
         new_prop = cls(host)
         new_prop.id_num = _input_dict.get("id_num", 0)
 
+        if "ventilation_system_id" in _input_dict:
+            raise ValueError("A Ventilation System reference needs its HB Model. Save a standalone HB Room unabridged.")
         vent_sys_dict = _input_dict.get("ventilation_system")
         if vent_sys_dict:
             new_prop.set_ventilation_system(PhVentilationSystem.from_dict(vent_sys_dict))
@@ -221,12 +275,17 @@ class RoomPhHvacProperties(object):
 
     def apply_properties_from_dict(self, room_prop_dict, mech_systems, *args, **kwargs):
         # type: (Dict[str, Any], Dict[str, dict[str, Any]], list, dict) -> None
-        """Apply properties from a RoomPhHvacPropertiesAbridged dictionary."""
+        """Apply properties from a RoomPhHvacPropertiesAbridged dictionary.
+
+        The HB Model loader then sets the Ventilation System, which a v2 abridged
+        dictionary only refers to by 'ventilation_system_id'. The lookup here serves
+        older direct callers.
+        """
         self.id_num = room_prop_dict["id_num"]
 
         # -- Find the identifiers for each of the room's mechanical systems
         vent_sys_dict = room_prop_dict.get("ventilation_system", {}) or {}
-        vent_system_id = vent_sys_dict.get("identifier", None)
+        vent_system_id = room_prop_dict.get("ventilation_system_id", vent_sys_dict.get("identifier", None))
         heating_system_ids = [sys.get("identifier") for sys in room_prop_dict.get("heating_systems", [])]
         heat_pump_system_ids = [sys.get("identifier") for sys in room_prop_dict.get("heat_pump_systems", [])]
         exhaust_vent_ids = [sys.get("identifier") for sys in room_prop_dict.get("exhaust_vent_devices", [])]
@@ -267,7 +326,8 @@ class RoomPhHvacProperties(object):
         new_obj = RoomPhHvacProperties(_host)
         new_obj.id_num = self.id_num
 
-        new_obj.set_ventilation_system(self.ventilation_system.duplicate() if self.ventilation_system else None)
+        # -- Read-only, so shared: the copy is served by the same installation.
+        new_obj._ventilation_system = self.ventilation_system
 
         for htg_sys in self.heating_systems:
             new_obj.add_heating_system(htg_sys.duplicate())
@@ -302,8 +362,7 @@ class RoomPhHvacProperties(object):
         Args:
             move_vec3D: A Vector3D with the direction and distance to move the ray.
         """
-        if self._ventilation_system:
-            self.set_ventilation_system(self._ventilation_system.move(move_vec3D))
+        self._transform_ventilation_system("move", move_vec3D)
 
         # Not Implemented
         # for sys in self._heating_systems:
@@ -344,8 +403,7 @@ class RoomPhHvacProperties(object):
             angle_degrees: An angle for rotation in degrees.
             origin_pt3D: A Point3D for the origin around which the object will be rotated.
         """
-        if self._ventilation_system:
-            self.set_ventilation_system(self._ventilation_system.rotate(axis_vec3D, angle_degrees, origin_pt3D))
+        self._transform_ventilation_system("rotate", axis_vec3D, angle_degrees, origin_pt3D)
 
         # Not Implemented
         # for sys in self._heating_systems:
@@ -382,8 +440,7 @@ class RoomPhHvacProperties(object):
             angle_degree: An angle in degrees.
             origin_pt3D: A Point3D for the origin around which the object will be rotated.
         """
-        if self._ventilation_system:
-            self.set_ventilation_system(self._ventilation_system.rotate_xy(angle_degree, origin_pt3D))
+        self._transform_ventilation_system("rotate_xy", angle_degree, origin_pt3D)
 
         # Not Implemented
         # for sys in self._heating_systems:
@@ -419,8 +476,7 @@ class RoomPhHvacProperties(object):
         Args:
             plane: A Plane object representing the plane across which the object will be reflected.
         """
-        if self._ventilation_system:
-            self.set_ventilation_system(self._ventilation_system.reflect(plane.n, plane.o))
+        self._transform_ventilation_system("reflect", plane.n, plane.o)
 
         # Not Implemented
         # for sys in self._heating_systems:
@@ -457,8 +513,7 @@ class RoomPhHvacProperties(object):
             origin_pt3D: A Point3D representing the origin from which to scale.
                 If None, it will be scaled from the World origin (0, 0, 0).
         """
-        if self._ventilation_system:
-            self.set_ventilation_system(self._ventilation_system.scale(scale_factor, origin_pt3D))
+        self._transform_ventilation_system("scale", scale_factor, origin_pt3D)
 
         # Not Implemented
         # for sys in self._heating_systems:

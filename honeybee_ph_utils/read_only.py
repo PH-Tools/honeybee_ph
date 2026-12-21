@@ -17,6 +17,17 @@ try:
 except NameError:
     _SCALARS = (type(None), bool, int, float, str, uuid.UUID, type)
 
+try:
+    from ladybug_geometry.geometry3d.line import LineSegment3D
+    from ladybug_geometry.geometry3d.pointvector import Point3D, Vector3D
+    from ladybug_geometry.geometry3d.polyline import Polyline3D
+except ImportError as e:
+    raise ImportError("\nFailed to import ladybug_geometry:\n\t{}".format(e))
+
+# -- Ladybug geometry never changes after it is made (every transform returns a new
+# -- object), so a read-only object can hold it as it is.
+_SCALARS = _SCALARS + (Point3D, Vector3D, LineSegment3D, Polyline3D)
+
 # -- id(obj) -> (weak reference, message naming how to edit a copy). Kept off the objects, so
 # -- vars(), copy() and deepcopy() never carry it: every copy is editable.
 _READ_ONLY = {}  # type: Dict[int, Any]
