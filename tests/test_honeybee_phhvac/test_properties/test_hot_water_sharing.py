@@ -232,6 +232,36 @@ def test_different_children_under_one_identifier_in_one_system_are_refused():
         distinct_hot_water_systems([("A", system)])
 
 
+def test_a_trunk_and_a_branch_may_share_an_identifier_with_their_own_pipe_element():
+    system = _system()
+    trunk = list(system.distribution_piping)[0]
+    branch = trunk.branches[0]
+    trunk.pipe_element.identifier = trunk.identifier
+    branch.pipe_element.identifier = branch.identifier
+
+    (reloaded,) = _reload(_model(system)).properties.ph_hvac.hot_water_systems
+
+    assert reloaded.durable_dict() == system.durable_dict()
+
+
+@pytest.mark.parametrize(
+    "clash",
+    [
+        lambda system, trunk: setattr(trunk.pipe_element, "identifier", trunk.branches[0].pipe_element.identifier),
+        lambda system, trunk: setattr(trunk.pipe_element, "identifier", trunk.branches[0].fixtures[0].identifier),
+        lambda system, trunk: setattr(trunk.pipe_element, "identifier", list(system.recirc_piping)[0].identifier),
+        lambda system, trunk: setattr(system.tank_1, "identifier", list(system.heaters)[0].identifier),
+    ],
+    ids=["trunk pipe and branch pipe", "trunk pipe and fixture", "trunk pipe and recirculation", "tank and heater"],
+)
+def test_two_different_pipes_or_devices_under_one_identifier_are_still_refused(clash):
+    system = _system()
+    clash(system, list(system.distribution_piping)[0])
+
+    with pytest.raises(ValueError, match="different tanks, heaters or pipes"):
+        distinct_hot_water_systems([("A", system)])
+
+
 def test_one_fixture_given_to_two_branches_is_one_child_but_listed_twice_in_one_branch_is_refused():
     system = _system()
     trunk = list(system.distribution_piping)[0]

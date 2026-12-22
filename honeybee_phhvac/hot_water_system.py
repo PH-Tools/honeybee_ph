@@ -789,16 +789,21 @@ def _check_children(_system, _source_name):
 
     Children are owned by their system: two systems may each hold a copy of one source
     child, but within one system an identifier is one child, and an equal copy of it
-    (one Grasshopper fixture pipe given to two Branches) is that child. A Trunk listing
+    (one Grasshopper fixture pipe given to two Branches) is that child. A Trunk or Branch
+    may share its identifier with its own pipe element, as PH-Composer files do: they are
+    different kinds of object, and nothing looks them up together. Tanks and heaters are
+    one kind, because PHX collects both by identifier. A Trunk listing
     one Branch twice, or a Branch one fixture pipe twice, is refused: the file keys
     those lists by identifier, so saving would silently drop one.
     """
-    first = {}  # type: Dict[str, Dict[str, Any]]
+    same_kind = {"heater": "tank", "recirculation pipe": "pipe"}
+    first = {}  # type: Dict[Tuple[str, str], Dict[str, Any]]
     conflicts = set()
     repeated = set()
     counted = {}  # type: Dict[int, List[Any]] # -- Holds each list, so no id is reused while we run
     for kind, child, siblings in _children(_system):
-        if first.setdefault(child.identifier, child.to_dict()) != child.to_dict():
+        key = (same_kind.get(kind, kind), child.identifier)
+        if first.setdefault(key, child.to_dict()) != child.to_dict():
             conflicts.add(child.identifier)
         if siblings and id(siblings) not in counted:  # -- Each list once
             counted[id(siblings)] = siblings
