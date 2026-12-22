@@ -44,12 +44,19 @@ def test_a_pypi_outage_is_an_error_not_a_missing_version(monkeypatch):
         script.is_on_pypi("a-package", "2.0.1")
 
 
-def _sync_step():
-    """The script of the release job's 'Sync to current main' step."""
+def _script(step_name):
+    """The shell script of one step of the release job."""
     lines = (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8").splitlines()
-    start = next(i for i, line in enumerate(lines) if line.strip() == "id: sync") + 2
-    end = next(i for i in range(start, len(lines)) if not lines[i].strip())
+    step = lines.index("      - name: " + step_name)
+    start = lines.index("        run: |", step) + 1
+    end = next((i for i in range(start, len(lines)) if not lines[i].strip()), len(lines))
     return textwrap.dedent("\n".join(lines[start:end])).replace("python ", shlex.quote(sys.executable) + " ")
+
+
+def _git(*args, cwd):
+    user = ["-c", "user.name=a", "-c", "user.email=a@example.com", "-c", "commit.gpgsign=false"]
+    done = subprocess.run(["git", *user, *args], cwd=cwd, check=True, capture_output=True, text=True)
+    return done.stdout.strip()
 
 
 @pytest.mark.parametrize(
@@ -63,25 +70,40 @@ def _sync_step():
     ],
 )
 def test_only_a_manual_run_or_a_re_run_finds_an_unpublished_tag(tmp_path, event, attempt, answer, expected):
-    def git(*args, cwd):
-        user = ["-c", "user.name=a", "-c", "user.email=a@example.com", "-c", "commit.gpgsign=false"]
-        done = subprocess.run(["git", *user, *args], cwd=cwd, check=True, capture_output=True, text=True)
-        return done.stdout.strip()
-
     origin, clone, output = tmp_path / "origin", tmp_path / "clone", tmp_path / "output"
     (origin / ".github/scripts").mkdir(parents=True)
     reply = "raise SystemExit(1)" if answer is None else f"print('{answer}')"
     (origin / ".github/scripts/is_on_pypi.py").write_text(reply)
-    git("init", "-q", "-b", "main", cwd=origin)
-    git("add", "-A", cwd=origin)
-    git("commit", "-q", "-m", "Bump version", cwd=origin)
-    git("tag", "v2.0.1", cwd=origin)
-    git("commit", "-q", "--allow-empty", "-m", "docs", cwd=origin)
-    git("clone", "-q", str(origin), str(clone), cwd=tmp_path)
+    _git("init", "-q", "-b", "main", cwd=origin)
+    _git("add", "-A", cwd=origin)
+    _git("commit", "-q", "-m", "Bump version", cwd=origin)
+    _git("tag", "v2.0.1", cwd=origin)
+    _git("commit", "-q", "--allow-empty", "-m", "docs", cwd=origin)
+    _git("clone", "-q", str(origin), str(clone), cwd=tmp_path)
 
     env = dict(os.environ, GITHUB_OUTPUT=str(output), GITHUB_EVENT_NAME=event, GITHUB_RUN_ATTEMPT=str(attempt))
-    env["GITHUB_SHA"] = git("rev-parse", "v2.0.1", cwd=clone)
-    done = subprocess.run(["bash", "-e", "-c", _sync_step()], cwd=clone, env=env, capture_output=True, text=True)
+    env["GITHUB_SHA"] = _git("rev-parse", "v2.0.1", cwd=clone)
+    done = subprocess.run(
+        ["bash", "-e", "-c", _script("Sync to current main")], cwd=clone, env=env, capture_output=True, text=True
+    )
 
     found = [line.split("=")[1] for line in output.read_text().splitlines() if line.startswith("unpublished_tag=")]
     assert ("stops" if done.returncode else "".join(found)) == expected
+
+
+@pytest.mark.parametrize("tagged_version, exit_code", [("2.0.1", 0), ("2.0.0", 1)])
+def test_an_unpublished_tag_is_built_from_the_tag_and_only_if_it_holds_that_version(
+    tmp_path, tagged_version, exit_code
+):
+    _git("init", "-q", "-b", "main", cwd=tmp_path)
+    for version in (tagged_version, "2.0.2"):
+        (tmp_path / "pyproject.toml").write_text(f'[project]\nversion = "{version}"\n')
+        _git("add", "-A", cwd=tmp_path)
+        _git("commit", "-q", "-m", version, cwd=tmp_path)
+    _git("tag", "v2.0.1", "HEAD~1", cwd=tmp_path)
+
+    env = dict(os.environ, TAG="v2.0.1")
+    done = subprocess.run(["bash", "-e", "-c", _script("Check out the unpublished tag")], cwd=tmp_path, env=env)
+
+    assert done.returncode == exit_code
+    assert _git("rev-parse", "HEAD", cwd=tmp_path) == _git("rev-parse", "v2.0.1", cwd=tmp_path)
