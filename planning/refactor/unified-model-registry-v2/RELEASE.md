@@ -5,7 +5,7 @@ STATUS: Scoped
 AUTHOR: Codex with Ed May
 ISSUE: [Honeybee-PH #75](https://github.com/PH-Tools/honeybee_ph/issues/75) (related HVAC scope)
 
-**Phase 12 issue** · [#230](https://github.com/PH-Tools/honeybee_ph/issues/230), child of [#199](https://github.com/PH-Tools/honeybee_ph/issues/199), after [#227](https://github.com/PH-Tools/honeybee_ph/issues/227) and [#225](https://github.com/PH-Tools/honeybee_ph/issues/225). Preparation started 2026-12-22. **The release is on hold until the [manual checks](#manual-checks) pass and Ed says go.**
+**Phase 12 issue** · [#230](https://github.com/PH-Tools/honeybee_ph/issues/230), child of [#199](https://github.com/PH-Tools/honeybee_ph/issues/199), after [#227](https://github.com/PH-Tools/honeybee_ph/issues/227) and [#225](https://github.com/PH-Tools/honeybee_ph/issues/225). Preparation started 2026-12-22. **Ed gave the go on 2026-12-22, after the [manual checks](#manual-checks).**
 
 Use [HB #73](https://github.com/PH-Tools/honeybee_ph/issues/73) and [HB #75](https://github.com/PH-Tools/honeybee_ph/issues/75) to explain why a valid-looking file can be incomplete. Verify [GH #118](https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/118) against saved scripts and [PHX #266](https://github.com/PH-Tools/PHX/issues/266) against the actual released converter before closing the rollout.
 
@@ -128,16 +128,37 @@ Measured on the integration branch before and after [PHX #308](https://github.co
 
 **For users.** [Migration guide](https://github.com/PH-Tools/honeybee_ph/blob/refactor/shared-collections-v2/docs/migrating-to-2.md), `constraints-v1.txt` in Honeybee-PH, and `hbph_installer_v1.ghx`, which goes back to v1.46.0.
 
+### Candidate, 2026-12-22
+
+| Repository | `refactor/shared-collections-v2` | Checks |
+|---|---|---|
+| Honeybee-PH | `c96e581` (code as `c9f9a88`, documentation since) | 2175 passed |
+| PHX | `6388fc5` | 2277 passed, 11 skipped, no known failures |
+| honeybee_grasshopper_ph | `de6e03e` | 389 passed |
+| HBPH+ ([PR 14](https://github.com/PH-Tools/honeybee_grasshopper_ph_plus/pull/14)) | `c0b9759` | Its own replay |
+| honeybee-ph-schema ([PR 1](https://github.com/PH-Tools/honeybee-ph-schema/pull/1)) | `fac52f5` | 44 passed. A v1 and a v2 file from this candidate validate |
+
+A change to any of them needs the affected checks again.
+
+- **Installers,** whole script under IronPython 2.7, real pip and GitHub downloads, Rhino stubbed, on macOS and Windows: upgrade from v1, an old saved installer (mixed set, refused with the message) and back to v1. On macOS also a failed upgrade and a failed return, which leave the components alone. Both `.ghx` files open in Rhino 8.
+- **Publishing order,** in clones with the real version bumps and packages: every stage gives a pair that exports or a pair that stops with an update message.
+- **Exports,** released v1 against the candidate, every public HBJSON fixture through WUFI, METr and PPP: equal except the changes in the migration guide. Fixtures with ungrouped HB Rooms lose segment shading; with `shade_between_segments` on they are equal.
+- **IronPython on macOS reports no exit status for pip.** The installers therefore check the installed version. A version that relied on the exit status stopped every Mac installation, and only the rehearsal showed it.
+
 ### Release runbook
 
 Do not start without Ed's go. Record the merged commit and the published version at each step.
+
+**Decided by Ed, 2026-12-22:** the open PHX pull requests from outside contributors wait until after 2.0.
+
+Before step 1, settle the open PHX pull requests to `main` ([#305](https://github.com/PH-Tools/PHX/pull/305), [#306](https://github.com/PH-Tools/PHX/pull/306), [#314](https://github.com/PH-Tools/PHX/pull/314), [#315](https://github.com/PH-Tools/PHX/pull/315)). Each merge publishes a 1.61 patch, and they change code that v2 also changed. Bring what is still needed into the integration branch, or merge them after 2.0. If one ships first, step 1 takes the next number and `constraints-v1.txt` and `hbph_installer_v1.ghx` take its version.
 
 1. **PHX 1.61.38,** on its own, a few minutes before the rest: `honeybee-ph>=1.33.102,<2` on `main`. Then pip never pairs the old PHX with Honeybee-PH 2 in a new environment, during the gap or later. Recommended. Without it a new `pip install PHX` between steps 3 and 4 gets a pair that stops with an update message. It cannot help an environment that already has an older PHX.
 2. **Final PRs,** `refactor/shared-collections-v2` to `main` in the three repositories, after merging the current `main` into each. Label Honeybee-PH and PHX `bump:major`. All checks green on the reviewed heads.
 3. **Honeybee-PH.** Merge. Wait for PyPI to show 2.0.0. Install it in a new environment and load a v1 and a v2 file.
 4. **PHX.** On its PR run `uv lock`, now that 2.0.0 can be resolved, and push. Its checks then run against PyPI, because the Honeybee-PH branch is gone. Merge. Check the published wheel's requirement and convert both files.
 5. **Grasshopper and HBPH+.** Merge both within minutes of each other: the installer takes both from `main`. From here old installers fetch v2 components.
-6. **Dispatch the Grasshopper release** with level `major`. Check that it resolved 2.0.0 for both packages, then download the released installer and run it. Dispatch the HBPH+ release.
+6. **Dispatch the Grasshopper release** with level `major`. Check that it resolved 2.0.0 for both packages, then download the released installer and run it. Dispatch the HBPH+ release, also `major`, since it now needs 2.0.
 7. **honeybee-ph-schema.** The Honeybee-PH release already notifies it. Merge its PR and check the run.
 8. **Close out.** Close the fixed issues against their acceptance, remove `candidate_wheels.py` and the integration branch from the workflows, and update the context documents.
 
@@ -154,13 +175,23 @@ Yanking is reversible and does not free the version number. Files already saved 
 
 ### Manual checks
 
-What only Ed, or someone at the program, can confirm. Use the candidate installer on a copy of a project.
+**Results, 2026-12-22.** Ed approved the release on 2026-12-22, PHX 1.61.38 first.
+
+| Check | Result |
+|---|---|
+| 1 · METr | Passed on a real project: the v2 export matches the v1 export. The one difference added to the migration guide is a Foundation left without a name, `None` in v1 and `_unnamed_foundation_` plus an ID in v2 ([#235](https://github.com/PH-Tools/honeybee_ph/pull/235)) |
+| 2 · WUFI-Passive | Not run. Ed accepts the METr result in its place: the WUFI file takes several hours to open |
+| 3 · PHPP | Passed. Only the planned change to the tap count |
+| 4 · Rhino on the Mac | Candidate installer worked in the normal Rhino. A definition last saved with v1.44.2 recomputed with no new messages. Ed then ran the return to v1, and v1 works |
+| 5 · Windows | Not run |
+
+What only Ed, or someone at the program, can confirm. The test kit is a local folder with the candidate packages, an installer for them and the installer back to v1. Work on a copy of a project. While the candidate is installed, do not edit the v1 checkouts: the deploy hook would copy v1 files over it. Finish by going back to v1, or the real 2.0.0 will count as already installed.
 
 1. **METr:** open the candidate's export of a real project and compare it with the v1 export. Being done in its own thread, in the browser.
 2. **WUFI-Passive:** open the same project's XML. No import errors, and the same case count, zones, systems, Thermal Bridges and results as the v1 export, except for the [listed changes](#exported-numbers-that-change-with-phx-308-and-316).
 3. **PHPP:** write the project to an open workbook. Compare Areas, Ground, Ventilation, DHW and PV with a v1 export.
 4. **Rhino on the Mac:** run the candidate installer in the normal Rhino, restart, open one real definition, recompute. No red components, no rewiring. Then run `hbph_installer_v1.ghx`, restart, and confirm v1 works again.
-5. **Windows:** the same as 4 in a real Rhino. The installer's code has been run on Windows, outside Rhino.
+5. **Windows:** the same as 4 in a real Rhino, if a machine is available. The installer's code has been run on Windows, outside Rhino.
 
 ## Publication interlock
 
