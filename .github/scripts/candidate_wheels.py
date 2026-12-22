@@ -64,7 +64,7 @@ def main(output: Path, sources: list[str]) -> None:
     output.mkdir(parents=True, exist_ok=True)
     for source in sources:
         if Path(source).is_dir():
-            _build(Path(source), output)
+            _build(Path(source).resolve(), output)  # -- pip reads a bare 'honeybee_ph' as the PyPI package
             continue
         url = f"https://github.com/PH-Tools/{source}"
         branch = _branch(url)
