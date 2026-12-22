@@ -272,6 +272,17 @@ def test_any_other_two_parts_under_one_identifier_are_refused(a, b, inner_pipes_
         distinct_hot_water_systems([("A", system)])
 
 
+@pytest.mark.parametrize("a, b", [("trunk", "branch"), ("branch", "trunk")])
+@pytest.mark.parametrize("take", [lambda part: part, lambda part: part.pipe_element], ids=["owner", "inner pipe"])
+def test_an_inner_pipe_may_not_share_an_identifier_with_another_run(a, b, take):
+    system = _system()
+    parts = _hot_water_parts(system)
+    parts[a].pipe_element.identifier = take(parts[b]).identifier
+
+    with pytest.raises(ValueError, match="different tanks, heaters or pipes"):
+        distinct_hot_water_systems([("A", system)])
+
+
 def test_one_fixture_given_to_two_branches_is_one_child_but_listed_twice_in_one_branch_is_refused():
     system = _system()
     trunk = list(system.distribution_piping)[0]
