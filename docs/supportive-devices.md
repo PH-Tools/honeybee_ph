@@ -64,5 +64,4 @@ one identifier are refused.
 **PHX.** Each certified Building Segment's Variant gets the distinct devices
 serving its HB Rooms, including HB Rooms without PH Spaces, each with its own
 quantity, power, hours and heat-gain profile. A device serving HB Rooms in two
-certified segments is refused before anything is built, since each Variant
-would count its full load; HB Rooms outside certification may share it.
+certified segments counts in full in both Variants, with a warning.

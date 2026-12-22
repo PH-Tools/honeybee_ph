@@ -84,6 +84,5 @@ tank or heater may serve two systems (shared plant: one device); a Trunk or
 recirculation pipe belongs to one system, since its fixture pipes are that
 system's taps.
 Recirculation temperature, hours and the piping method are one setting per
-Variant, so PHX names the systems when they disagree. A system with piping or
-tap points serving two certified segments is refused, since both Variants
-would count it; a system with only tanks and heaters may serve both.
+Variant, so PHX names the systems when they disagree. A system serving two
+certified segments counts in full in both Variants, with a warning.

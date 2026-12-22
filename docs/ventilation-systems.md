@@ -184,5 +184,5 @@ copy: equal copies become one shared system; different copies are refused.
 
 **PHX.** Each certified Building Segment's Variant gets the systems serving its
 HB Rooms, including HB Rooms without PH Spaces. A system serving two certified
-segments is accepted without ducts (each Variant models it serving its own
-Spaces) and refused with ducts, which both Variants would count.
+segments serves each Variant's own Spaces, and its ducts count in full in both,
+with a warning.
