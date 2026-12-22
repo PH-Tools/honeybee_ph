@@ -301,10 +301,7 @@ class ModelPhProperties(object):
         """
         strict = read_format_version(ph_dict) is not None
         if strict:
-            if any(rm_dict and "ph_bldg_segment" in rm_dict for rm_dict in room_ph_dicts):
-                raise ValueError(
-                    "An HB Room in an HB Model must link to its Building Segment by 'ph_bldg_segment_id', not embed it."
-                )
+            _refuse_embedded_bldg_segments(room_ph_dicts)
             room_segment_ids = [rm_dict.get("ph_bldg_segment_id") if rm_dict else None for rm_dict in room_ph_dicts]
         else:
             bldg_segments, room_segment_ids = _v1_embedded_bldg_segments(room_ph_dicts, bldg_segments)
@@ -451,16 +448,26 @@ def _building_segment_dicts(ph_dict):
     return ph_dict.get("bldg_segments", [])
 
 
+def _refuse_embedded_bldg_segments(room_ph_dicts):
+    # type: (List[Optional[Dict[str, Any]]]) -> None
+    """Raise ValueError if an HB Room of a v2 file embeds segment data."""
+    if any(rm_dict and "ph_bldg_segment" in rm_dict for rm_dict in room_ph_dicts):
+        raise ValueError(
+            "An HB Room in an HB Model must link to its Building Segment by 'ph_bldg_segment_id', not embed it."
+        )
+
+
 def _v1_embedded_segment_dict(rm_dict):
     # type: (Optional[Dict[str, Any]]) -> Optional[Dict[str, Any]]
-    """Return the segment dict a v1 HB Room embeds, or None. One without an identifier takes the HB Room's link."""
+    """Return the segment dict a v1 HB Room embeds, or None.
+
+    One with a missing or empty identifier takes the HB Room's link. Without a link its
+    'identifier' is None: it is a segment of its own, for this HB Room only.
+    """
     seg_dict = (rm_dict or {}).get("ph_bldg_segment")
     if not seg_dict:
         return None
-    link = rm_dict.get("ph_bldg_segment_id")
-    if link is not None and not seg_dict.get("identifier"):
-        seg_dict = dict(seg_dict, identifier=link)
-    return seg_dict
+    return dict(seg_dict, identifier=seg_dict.get("identifier") or rm_dict.get("ph_bldg_segment_id"))
 
 
 def _v1_embedded_bldg_segments(room_ph_dicts, bldg_segments):
@@ -471,6 +478,7 @@ def _v1_embedded_bldg_segments(room_ph_dicts, bldg_segments):
     definitions of one segment differ.
     """
     segments = dict(bldg_segments)
+    sources = dict((seg_id, "the HB Model's list") for seg_id in segments)  # -- Where each was first defined
     room_segment_ids = []  # type: List[Optional[str]]
     for i, rm_dict in enumerate(room_ph_dicts):
         link = rm_dict.get("ph_bldg_segment_id") if rm_dict else None
@@ -489,11 +497,15 @@ def _v1_embedded_bldg_segments(room_ph_dicts, bldg_segments):
         existing = segments.setdefault(embedded.identifier, embedded)
         if not existing.has_same_configuration(embedded):
             raise ValueError(
-                "HB Room {} in the file embeds Building Segment {!r} ({!r}), which differs from another definition "
-                "of it ({!r}) in this HB Model.".format(
-                    i, embedded.identifier, embedded.display_name, existing.display_name
+                "HB Room {} in the file embeds Building Segment {!r} ({!r}), which differs from the one ({!r}) in {}.".format(
+                    i,
+                    embedded.identifier,
+                    embedded.display_name,
+                    existing.display_name,
+                    sources[embedded.identifier],
                 )
             )
+        sources.setdefault(embedded.identifier, "HB Room {}".format(i))
         room_segment_ids.append(embedded.identifier)
     return segments, room_segment_ids
 
@@ -509,8 +521,16 @@ def _v1_room_thermal_bridges(ph_dict, room_ph_dicts):
 
     # -- Segment dicts can repeat (Model list and inline HB Rooms). Equal copies are fine.
     segment_dicts = list(_building_segment_dicts(ph_dict))
-    embedded_dicts = [_v1_embedded_segment_dict(rm_dict) for rm_dict in room_ph_dicts]
-    segment_dicts += [d for d in embedded_dicts if d]
+    room_keys = []  # type: List[Any]
+    for i, rm_dict in enumerate(room_ph_dicts):
+        seg_dict = _v1_embedded_segment_dict(rm_dict)
+        if seg_dict is None:
+            room_keys.append(rm_dict.get("ph_bldg_segment_id") if rm_dict else None)
+            continue
+        # -- A segment without any identifier belongs to this HB Room only: key it by the HB Room's position.
+        seg_dict["identifier"] = i if seg_dict["identifier"] is None else seg_dict["identifier"]
+        segment_dicts.append(seg_dict)
+        room_keys.append(rm_dict.get("ph_bldg_segment_id") or seg_dict["identifier"])
     collections = {}  # type: Dict[str, ThermalBridgeCollection]
     for seg_dict in segment_dicts:
         seg_id = seg_dict.get("identifier", "")
@@ -523,16 +543,13 @@ def _v1_room_thermal_bridges(ph_dict, room_ph_dicts):
                 "Two Building Segments share identifier {!r} but differ in Thermal Bridges.".format(seg_id)
             )
 
-    room_collections = []
-    for rm_dict, seg_dict in zip(room_ph_dicts, embedded_dicts):
-        seg_id = (rm_dict or {}).get("ph_bldg_segment_id") or (seg_dict or {}).get("identifier", "")
-        room_collections.append(collections.get(seg_id) or ThermalBridgeCollection())
-    return room_collections
+    return [collections.get(key) or ThermalBridgeCollection() for key in room_keys]
 
 
 def _v2_room_thermal_bridges(ph_dict, room_ph_dicts):
     # type: (Dict[str, Any], List[Optional[Dict[str, Any]]]) -> List[ThermalBridgeCollection]
     """Resolve each HB Room's 'thermal_bridge_collection_id' against the Model registry."""
+    _refuse_embedded_bldg_segments(room_ph_dicts)
     for seg_dict in _building_segment_dicts(ph_dict):
         if seg_dict.get("thermal_bridges"):
             raise ValueError(
