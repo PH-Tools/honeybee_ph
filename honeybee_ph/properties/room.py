@@ -57,14 +57,14 @@ room.Room
 
 
 class PhSpecificHeatCapacity(enumerables.CustomEnum):
-    allowed = [
+    allowed = (
         "1-LIGHTWEIGHT",
         "2-MIXED",
         "3-MASSIVE",
         "4",
         "5",
         "6-USER_DEFINED",
-    ]
+    )
     _placeholders = ("4", "5")
 
     def __init__(self, _value=1):

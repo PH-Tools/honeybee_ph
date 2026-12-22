@@ -16,7 +16,14 @@ except ImportError:
     pass  # IronPython 2.7
 
 from honeybee_ph import _base
+from honeybee_ph_utils.read_only import ReadOnlyList
 from honeybee_ph_utils.validation import is_finite_real as _is_finite_real
+
+_MONTHLY_VALUES_MESSAGE = (
+    "This is a copy of the monthly climate values, so changing one item would have no effect. Set one month by its "
+    "name (value_set.january = 1.0), or assign all twelve at once (value_set.values = [...]). If the set belongs to "
+    "an HB Room's Building Segment, duplicate the segment, change the copy and assign it to the HB Rooms."
+)
 
 
 def _finite_value_issue(field_name, value):
@@ -59,7 +66,7 @@ class Climate_MonthlyValueSet(_base._Base):
     october = 0.0
     november = 0.0
     december = 0.0
-    months = [
+    months = (
         "january",
         "february",
         "march",
@@ -72,7 +79,7 @@ class Climate_MonthlyValueSet(_base._Base):
         "october",
         "november",
         "december",
-    ]
+    )
 
     def __init__(self, _values=None):
         # type: (Optional[Collection[float]]) -> None
@@ -84,7 +91,11 @@ class Climate_MonthlyValueSet(_base._Base):
     @property
     def values(self):
         # type: () -> List[float]
-        return [getattr(self, month) for month in self.months]
+        """The twelve values, January first, as a copy that refuses changes.
+
+        Set one month by its name (value_set.january = 1.0) or assign all twelve at once.
+        """
+        return ReadOnlyList([getattr(self, month) for month in self.months], _MONTHLY_VALUES_MESSAGE)
 
     @values.setter
     def values(self, _in):

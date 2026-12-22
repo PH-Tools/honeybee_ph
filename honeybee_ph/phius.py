@@ -42,7 +42,7 @@ class PhiusBuildingCertificationProgram(enumerables.CustomEnum):
         10-PHIUS 2024 ZERO: PHIUS 2024 ZERO standard.
     """
 
-    allowed = [
+    allowed = (
         "1-Default",
         "2-PHIUS 2015",
         "3-PHIUS 2018",
@@ -53,7 +53,7 @@ class PhiusBuildingCertificationProgram(enumerables.CustomEnum):
         "8-PHIUS 2021 ZERO",
         "9-PHIUS 2024 CORE",
         "10-PHIUS 2024 ZERO",
-    ]
+    )
 
     def __init__(self, _value=1):
         # type: (Union[str, int]) -> None
@@ -68,10 +68,10 @@ class PhiusBuildingCategoryType(enumerables.CustomEnum):
         2-NON-RESIDENTIAL BUILDING: Non-residential building category.
     """
 
-    allowed = [
+    allowed = (
         "1-RESIDENTIAL BUILDING",
         "2-NON-RESIDENTIAL BUILDING",
-    ]
+    )
 
     def __init__(self, _value=1):
         # type: (Union[str, int]) -> None
@@ -89,7 +89,7 @@ class PhiusBuildingUseType(enumerables.CustomEnum):
         7-UNDEFINED/UNFINISHED: Undefined or unfinished use type.
     """
 
-    allowed = [
+    allowed = (
         "1-RESIDENTIAL",
         "",
         "",
@@ -97,7 +97,7 @@ class PhiusBuildingUseType(enumerables.CustomEnum):
         "5-SCHOOL",
         "6-OTHER",
         "7-UNDEFINED/UNFINISHED",
-    ]
+    )
     _placeholders = ("",)
 
     def __init__(self, _value=1):
@@ -114,11 +114,11 @@ class PhiusBuildingStatus(enumerables.CustomEnum):
         3-COMPLETE: Building is complete.
     """
 
-    allowed = [
+    allowed = (
         "1-IN_PLANNING",
         "2-UNDER_CONSTRUCTION",
         "3-COMPLETE",
-    ]
+    )
 
     def __init__(self, _value=1):
         # type: (Union[str, int]) -> None
@@ -134,11 +134,11 @@ class PhiusBuildingType(enumerables.CustomEnum):
         3-MIXED: Mixed new construction and retrofit.
     """
 
-    allowed = [
+    allowed = (
         "1-NEW_CONSTRUCTION",
         "2-RETROFIT",
         "3-MIXED",
-    ]
+    )
 
     def __init__(self, _value=1):
         # type: (Union[str, int]) -> None

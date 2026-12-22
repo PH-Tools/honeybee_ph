@@ -37,7 +37,7 @@ class PhThermalBridgeType(enumerables.CustomEnum):
         17-FS/BC: Thermal bridge at floor slab / boundary condition.
     """
 
-    allowed = [
+    allowed = (
         "",
         "",
         "",
@@ -56,7 +56,7 @@ class PhThermalBridgeType(enumerables.CustomEnum):
         "15-Ambient",
         "16-Perimeter",
         "17-FS/BC",
-    ]
+    )
     _placeholders = ("",)
 
     def __init__(self, _value=15, _index_offset=0):

@@ -42,7 +42,7 @@ class PhHvacHotWaterTankType(enumerables.CustomEnum):
         2-DHW only: Tank serves domestic hot water only.
     """
 
-    allowed = ["0-No storage tank", "1-DHW and heating", "2-DHW only"]
+    allowed = ("0-No storage tank", "1-DHW and heating", "2-DHW only")
 
     def __init__(self, _value=1, _index_offset=0):
         # type: (Union[str, int], int) -> None

@@ -1,5 +1,13 @@
 import pytest
 
+import honeybee_energy_ph.load._ph_equip_types  # noqa: F401
+import honeybee_ph.bldg_segment  # noqa: F401  (these imports define every enum)
+import honeybee_ph.foundations  # noqa: F401
+import honeybee_ph.phi  # noqa: F401
+import honeybee_ph.phius  # noqa: F401
+import honeybee_ph.properties.room  # noqa: F401
+import honeybee_phhvac.hot_water_piping  # noqa: F401
+import honeybee_phhvac.hot_water_piping_method  # noqa: F401
 from honeybee_energy_ph.construction.thermal_bridge import PhThermalBridgeType
 from honeybee_ph_utils.aisi_s250_21 import StudSpacingInches
 from honeybee_ph_utils.enumerables import CustomEnum, ValueNotAllowedError
@@ -100,3 +108,18 @@ def test_valid_allowed_preserves_non_placeholder_enums():
         _OneBased(99)
 
     assert "Valid input: ['1-A', '2-B', '3-C']" in str(exc_info.value)
+
+
+def _shipped_enum_types(_cls=CustomEnum):
+    for sub in _cls.__subclasses__():
+        if sub.__module__ != __name__:
+            yield sub
+        for nested in _shipped_enum_types(sub):
+            yield nested
+
+
+def test_allowed_values_cannot_be_changed_through_an_instance():
+    """Every shipped enum lists its allowed values in a tuple, so no instance can change them for all the others."""
+    enum_types = [t for t in _shipped_enum_types() if t.__module__.startswith("honeybee_")]
+    assert len(enum_types) >= 20
+    assert [t.__name__ for t in enum_types if not isinstance(t.allowed, tuple)] == []

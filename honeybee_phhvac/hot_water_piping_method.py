@@ -98,11 +98,11 @@ class PhHwFixtureEffectiveness(enumerables.CustomEnum):
         3-USER_DEFINED: The number given by ``fixture_effectiveness_value``.
     """
 
-    allowed = [
+    allowed = (
         "1-STANDARD_FLOW",
         "2-LOW_FLOW",
         "3-USER_DEFINED",
-    ]
+    )
 
     def __init__(self, _value=2):
         # type: (Union[str, int]) -> None
@@ -117,10 +117,10 @@ class PhHwUnitsOrFloors(enumerables.CustomEnum):
         2-USER_DEFINED: Each drawn Pipe Trunk carries its own count (default).
     """
 
-    allowed = [
+    allowed = (
         "1-PH_CASE",
         "2-USER_DEFINED",
-    ]
+    )
 
     def __init__(self, _value=2):
         # type: (Union[str, int]) -> None

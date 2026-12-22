@@ -54,24 +54,24 @@ class ValueNotAllowedError(Exception):
 class CustomEnum(Freezable):
     """A simplified custom Enum class since IronPython doesn't have an enum.
 
-    Subclass this and set ``allowed`` to a list of uppercase string values.
+    Subclass this and set ``allowed`` to a tuple of uppercase string values.
     Values can be set by name or by 1-based integer index.
 
     Attributes:
-        allowed (list[str]): Class-level list of permitted string values.
+        allowed (Tuple[str, ...]): Class-level tuple of permitted string values.
         index_offset (int): Offset applied when converting integer input
             to a list index. Default: -1 (1-based indexing).
 
     Example usage:
     ```python
     class PhFoundationType(enumerables.CustomEnum):
-        allowed = [
+        allowed = (
             "1-HEATED_BASEMENT",
             "2-UNHEATED_BASEMENT",
             "3-SLAB_ON_GRADE",
             "4-VENTED_CRAWLSPACE",
             "5-NONE",
-        ]
+        )
 
         def __init__(self, _value=1):
             # type: (Union[str, int]) -> None
@@ -81,7 +81,7 @@ class CustomEnum(Freezable):
     ```
     """
 
-    allowed = []  # type: list[str]
+    allowed = ()  # type: Tuple[str, ...]
     _placeholders = ()  # type: Tuple[str, ...]
 
     def __init__(self, _value="", _index_offset=-1):
