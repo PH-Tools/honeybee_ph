@@ -60,7 +60,7 @@ Date 2026-12-21 · Implemented on branch · [#215](https://github.com/PH-Tools/h
 
 **Known limits and follow-ups**
 
-- Pending Ed's ruling (built as recommended): one array serving two certified segments is refused (the phase 04/05 "no distribution, so allowed" default does not carry over: it would credit the array twice); a prefix mints a new array (as phases 04 and 05).
+- Pending Ed's ruling (built as recommended): (decided 2026-12-22, see the [sharing rule](../STATUS.md#sharing-rule): allowed, with a warning) one array serving two certified segments is refused (the phase 04/05 "no distribution, so allowed" default does not carry over: it would credit the array twice); a prefix mints a new array (as phases 04 and 05).
 - PHX #266 and #259 stay open (Ed's separate work); the PHX reference notes that adding a Room's arrays to a Variant twice adds them again.
 - Accepted: GH identifiers follow component and iteration, so filtering a tree beside a held Data Dam branch can give a live array a held array's identifier (as every creator since phase 01); extending an assignment gives a new snapshot object (serialization keeps one array); a malformed standalone device dict is swallowed by Honeybee's extension loader (pre-existing); a Space copied into another certified HB Room keeping its old host can bypass PHX's check (pre-existing).
 - Carried: runtime version gate and downstream reader upgrades (`ph_hvac.renewable_devices` / `renewable_device_ids`) are release conditions.

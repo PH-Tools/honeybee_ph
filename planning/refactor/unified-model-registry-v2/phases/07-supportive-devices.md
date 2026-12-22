@@ -61,7 +61,7 @@ Date 2026-12-21 · Implemented on branch · [#217](https://github.com/PH-Tools/h
 
 **Known limits and follow-ups**
 
-- Pending Ed's ruling (built as recommended): one device serving two certified segments is refused, by the PV reasoning (its full load would count twice); a prefix makes a new installation.
+- Pending Ed's ruling (built as recommended): (decided 2026-12-22, see the [sharing rule](../STATUS.md#sharing-rule): allowed, with a warning) one device serving two certified segments is refused, by the PV reasoning (its full load would count twice); a prefix makes a new installation.
 - PHX #266, #267 and #259 stay open (Ed's separate work). When they land, remove the matching xfails while reconciling.
 - New [PHX #291](https://github.com/PH-Tools/PHX/issues/291) (older than this refactor): a live PH Space whose host is in another certified segment brings that HB Room's HVAC into both Variants, past every accounting check.
 - Accepted: an HB Room that already holds an equal device keeps its own object, so HB Rooms can hold two equal objects until saved (counted once). A v1 file saved with a null `in_conditioned_space` still loads as null.

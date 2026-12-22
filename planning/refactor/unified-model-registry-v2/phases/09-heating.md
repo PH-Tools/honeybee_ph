@@ -66,7 +66,7 @@ Date 2026-12-21 · Implemented on branch · [#221](https://github.com/PH-Tools/h
 
 **Known limits and follow-ups**
 
-- Pending Ed's ruling (built as recommended): one heater may serve two certified segments; a prefix makes a new installation.
+- Pending Ed's ruling (built as recommended): (decided 2026-12-22, see the [sharing rule](../STATUS.md#sharing-rule)) one heater may serve two certified segments; a prefix makes a new installation.
 - Total heating coverage over 100% is not reported: heat pumps count toward it, so phase 10 decides.
 - Filed, all older than this refactor: PHX [#295](https://github.com/PH-Tools/PHX/issues/295) (hot water wood boilers export as gas), [#296](https://github.com/PH-Tools/PHX/issues/296) (wood boiler run power in WUFI), [#297](https://github.com/PH-Tools/PHX/issues/297) (district heat carrier and coverage), [#298](https://github.com/PH-Tools/PHX/issues/298) (wood boiler WUFI import, METr zeros); GH [#134](https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/134) (district carrier input ignored), [#135](https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/135) (dynamic inputs reuse the first branch).
 - Carried: runtime version gate and downstream reader upgrades (`ph_hvac.heating_systems` / `heating_system_ids`) are release conditions.

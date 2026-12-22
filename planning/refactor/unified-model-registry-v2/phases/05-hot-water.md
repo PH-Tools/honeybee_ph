@@ -67,7 +67,7 @@ Date 2026-12-21 · Implemented on branch · [#213](https://github.com/PH-Tools/h
 
 **Known limits and follow-ups**
 
-- Pending Ed's ruling (built as recommended, same defaults as phase 04): (1) a system with piping or taps across two certified segments is refused, plant-only allowed; (2) a prefix mints a new installation; (3) new here: the v1 legacy merge rule above.
+- Pending Ed's ruling (built as recommended, same defaults as phase 04): (decided 2026-12-22, see the [sharing rule](../STATUS.md#sharing-rule): allowed, with a warning) (1) a system with piping or taps across two certified segments is refused, plant-only allowed; (2) a prefix mints a new installation; (3) new here: the v1 legacy merge rule above.
 - Accepted: `user_data` `True` vs `1` compare equal (as phase 04); recirculation hours at an exact x.5 boundary can round differently for different geometry units; each HB Room's transform holds its own equal copy until save; saved Create SHW Tank wrappers without `IGH` mint a new identifier each solve (replace the component).
 - Filed: [PHX #288](https://github.com/PH-Tools/PHX/issues/288) blank tank/heater identifiers merge. Commented on [GH #124](https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/124) (Create SHW Heater reads the first item's values each iteration). GH #106 (piping method input on Create SHW System) left out as component expansion.
 - For phase 06: Add Renewable keeps the upstream HB Room as the HVAC host after its copy (seen in review).

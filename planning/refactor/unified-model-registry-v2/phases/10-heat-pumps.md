@@ -68,7 +68,7 @@ Date 2026-12-21 · Implemented on branch · [#223](https://github.com/PH-Tools/h
 
 **Known limits and follow-ups**
 
-- Pending Ed's ruling (built as recommended): one heat pump may serve two certified segments; a prefix makes a new installation.
+- Pending Ed's ruling (built as recommended): (decided 2026-12-22, see the [sharing rule](../STATUS.md#sharing-rule)) one heat pump may serve two certified segments; a prefix makes a new installation.
 - Filed, all older than this refactor: PHX [#299](https://github.com/PH-Tools/PHX/issues/299) (several heat pumps that cool: WUFI averages their capacities, METr keeps the last), [#301](https://github.com/PH-Tools/PHX/issues/301) (WUFI import mixes up two COPs); GH [#137](https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/137) (COP and its inverse can disagree; a third monthly point is dropped).
 - An unchanged recompute rewrites the file with new Cooling Params identifiers. The heat pump itself is the same.
 - Carried: runtime version gate and downstream reader upgrades (`ph_hvac.heat_pump_systems` / `heat_pump_system_ids`) are release conditions.

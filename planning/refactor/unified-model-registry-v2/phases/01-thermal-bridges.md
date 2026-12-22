@@ -47,7 +47,7 @@ Ed May decided on 2026-12-21: **v2 writes only the v2 format and reads v1**, and
 - Replace the pilot's revision tracking. Create derives each run ID from the live document runtime ID, component instance GUID, solve iteration and list index (UUID5). Unchanged runs keep their IDs across solves. A Data Dam holding a stale edited run now meets a different run under the same ID and fails with the existing conflict check. A run removed upstream while a dam holds it still survives, as in v1. The pilot's revision tracking caught that case, so record this limitation for Ed.
 - Add shares one collection per distinct input (`with_added`, cached per incoming collection). Bldg Segment assigns the union of its inputs to every output HB Room. Migrate `test_building_segment.py` off the segment dictionary.
 
-**PHX.** Thermal Bridges come from `ThermalBridgeCollection.for_rooms(source HB Rooms)`. Conversion refuses a run claimed by two certified segments and duplicate HB Room IDs among certified Rooms with Thermal Bridges. Remove the segment-dictionary read path.
+**PHX.** Thermal Bridges come from `ThermalBridgeCollection.for_rooms(source HB Rooms)`. (The refusal of a run on two certified segments was removed 2026-12-22, see the [sharing rule](../STATUS.md#sharing-rule).) Conversion refuses a run claimed by two certified segments and duplicate HB Room IDs among certified Rooms with Thermal Bridges. Remove the segment-dictionary read path.
 
 **CI fix needed before the phase 01 PRs.** The sibling-install step must prefer the same-named phase branch, e.g. `refactor/shared-collections-v2-phase-01` via `git ls-remote --exit-code`, and fall back to the integration branch. Otherwise the PHX and Grasshopper PRs test against a Honeybee-PH without phase 01.
 
@@ -89,7 +89,7 @@ Date 2026-12-21 · Implemented on branch · [#202](https://github.com/PH-Tools/h
 
 **Known limits and owed work**
 
-- PHX now refuses a run assigned to HB Rooms in two certified segments. A v1 model where Add Thermal Bridges ran on HB Rooms that never went through one Bldg Segment (each HB Room keeps its own default segment) now fails export with that message; v1 counted those runs once per Variant. The GH Add help still describes the old behavior.
+- **Superseded 2026-12-22** by the [sharing rule](../STATUS.md#sharing-rule): allowed, counted in full in each Variant, with a warning. PHX now refuses a run assigned to HB Rooms in two certified segments. A v1 model where Add Thermal Bridges ran on HB Rooms that never went through one Bldg Segment (each HB Room keeps its own default segment) now fails export with that message; v1 counted those runs once per Variant. The GH Add help still describes the old behavior.
 - HB Dump/Load, the GH tree, the Data Dam and `IGH.component_solve_key` ran natively (above). Older embedded wrappers were not exercised beyond the fixture's saved scripts.
 - No transform cache: per-Room transforms cost the same as v1. Restore sharing only if a budget demands it.
 - IronPython 2.7's `hasattr(segment, "thermal_bridges")` returns False instead of raising.

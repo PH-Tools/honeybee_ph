@@ -60,7 +60,7 @@ Date 2026-12-21 · Implemented on branch · [#219](https://github.com/PH-Tools/h
 
 **Known limits and follow-ups**
 
-- Pending Ed's ruling (built as recommended): one device of any type serving two certified segments is refused; a prefix makes a new installation.
+- Pending Ed's ruling (built as recommended): (decided 2026-12-22, see the [sharing rule](../STATUS.md#sharing-rule): allowed, with a warning) one device of any type serving two certified segments is refused; a prefix makes a new installation.
 - [PHX #224](https://github.com/PH-Tools/PHX/issues/224), #267 and #259 stay open (Ed's separate work). With merging on, importing the same HB Rooms into a Variant a second time can count merged devices again, because the merge stores one record under the first device's identifier. Conversion imports once.
 - New [PHX #293](https://github.com/PH-Tools/PHX/issues/293) (older than this refactor): merging devices that have a runtime but no flow stops conversion with `ZeroDivisionError`. The exhaust baseline for #259 uses it as its failing merge.
 - Carried: runtime version gate and downstream reader upgrades (`ph_hvac.exhaust_vent_devices` / `exhaust_vent_device_ids`; PH-Composer handles exhaust devices) are release conditions.

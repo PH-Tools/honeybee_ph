@@ -73,7 +73,7 @@ Inside each phase test old reader, new reader and converter combinations deliber
 
 - Honeybee-PH runs `.venv/bin/python -m coverage run` and `.venv/bin/python -m coverage report`. Observe the current repository threshold and any stricter issue-specific criteria. GH and PHX each run `.venv/bin/python -m pytest tests/`. Also run each repository's formatter, lint, typing, public-file and packaging gates as applicable. Record skips, deselections and unavailable hosts.
 - For each entity compare zero, one, two and ten references, two equal-spec items under different IDs, conflicting definitions under one ID, order reversal, filters, both kinds of copy, and reloading twice. For geometry check a non-origin point after move, both rotations, reflection, scale and units conversion. Check actual quantities, not just object counts.
-- Preserve both standalone and Model paths. Test claims on two certified segments, missing or unassigned hosts, and a neighbor outside scope. Compare v1 and v2 at authored assignment, converted graph and final file boundaries. Test connected exporter errors and refuse stale outputs.
+- Preserve both standalone and Model paths. Test items on two certified segments (allowed since 2026-12-22, see the [sharing rule](STATUS.md#sharing-rule)), missing or unassigned hosts, and a neighbor outside scope. Compare v1 and v2 at authored assignment, converted graph and final file boundaries. Test connected exporter errors and refuse stale outputs.
 - Run native checks in a disposable Rhino process with one empty unsaved document in metres and no project canvases. A second document in the same process is insufficient. Observe [native safety and limitations](NATIVE-REPLAY.md). Budget the real host and any required spreadsheet session before claiming a pass.
 
 ## Evidence record for each phase
@@ -109,7 +109,7 @@ The implementation belongs in the three tracked repositories. Include the follow
 **Carried from phase 10.** Heads: Honeybee-PH `388c5c0`, PHX `68177f7`, Grasshopper `445e098`.
 
 - PHX #266, #267 and #259 were Ed's separate work and strict xfail baselines (8 tests) through phase 11, with #224. **Decided 2026-12-22:** they are fixed in v2, with #299 ([PHX #308](https://github.com/PH-Tools/PHX/pull/308)).
-- Rulings still pending from Ed, all built as recommended: which shared items may serve two certified segments (refused when they carry distribution or would count twice: ducts, hot water piping, PV, supportive and exhaust devices; allowed for ductless ventilation, hot water plant, heaters and heat pumps); a Honeybee prefix makes a new installation; v1 hot water copies merge only when they share a pipe.
+- Rulings still pending from Ed, all built as recommended: ~~which shared items may serve two certified segments~~ (decided 2026-12-22: all of them, see the [sharing rule](STATUS.md#sharing-rule)); a Honeybee prefix makes a new installation; v1 hot water copies merge only when they share a pipe.
 - `test_every_hvac_category.py` holds the #75 acceptance for the seven categories. Extend it with Thermal Bridges, Building Segments and Foundations for the combined fixture.
 - The replay scripts each place one category into the Thermal Bridges fixture. No replay yet runs all of them in one definition, or opens Ed's own old canvases.
 

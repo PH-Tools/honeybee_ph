@@ -57,7 +57,7 @@ HB Model ── Room links A→S, B→S, C→T
 
 **Live revisions.** Two branches can contain different generations from one Create component while both sets have perfectly valid new IDs. The GH adapter tracks source and revision for an entire component execution, across tree iterations. A weak lookup bridges raw outputs to Add. The domain collection can reject mixed generic source revisions. Keep runtime document IDs, component instances, Data Dam handling and path logic in Grasshopper. No process-wide mutable resource store. No source attribute on the physical object. No session metadata in HBJSON. A completely stale group, custom duplicate or reloaded file may lack the evidence to diagnose this.
 
-**Accounting.** Resolve all distinct physical items and source links before PHX merges HB Rooms. Resolve scope separately, then group only compatible target records. Two certified cases cannot each claim an entire common array. A central plant can legitimately serve two cases, but a defined allocation or an explicit refusal is required if the target would double count. The number of HB Room links supplies no allocation factor.
+**Accounting.** Resolve all distinct physical items and source links before PHX merges HB Rooms. Resolve scope separately, then group only compatible target records. Certified cases may be versions or parts of one building, so each counts a common item in full, with a warning ([sharing rule](STATUS.md#sharing-rule), 2026-12-22). The number of HB Room links supplies no allocation factor.
 
 ## Before adapting the pattern
 

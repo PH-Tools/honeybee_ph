@@ -76,7 +76,7 @@ Ed decides these. The recommendation is what is built, where something is built.
 1. **Go-ahead** to merge the three branches to `main` and publish. Merging Honeybee-PH or PHX to `main` publishes to PyPI at once.
 2. **Version numbers.** 2.0.0 for all three (recommended), using the `bump:major` label and the Grasshopper workflow's `major` level.
 3. **PHX #266, #267, #259 and #224: decided 2026-12-22.** Ed: fix them in v2, with #299, and release them together. Done on the branch in [PHX #308](https://github.com/PH-Tools/PHX/pull/308). Close the five issues when 2.0 is released.
-4. **Items over two certified segments:** refused with ducts or hot water piping, and for PV, supportive and exhaust devices, Thermal Bridges and Foundations. Allowed for ductless ventilation, hot water plant, heaters and heat pumps.
+4. **Items over two certified segments: decided by Ed 2026-12-22 and built.** Allowed for every category; see the [sharing rule](STATUS.md#sharing-rule). Still open: Ed has not commented on the one warning PHX gives.
 5. **A nonblank Honeybee prefix makes a new installation** (Foundations excepted).
 6. **v1 hot water copies** are joined only when they share a pipe.
 7. **v2 files opened in v1:** decided 2026-12-22 and built. v2 files write `building_segments`, so released v1 stops ([file format record](PLAN.md#file-format-record)).
@@ -85,7 +85,7 @@ Ed decides these. The recommendation is what is built, where something is built.
 10. **Release window** with other traffic to the three `main` branches frozen, and one Rhino session for the installer and a real project canvas.
 11. **Two files released v1 still opens incompletely, without a message:** HB Rooms saved on their own (Thermal Bridges missing) and an HB Model exported from Python with `ph_hvac` but not `ph` (all systems missing). Recommended: document both, since a complete HB Model is the way to share work.
 
-**Changes users will see,** for the migration guide: Thermal Bridge quantities now reach WUFI and METr (PHX #302). A cooling coverage typed in Create Space Conditioning System is applied. WUFI files with 200 kW or more of cooling no longer gain a dehumidification setting (PHX #235). A warning appears when heaters and heat pumps together cover more than 100% of a load. In-place edits of shared objects raise `ReadOnlyError`. Several cooling heat pumps, and merged range hoods or dryers, export different numbers (next table).
+**Changes users will see,** for the migration guide: Thermal Bridge quantities now reach WUFI and METr (PHX #302). A cooling coverage typed in Create Space Conditioning System is applied. WUFI files with 200 kW or more of cooling no longer gain a dehumidification setting (PHX #235). A warning appears when heaters and heat pumps together cover more than 100% of a load. In-place edits of shared objects raise `ReadOnlyError`. An item on HB Rooms of two certified Building Segments counts in full in both cases, as in v1, and PHX now names such items in one warning. When cases share a dwelling and only one states its number of people, the others now keep the occupants derived from their HB People loads (v1 exported them with none). Several cooling heat pumps, and merged range hoods or dryers, export different numbers (next table).
 
 ### Exported numbers that change with PHX #308
 
