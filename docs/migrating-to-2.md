@@ -89,6 +89,8 @@ Share a complete HB Model when the other person may still be on version 1.
   dropped the other without a message.
 - **Typed zeros are kept** in Create Foundation, Create Supportive Device, Create Space Conditioning
   System and the hot water heater and tank. Version 1 read some of them as blank.
+- **A Foundation without a name gets one.** Version 1 exported it as `None`. Version 2 exports
+  `_unnamed_foundation_` followed by the first eight characters of its ID.
 - **PHPP takes one Foundation.** An export with more than one now stops before it writes to the workbook.
 
 ## Exported numbers that change
