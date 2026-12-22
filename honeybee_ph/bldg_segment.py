@@ -353,8 +353,8 @@ class BldgSegment(_base._Base):
         summer_ventilation (SummerVentilation): Summer ventilation parameters.
         is_certified (bool): True if the segment is in certification scope (default),
             False if it is a conditioned non-certified neighboring segment intended
-            to contribute only shading and a same-conditions boundary (Case/Variant
-            omission in export depends on PH-Tools/PHX#257).
+            to contribute only a same-conditions boundary, and shading if the PHX
+            export asks for it (it exports no Case/Variant of its own).
 
     An HB Room holds a read-only Building Segment (see as_read_only), which any
     number of HB Rooms share. The identifier names the group: every HB Room with
