@@ -21,6 +21,7 @@ try:
     from honeybee_ph import _base, phi, phius, site
     from honeybee_ph_standards.sourcefactors import factors
     from honeybee_ph_utils import enumerables
+    from honeybee_ph_utils.format_version import HOW_TO_UPDATE
     from honeybee_ph_utils.identifiers import without_nested_identifiers
     from honeybee_ph_utils.read_only import is_read_only, make_read_only
 except ImportError as e:
@@ -314,7 +315,9 @@ class SegmentThermalBridgesRemovedError(Exception):
         "assigned to HB Rooms. Read one HB Room's runs with room.properties.ph.thermal_bridges, a group's "
         "with ThermalBridgeCollection.for_rooms(rooms), or a whole Model's with "
         "model.properties.ph.thermal_bridges. Add runs with "
-        "ph.thermal_bridges = ph.thermal_bridges.with_added(runs)."
+        "ph.thermal_bridges = ph.thermal_bridges.with_added(runs).\n"
+        "If this appeared during an export, nothing was exported because the installed PHX is older than 2.0. "
+        "Update it:\n" + HOW_TO_UPDATE
     )
 
     def __init__(self):

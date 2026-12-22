@@ -169,3 +169,12 @@ def test_read_only_containers_pickle_as_plain_ones():
 def test_make_read_only_needs_a_message():
     with pytest.raises(ValueError, match="message"):
         make_read_only(_Thing(), "")
+
+
+def test_numbering_a_read_only_object_says_to_update_PHX():
+    """PHX 1.x numbers the Honeybee-PH objects it exports, so this is what its users see with Honeybee-PH 2."""
+    thing = make_read_only(_Thing(), "edit a copy")
+    with pytest.raises(ReadOnlyError, match="Update PHX"):
+        thing.id_num = 1
+    with pytest.raises(ReadOnlyError, match="edit a copy"):
+        thing.value = 1
