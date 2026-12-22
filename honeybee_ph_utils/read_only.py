@@ -24,6 +24,11 @@ try:
 except ImportError as e:
     raise ImportError("\nFailed to import ladybug_geometry:\n\t{}".format(e))
 
+try:
+    from honeybee_ph_utils.format_version import HOW_TO_UPDATE
+except ImportError as e:
+    raise ImportError("\nFailed to import honeybee_ph_utils:\n\t{}".format(e))
+
 # -- Ladybug geometry never changes after it is made (every transform returns a new
 # -- object), so a read-only object can hold it as it is.
 _SCALARS = _SCALARS + (Point3D, Vector3D, LineSegment3D, Polyline3D)
@@ -42,6 +47,18 @@ def _reason(obj):
     return None
 
 
+def _refusal(obj, name):
+    # type: (Any, str) -> str
+    """Return the message for a refused write to one attribute of a read-only object."""
+    reason = _reason(obj)
+    if name == "id_num":  # -- PHX 1.x numbers what it exports, so this is where its users learn to update it.
+        reason += (
+            "\nIf this appeared during an export, nothing was exported because the installed PHX is older than 2.0 "
+            "and cannot read Honeybee-PH 2. Update it:\n" + HOW_TO_UPDATE
+        )
+    return reason
+
+
 class ReadOnlyError(AttributeError):
     """Raised on any attempt to change a read-only object, list or dict."""
 
@@ -57,7 +74,7 @@ class Freezable(object):
 
     def __setattr__(self, name, value):
         if id(self) in _READ_ONLY and _reason(self) is not None:
-            raise ReadOnlyError(_reason(self))
+            raise ReadOnlyError(_refusal(self, name))
         object.__setattr__(self, name, value)
 
     def __delattr__(self, name):

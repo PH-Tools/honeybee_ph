@@ -23,6 +23,13 @@ except ImportError:
 
 FORMAT_VERSION = 2
 
+# -- Shared by every message that ends in "your packages do not match".
+HOW_TO_UPDATE = (
+    "  - Rhino / Grasshopper: download and run the latest hbph_installer.ghx from "
+    "https://github.com/PH-Tools/honeybee_grasshopper_ph/releases/latest and restart Rhino.\n"
+    "  - Python: pip install --upgrade honeybee-ph PHX"
+)
+
 try:
     _INTEGERS = (int, long)  # type: ignore # noqa: F821
 except NameError:
@@ -43,9 +50,7 @@ def read_format_version(properties_dict):
             "This HB Model was saved by a newer version of Honeybee-PH, in file format {}. The version "
             "installed here reads formats 1 to {}, so nothing was loaded. The file is not damaged.\n"
             "To open it, update Honeybee-PH and PHX, then load the file again:\n"
-            "  - Rhino / Grasshopper: download and run the latest hbph_installer.ghx from "
-            "https://github.com/PH-Tools/honeybee_grasshopper_ph/releases/latest and restart Rhino.\n"
-            "  - Python: pip install --upgrade honeybee-ph PHX".format(version, FORMAT_VERSION)
+            "{}".format(version, FORMAT_VERSION, HOW_TO_UPDATE)
         )
     raise ValueError(
         "This HB Model has an invalid Honeybee-PH 'format_version': {!r}. Export the HB Model again.".format(version)
