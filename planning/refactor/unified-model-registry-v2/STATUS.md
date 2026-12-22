@@ -64,8 +64,8 @@ Decided by Ed, 2026-12-22. A WUFI-Passive or METr case (PHX Variant) is sometime
 
 - The integrity checks stay: two different definitions under one identifier, a pipe listed by two systems in one Variant, repeated HB Room identifiers and dangling links.
 - One warning per conversion names the items several cases count in full (PHX `_items_in_several_variants.py`, one module and one call). Proposed by Claude; Ed has not commented on it. Heaters, heat pumps and ductless ventilation are not named, since each case applies them to its own load or Spaces.
-- Each case equals the same case converted alone, apart from shading by the other segments. Occupants stated in one case no longer empty another that shares its dwelling.
-- Open: the other versions shade each case ([PHX #312](https://github.com/PH-Tools/PHX/issues/312), also in v1).
+- Each case equals the same case converted alone. Occupants stated in one case no longer empty another that shares its dwelling.
+- **No shading between segments unless asked** (Ed, 2026-12-22). The foundation libraries make no assumption about how a model is configured, and interface tools such as PH-Composer decide what shades what. PHX makes the shading only with `shade_between_segments`, off by default ([PHX #312](https://github.com/PH-Tools/PHX/issues/312)). It is an option in the Python API, both converters and Write WUFI XML Settings. The HB Model's orphaned shades still reach every case. Merged: HB `4a3895f` ([#232](https://github.com/PH-Tools/honeybee_ph/pull/232)), PHX `9e70384` ([PHX #317](https://github.com/PH-Tools/PHX/pull/317)), GH `f907d60` ([GH #142](https://github.com/PH-Tools/honeybee_grasshopper_ph/pull/142)). PH-Composer must turn it on when it moves to 2.0 ([ph-composer-skp #940](https://github.com/ph-composer/ph-composer-skp/issues/940)).
 - Merged into the integration branch: HB `37e5476` ([#229](https://github.com/PH-Tools/honeybee_ph/pull/229)), PHX `26cb69d` ([PHX #309](https://github.com/PH-Tools/PHX/pull/309)), GH `8f044c4` ([GH #140](https://github.com/PH-Tools/honeybee_grasshopper_ph/pull/140)). `test_versions_of_one_building.py` holds the evidence.
 
 ## Issue map
