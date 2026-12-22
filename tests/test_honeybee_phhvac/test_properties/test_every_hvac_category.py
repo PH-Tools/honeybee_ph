@@ -96,7 +96,7 @@ def test_there_are_seven_categories_and_none_is_left_embedded(three_rooms):
 
     data = _json(three_rooms)
     model_hvac = data["properties"]["ph_hvac"]
-    assert {k for k in model_hvac if k not in ("type", "registry_version")} == REGISTRIES
+    assert {k for k in model_hvac if k not in ("type", "format_version")} == REGISTRIES
     for i, room_data in enumerate(data["rooms"]):
         room_hvac = room_data["properties"]["ph_hvac"]
         links = {c.link_key for c in SHARED_SYSTEM_CATEGORIES}
@@ -120,6 +120,20 @@ def test_every_shared_system_reloads_as_one_shared_object_with_the_same_values(t
         if category.registry_key in COVERAGE:
             assert [s.percent_coverage for s in a + b] == [COVERAGE[category.registry_key]] * 2
     assert _json(loaded) == data
+
+
+@pytest.mark.parametrize("category", SHARED_SYSTEM_CATEGORIES, ids=lambda c: c.registry_key)
+def test_a_v2_file_with_one_category_still_embedded_is_refused(three_rooms, category):
+    data = _json(three_rooms)
+    (definition,) = data["properties"]["ph_hvac"].pop(category.registry_key)
+    for i, room_data in enumerate(data["rooms"]):
+        room_hvac = room_data["properties"]["ph_hvac"]
+        del room_hvac[category.link_key]
+        held = [definition] if i < 2 else []
+        room_hvac[category.inline_key] = held if category.many else (held or [None])[0]
+
+    with pytest.raises(Exception, match="must link to its {}".format(category.kind)):
+        Model.from_dict(data)
 
 
 def test_a_standalone_hb_room_stays_complete(three_rooms):
@@ -197,8 +211,10 @@ def test_all_ten_categories_are_written_once_and_reload_shared(ten_categories):
     _check_ten(ten_categories)
     data = _json(ten_categories)
     ph = data["properties"]["ph"]
-    written = {k: len(ph[k]) for k in ("bldg_segments", "thermal_bridges", "thermal_bridge_collections", "foundations")}
-    assert written == {"bldg_segments": 1, "thermal_bridges": 2, "thermal_bridge_collections": 2, "foundations": 1}
+    written = {
+        k: len(ph[k]) for k in ("building_segments", "thermal_bridges", "thermal_bridge_collections", "foundations")
+    }
+    assert written == {"building_segments": 1, "thermal_bridges": 2, "thermal_bridge_collections": 2, "foundations": 1}
     assert {k: len(data["properties"]["ph_hvac"][k]) for k in REGISTRIES} == dict.fromkeys(REGISTRIES, 1)
 
     loaded = Model.from_dict(copy.deepcopy(data))

@@ -84,10 +84,10 @@ creates new ones.
 
 ## HBJSON
 
-The HB Model writes each Building Segment once, in `bldg_segments`, and each abridged HB
+The HB Model writes each Building Segment once, in `building_segments`, and each abridged HB
 Room links to it with `ph_bldg_segment_id`. Loading shares one read-only segment among the
 linked HB Rooms. A link to a segment the file does not define is refused: the program that
-wrote the file lost it. In a file with `registry_version: 2` every HB Room must link to a
+wrote the file lost it. In a file with `format_version: 2` every HB Room must link to a
 segment, every segment must be used, and no segment may be written twice. An older file may
 repeat an equal segment, and an HB Room without a link keeps its own default segment. A
 standalone HB Room embeds its segment in `ph_bldg_segment`.

@@ -343,18 +343,6 @@ def test_v1_conflicting_copies_under_one_identifier_are_refused():
         Model.from_dict(data)
 
 
-def test_a_registry_2_file_written_before_supportive_devices_moved_still_reads():
-    data, pump, _ = _v2_data()
-    definitions = dict((d["identifier"], d) for d in _hvac(data).pop("supportive_devices"))
-    for i in range(3):
-        rm_hvac = _room_hvac(data, i)
-        rm_hvac["supportive_devices"] = [copy.deepcopy(definitions[k]) for k in rm_hvac.pop("supportive_device_ids")]
-
-    rooms = Model.from_dict(data).rooms
-    assert _held(rooms[0])[0].identifier == pump.identifier
-    assert any(d is _held(rooms[0])[0] for d in _held(rooms[1]))
-
-
 # -----------------------------------------------------------------------------
 # -- Review round 1
 

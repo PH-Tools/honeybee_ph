@@ -63,7 +63,7 @@ get identifiers derived from the prefix, the same for every HB Room copied
 together. A blank prefix keeps the installation.
 
 **HBJSON.** A Model writes each system once, in full, in
-`ph_hvac.hot_water_systems` (`registry_version: 2`), and each HB Room links to
+`ph_hvac.hot_water_systems` (`format_version: 2`), and each HB Room links to
 it by `hot_water_system_id` (`null` for none). A standalone HB Room embeds its
 system. Both system type names, `PhHvacHotWaterSystemPh` and
 `PhHvacHotWaterSystemAbridged`, still read. The reader loads v1 files, where

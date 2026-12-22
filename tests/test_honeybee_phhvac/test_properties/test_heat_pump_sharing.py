@@ -356,17 +356,9 @@ def test_a_standalone_hb_room_embeds_its_heat_pumps_and_refuses_a_detached_link(
         RoomPhHvacProperties.from_dict(hvac_dict, None)
 
 
-@pytest.mark.parametrize("migrated", [True, False], ids=["v1", "registry 2 before heat pumps moved"])
-def test_embedded_copies_load_as_one_shared_heat_pump(migrated):
+def test_v1_embedded_copies_load_as_one_shared_heat_pump():
     data, annual, _ = _v2_data()
-    if migrated:
-        data = as_v1(data)
-    else:
-        definitions = dict((d["identifier"], d) for d in _hvac(data).pop("heat_pump_systems"))
-        for i in range(3):
-            rm_hvac = _room_hvac(data, i)
-            ids = rm_hvac.pop("heat_pump_system_ids")
-            rm_hvac["heat_pump_systems"] = [copy.deepcopy(definitions[k]) for k in ids]
+    data = as_v1(data)
 
     model = Model.from_dict(data)
     assert _held(model.rooms[0])[0].to_dict() == annual.to_dict()

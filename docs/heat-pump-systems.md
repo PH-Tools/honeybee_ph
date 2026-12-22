@@ -65,7 +65,7 @@ one, keeps the system. Systems hold no geometry, so transforms and units
 conversion leave them as they are.
 
 **HBJSON.** A Model writes each system once, in full, in
-`ph_hvac.heat_pump_systems` (`registry_version: 2`), and each HB Room lists the
+`ph_hvac.heat_pump_systems` (`format_version: 2`), and each HB Room lists the
 systems serving it by `heat_pump_system_ids` (`[]` for none). A standalone HB
 Room embeds its systems. The reader loads v1 files, where every HB Room embeds
 full copies: equal copies become one shared system and different copies under
