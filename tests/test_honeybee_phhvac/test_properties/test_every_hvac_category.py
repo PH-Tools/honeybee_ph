@@ -122,6 +122,20 @@ def test_every_shared_system_reloads_as_one_shared_object_with_the_same_values(t
     assert _json(loaded) == data
 
 
+@pytest.mark.parametrize("category", SHARED_SYSTEM_CATEGORIES, ids=lambda c: c.registry_key)
+def test_a_v2_file_with_one_category_still_embedded_is_refused(three_rooms, category):
+    data = _json(three_rooms)
+    (definition,) = data["properties"]["ph_hvac"].pop(category.registry_key)
+    for i, room_data in enumerate(data["rooms"]):
+        room_hvac = room_data["properties"]["ph_hvac"]
+        del room_hvac[category.link_key]
+        held = [definition] if i < 2 else []
+        room_hvac[category.inline_key] = held if category.many else (held or [None])[0]
+
+    with pytest.raises(Exception, match="must link to its {}".format(category.kind)):
+        Model.from_dict(data)
+
+
 def test_a_standalone_hb_room_stays_complete(three_rooms):
     room = three_rooms.rooms[0]
     loaded = Room.from_dict(json.loads(json.dumps(room.to_dict())))

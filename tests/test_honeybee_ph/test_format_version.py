@@ -1,13 +1,16 @@
 """The HB Model's file format: what v2 writes, and how it refuses a file from a later format."""
 
 import copy
+import importlib
 import json
 
 import pytest
 from honeybee.model import Model
+from honeybee.properties import ModelProperties
 from honeybee.room import Room
 from honeybee_energy.lib.programtypes import office_program
 
+from honeybee_ph import _extend_honeybee_ph
 from honeybee_ph.properties.model import ModelPhProperties
 from honeybee_ph_utils.format_version import FORMAT_VERSION, check_model_format_version
 
@@ -82,3 +85,11 @@ def test_v2_segments_without_a_version_are_refused():
 @pytest.mark.parametrize("properties", [None, {}, {"ph": None}, {"energy": {}}])
 def test_a_model_without_ph_data_passes(properties):
     check_model_format_version({"properties": properties})
+
+
+def test_models_still_load_after_the_extension_module_is_reloaded(monkeypatch):
+    for name in ("apply_properties_from_dict", "ph", "_ph"):  # -- Put back what the reload replaces
+        monkeypatch.setattr(ModelProperties, name, getattr(ModelProperties, name))
+    importlib.reload(_extend_honeybee_ph)
+
+    assert len(Model.from_dict(_data()).rooms) == 1
