@@ -90,22 +90,24 @@ Command-line converters, the ten-category model, each pair in its own environmen
 
 **Changes users will see,** for the migration guide: Thermal Bridge quantities now reach WUFI and METr (PHX #302). A cooling coverage typed in Create Space Conditioning System is applied. WUFI files with 200 kW or more of cooling no longer gain a dehumidification setting (PHX #235). A warning appears when heaters and heat pumps together cover more than 100% of a load. In-place edits of shared objects raise `ReadOnlyError`. An item on HB Rooms of two certified Building Segments counts in full in both cases, as in v1, and PHX now names such items in one warning. When cases share a dwelling and only one states its number of people, the others now keep the occupants derived from their HB People loads (v1 exported them with none). **Building Segments no longer shade each other by default.** PHX 1.61.31 (2026-12-20) to the last 1.x added every other segment, certified or not, to each case as shading. A model with several segments that relied on it now exports without it, so its solar gains rise. To keep it, set `_shade_between_segments` in Write WUFI XML Settings, or `shade_between_segments=True` in Python (PHX #312). The HB Model's orphaned shades are unchanged. Several cooling heat pumps, and merged range hoods or dryers, export different numbers (next table).
 
-### Exported numbers that change with PHX #308
+### Exported numbers that change with PHX #308 and #316
 
-Measured on the integration branch before and after [PHX #308](https://github.com/PH-Tools/PHX/pull/308) (2026-12-22). The old numbers are the released behavior too. A model with one cooling heat pump, or with exhaust merging off, is unchanged.
+Measured on the integration branch before and after [PHX #308](https://github.com/PH-Tools/PHX/pull/308) (2026-12-22). The hood and dryer rows also include [PHX #316](https://github.com/PH-Tools/PHX/pull/316). The old numbers are the released behavior too. A model with one cooling heat pump, and at most one hood and one dryer object, is unchanged.
 
 | Model | Before | After, the same in WUFI and METr | Issue |
 |---|---|---|---|
 | Recirculation 5 kW at COP 3, 500 m³/h, and 8 kW at COP 4, 800 m³/h, each covering 50% of cooling | WUFI 6.5 kW, COP 3.5, 650 m³/h. METr 8 kW, COP 4, 800 m³/h | 13 kW, COP 3.43, 1,300 m³/h | [#299](https://github.com/PH-Tools/PHX/issues/299) |
 | Recirculation 5 kW at COP 3, and a panel at COP 5, 50% each | WUFI 7.5 kW, COP 3.5, panel COP 4.5. METr 5 kW, COP 3, panel COP 5 | 5 kW, COP 3, panel COP 5 | #299 |
 | Four heat pumps of 100 kW, 25% each | WUFI three systems of 66.7 kW, 200 kW in all. METr 100 kW | WUFI three systems of 133.3 kW, 400 kW in all. METr 400 kW | #299 |
+| Two range hoods, 100 and 200 m³/h, **default settings** | Two lines, 100 and 200 m³/h | One line of 150 m³/h | [#224](https://github.com/PH-Tools/PHX/issues/224) |
+| Three range hoods of 100 m³/h, **default settings** | Three lines of 100 m³/h | One line of 100 m³/h | #224 |
 | Two range hoods, 100 and 200 m³/h, exhaust merging on | One line of 300 m³/h | One line of 150 m³/h | [#224](https://github.com/PH-Tools/PHX/issues/224) |
 | Three range hoods of 100 m³/h, exhaust merging on | One line of 300 m³/h | One line of 100 m³/h | #224 |
 
 - **Cooling rule.** Per cooling mode, over the heat pumps that use it: capacity and airflow add up, the coil temperature is the lowest, and the COP is the one that uses the same electricity as the separate units, 1 / Σ(share / COP). A unit's share is its cooling coverage over the total, so enter real coverages: units all left at 100% count equally, whatever their size (PHX already warns above 100%).
-- **Hood and dryer rule.** One line per type at the average flow of one unit, weighted by quantity (Phius 2024 §1.4.4.10, Phius 2021 §6.7.4). User-defined exhaust still writes the total flow.
+- **Hood and dryer rule (Ed, 2026-12-22: follow Phius).** WUFI and METr always get at most one range hood line and one dryer line, at the average flow of one unit, weighted by quantity (Phius 2024 §1.4.4.10, Phius 2021 §6.7.4). Each line already stands for the building's whole annual cooking or dryer use, so a second line counted it again. **Models with several hood or dryer objects will show less exhaust than before.**
+- **The exhaust merge option** now only decides whether user-defined devices share one line. Phius sums their flow by kind (bathroom, trash) with an explicit run time, so one line or several give the same exhaust volume. The help text of the Grasshopper component Write WUFI XML Settings still describes the old meaning; update it with the next User Object export.
 - **WUFI files of 200 kW or more of recirculation cooling** are still split into systems under 200 kW, now sized per system. Supply-air cooling is not split ([#310](https://github.com/PH-Tools/PHX/issues/310), older).
-- **Still open, Ed to decide:** with exhaust merging off, the default, several hood or dryer objects still write one line each, while Phius asks for one line per type.
 - **Importing a WUFI file** with several cooling heat pumps in one system now divides the system's capacity and airflow between them. Before, each got the whole amount.
 - **For scripts.** A repeated import no longer doubles PV ([#266](https://github.com/PH-Tools/PHX/issues/266)). `merge_all_devices` raises a `ValueError` when two device types share an identifier ([#267](https://github.com/PH-Tools/PHX/issues/267)), and a merge that fails leaves the collection as it was ([#259](https://github.com/PH-Tools/PHX/issues/259)). Adding two sets of cooling parameters with `+` sums capacity instead of averaging it.
 
@@ -155,7 +157,7 @@ Yanking is reversible and does not free the version number. Files already saved 
 What only Ed, or someone at the program, can confirm. Use the candidate installer on a copy of a project.
 
 1. **METr:** open the candidate's export of a real project and compare it with the v1 export. Being done in its own thread, in the browser.
-2. **WUFI-Passive:** open the same project's XML. No import errors, and the same case count, zones, systems, Thermal Bridges and results as the v1 export, except for the [listed changes](#exported-numbers-that-change-with-phx-308).
+2. **WUFI-Passive:** open the same project's XML. No import errors, and the same case count, zones, systems, Thermal Bridges and results as the v1 export, except for the [listed changes](#exported-numbers-that-change-with-phx-308-and-316).
 3. **PHPP:** write the project to an open workbook. Compare Areas, Ground, Ventilation, DHW and PV with a v1 export.
 4. **Rhino on the Mac:** run the candidate installer in the normal Rhino, restart, open one real definition, recompute. No red components, no rewiring. Then run `hbph_installer_v1.ghx`, restart, and confirm v1 works again.
 5. **Windows:** the same as 4 in a real Rhino. The installer's code has been run on Windows, outside Rhino.
