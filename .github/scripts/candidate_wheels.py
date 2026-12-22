@@ -11,8 +11,9 @@ branch, else nothing: pip then uses PyPI. A checkout folder is built as it is.
 A candidate is never mistaken for a release: its version ends in '+candidate.<commit>'. Its major version
 is raised to CANDIDATE_MAJOR, because the release job writes the real version only after the merge.
 
-In a GitHub Actions run the folder is given to every later pip call as PIP_FIND_LINKS. The same file is
-kept in all three repositories. Standard library only.
+In a GitHub Actions run every later pip call finds the wheels (PIP_FIND_LINKS) and must use them
+(PIP_CONSTRAINT), even when PyPI has a newer release. The same file is kept in all three repositories.
+Standard library only.
 """
 
 import os
@@ -75,9 +76,15 @@ def main(output: Path, sources: list[str]) -> None:
         with tempfile.TemporaryDirectory() as folder:
             _git("clone", "--quiet", "--depth", "1", "--branch", branch, url, folder)
             _build(Path(folder), output)
-    if any(output.glob("*.whl")) and "GITHUB_ENV" in os.environ:
+    wheels = sorted(output.glob("*.whl"))
+    if not wheels:
+        return
+    constraints = output / "constraints.txt"
+    constraints.write_text("".join("{}=={}\n".format(*w.name.split("-")[:2]) for w in wheels), encoding="utf-8")
+    print(constraints.read_text(encoding="utf-8"))
+    if "GITHUB_ENV" in os.environ:
         with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as env:
-            env.write(f"PIP_FIND_LINKS={output}\n")
+            env.write(f"PIP_FIND_LINKS={output}\nPIP_CONSTRAINT={constraints}\n")
 
 
 if __name__ == "__main__":

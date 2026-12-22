@@ -174,7 +174,7 @@ def test_make_read_only_needs_a_message():
 def test_numbering_a_read_only_object_says_to_update_PHX():
     """PHX 1.x numbers the Honeybee-PH objects it exports, so this is what its users see with Honeybee-PH 2."""
     thing = make_read_only(_Thing(), "edit a copy")
-    with pytest.raises(ReadOnlyError, match="Update PHX"):
+    with pytest.raises(ReadOnlyError, match="edit a copy\nIf this appeared during an export.* PHX is older than 2.0"):
         thing.id_num = 1
-    with pytest.raises(ReadOnlyError, match="edit a copy"):
+    with pytest.raises(ReadOnlyError, match="edit a copy$"):
         thing.value = 1

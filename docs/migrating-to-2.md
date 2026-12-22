@@ -9,8 +9,9 @@ card_description: "What changes in Honeybee-PH, PHX and the Grasshopper componen
 Honeybee-PH, PHX and the Honeybee-PH Grasshopper components are released together as 2.0.0. Update all
 of them at once. A mixed set stops with a message that says what to update, and writes no export.
 
-- **Your version 1 files and Grasshopper definitions keep working.** Version 2 reads every version 1
-  HBJSON file. You do not need to resave it, replace components or rewire anything.
+- **Your version 1 files and Grasshopper definitions keep working.** You do not need to resave a file,
+  replace components or rewire anything. The exception is a file that holds two different objects under
+  one identifier: see [Files that no longer load](#files-that-no-longer-load).
 - **Files saved by version 2 need version 2.** Anyone you send one to has to update first.
 - **Some exported numbers change.** See [Exported numbers that change](#exported-numbers-that-change)
   before you compare a new export with an old one.
@@ -49,6 +50,14 @@ pip install --upgrade honeybee-ph PHX
 | `... is read-only ...` | A script changed an object that several HB Rooms share | See [For script authors](#for-script-authors) |
 | `... share the identifier ...` | Two different versions of one object met in one HB Model, often from an old copy held in a Data Dam | Recompute the held branch, or give the second object its own component |
 
+### Files that no longer load
+
+A version 1 file can hold several copies of one object. If two copies with the same identifier differ,
+for example a heater at 60% on one HB Room and at 40% on another, version 1 kept one of them without a
+message. Version 2 stops and names the object, both HB Rooms and the values that differ. Fix it in the
+Grasshopper definition or script that made the file: use one object for all the HB Rooms it serves, or a
+separate component for each installation, then save the file again.
+
 ### Two cases version 1 does not catch
 
 Version 1 stops on a complete HB Model saved by version 2. It cannot recognize these two, and opens
@@ -67,21 +76,24 @@ Share a complete HB Model when the other person may still be on version 1.
 - **One component makes one object.** A Ventilation System, PV array or heater given to forty HB Rooms
   is one installation, and it stays one when you move, copy or save the HB Rooms.
 - **A prefix makes new equipment.** Copy a building with a Honeybee prefix and the copy has its own
-  systems, devices and Thermal Bridges. Without a prefix it still refers to the original ones.
+  systems, devices and Thermal Bridges. Without a prefix it still refers to the original ones, so
+  move all the HB Rooms a system serves together. A copy that was moved without a prefix has the same ducts,
+  pipes or Thermal Bridges in a second place, and version 2 refuses to save it beside the original.
   Foundations are the exception: a prefix never makes a new one, so give each building its own
   HBPH - Create Foundation.
 - **Several certified Building Segments may use the same item.** WUFI-Passive and METr cases can be
   parts of one building or alternatives for the whole of it, and PHX cannot tell which. Each case counts
   the item in full, as in version 1. PHX now lists the shared items in one warning.
-- **Different objects under one identifier stop the export.** Version 1 kept one of them and dropped
-  the other without a message.
+- **Different objects under one identifier stop the save or export.** Version 1 kept one of them and
+  dropped the other without a message.
 - **Typed zeros are kept** in Create Foundation, Create Supportive Device, Create Space Conditioning
   System and the hot water heater and tank. Version 1 read some of them as blank.
 - **PHPP takes one Foundation.** An export with more than one now stops before it writes to the workbook.
 
 ## Exported numbers that change
 
-A model that uses none of these exports the same values as before.
+These are the changes found by comparing version 1 and version 2 exports of the same files. Apart from
+them the compared values are equal. Running ID numbers can differ.
 
 | When | Version 1 | Version 2 | Targets |
 |---|---|---|---|
@@ -90,9 +102,13 @@ A model that uses none of these exports the same values as before.
 | Several heat pumps cool the same case | WUFI: average capacity and COP. METr: the last heat pump only | Capacity and airflow added. One COP that uses the same electricity as the separate units | WUFI, METr |
 | A percentage is typed in `_percent_bldg_cooling_covered` on Create Space Conditioning System | Ignored, 100% exported | Exported | WUFI, METr |
 | Recirculation cooling is 200 kW or more | WUFI systems gained a dehumidification setting nobody entered | Setting left as entered | WUFI |
+| Several recirculation heat pumps have different minimum coil temperatures | The average | The lowest | WUFI, METr |
+| Recirculation cooling of 200 kW or more covers less than 100% of the load | The WUFI systems covered 100% together | They cover what you entered | WUFI |
 | Range hoods or dryers are merged | One line with the flows added | One line per type, at the average flow of one unit | WUFI, METr |
-| A hot water system is copied to several HB Rooms | Tap points could be counted once per copy | Counted once. Version 1 copies are joined when they share a pipe | WUFI, METr, PHPP |
-| A hot water tap count of 0 is entered | Read as blank, fixtures counted | 0 | WUFI, METr, PHPP |
+| A hot water system is copied to several HB Rooms | Tap points could be counted once per copy | Counted once | PHPP |
+| A hot water tap count of 0 is entered | Read as blank, fixtures counted | 0. WUFI and METr have no such count and still list the drawn fixtures | PHPP |
+| The average recirculation hours are not a whole number | Cut to the hour, 12.5 became 12 | Rounded, 13 | WUFI, METr, PHPP |
+| A heat pump has a rating temperature of 0 °C | Written as blank | 0 | METr |
 | Several cases share a dwelling and only one states its number of people | The others exported no occupants | They keep the occupants from their HB People loads | WUFI, METr |
 | A wood boiler uses its default fuel | Export stopped | Exports | WUFI, METr |
 
@@ -109,6 +125,9 @@ Examples for the cooling and exhaust rows:
   Every system starts at 100%, so two heaters left as they are give the warning.
 - **The range hood and dryer rule** follows the Phius Certification Guidebook. User-defined exhaust still
   writes the total flow.
+- **Hot water systems in version 1 files.** Version 1 gave each HB Room its own copy with its own
+  identifier. Copies that share a trunk or recirculation pipe and are otherwise equal load as one system.
+  If copies share a pipe but differ, the export stops and names them. Systems without pipes stay separate.
 - **Importing a WUFI file** with several cooling heat pumps in one system now divides the capacity and
   airflow between them. Version 1 gave each the whole amount.
 
@@ -149,7 +168,7 @@ for rm in rooms_in_the_group:
 - Applying an HB Room dictionary replaces the HB Room's devices. Version 1 added to them.
 - `segment.thermal_bridges` and `segment.add_new_thermal_bridge` raise an error through 2.x and are
   removed in 3.0.
-- **PHX:** `merge_all_devices` raises `ValueError` when two device types share an identifier, and a merge
+- **PHX:** adding the same HB Room to a PHX Variant twice no longer doubles its PV. `merge_all_devices` raises `ValueError` when two device types share an identifier, and a merge
   that fails leaves the collection as it was. Adding two sets of cooling parameters with `+` adds their
   capacity. PHX no longer writes ID numbers onto the Honeybee-PH mechanical systems it reads.
 

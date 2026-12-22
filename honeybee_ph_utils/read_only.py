@@ -50,12 +50,13 @@ def _reason(obj):
 def _refusal(obj, name):
     # type: (Any, str) -> str
     """Return the message for a refused write to one attribute of a read-only object."""
-    if name == "id_num":  # -- Only PHX 1.x writes this one, on any Model. Nothing is wrong with the Model.
-        return (
-            "This PHX is older than 2.0 and cannot export from Honeybee-PH 2. Nothing was exported.\n"
-            "Update PHX, then export again:\n" + HOW_TO_UPDATE
+    reason = _reason(obj)
+    if name == "id_num":  # -- PHX 1.x numbers what it exports, so this is where its users learn to update it.
+        reason += (
+            "\nIf this appeared during an export, nothing was exported because the installed PHX is older than 2.0 "
+            "and cannot read Honeybee-PH 2. Update it:\n" + HOW_TO_UPDATE
         )
-    return _reason(obj)
+    return reason
 
 
 class ReadOnlyError(AttributeError):
