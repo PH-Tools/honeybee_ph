@@ -37,12 +37,13 @@ def round_trip(model):
 
 
 def as_v1(model_dict):
-    """Rewrite a v2 Model dict the way Honeybee-PH 1.x stored it: runs on the segment, no registry."""
+    """Rewrite a v2 Model dict the way Honeybee-PH 1.x stored it: runs on the segment, no format version."""
     ph = model_dict["properties"]["ph"]
     foundations = {d["identifier"]: d for d in ph.pop("foundations")}
     definitions = {d["identifier"]: d for d in ph.pop("thermal_bridges")}
     collections = {c["identifier"]: c for c in ph.pop("thermal_bridge_collections")}
-    del ph["registry_version"]
+    del ph["format_version"]
+    ph["bldg_segments"] = ph.pop("building_segments")
     segments = {s["identifier"]: s for s in ph["bldg_segments"]}
     for rm in model_dict["rooms"]:
         rm_ph = rm["properties"]["ph"]
@@ -352,11 +353,11 @@ def test_model_writes_each_run_once_and_restores_sharing():
     for _ in range(2):
         ph = data["properties"]["ph"]
         refs = [room["properties"]["ph"]["thermal_bridge_collection_id"] for room in data["rooms"]]
-        assert ph["registry_version"] == 2
+        assert ph["format_version"] == 2
         assert len(set(refs)) == 2 and len(ph["thermal_bridge_collections"]) == 2
         assert [d["identifier"] for d in ph["thermal_bridges"]] == ["base", "edge", "extra"]
         assert json.dumps(data).count('"psi_value"') == 3
-        assert "thermal_bridges" not in ph["bldg_segments"][0]
+        assert "thermal_bridges" not in ph["building_segments"][0]
 
         model = Model.from_dict(data)
         a, b, c, d = [r.properties.ph.thermal_bridges for r in model.rooms]
@@ -367,10 +368,10 @@ def test_model_writes_each_run_once_and_restores_sharing():
         data = again
 
 
-def test_model_without_thermal_bridges_writes_empty_registry():
+def test_model_without_thermal_bridges_writes_empty_lists():
     ph = Model("Empty", [Room.from_box("R")]).to_dict()["properties"]["ph"]
 
-    assert ph["registry_version"] == 2
+    assert ph["format_version"] == 2
     assert ph["thermal_bridge_collections"] == [] and ph["thermal_bridges"] == []
 
 
@@ -414,7 +415,6 @@ def test_external_writer_may_use_any_collection_key():
         "inline_room_collection",
         "segment_runs",
         "keys_without_version",
-        "future_version",
     ],
 )
 def test_invalid_v2_model_fails(kind):
@@ -441,12 +441,11 @@ def test_invalid_v2_model_fails(kind):
     elif kind == "inline_room_collection":
         rooms[0]["thermal_bridge_collection"] = {}
     elif kind == "segment_runs":
-        ph["bldg_segments"][0]["thermal_bridges"] = {"x": bridge("x").to_dict()}
+        ph["building_segments"][0]["thermal_bridges"] = {"x": bridge("x").to_dict()}
     elif kind == "keys_without_version":
-        del ph["registry_version"]
-    else:
-        ph["registry_version"] = 3
-    with pytest.raises(Exception, match="Thermal Bridge|registry"):
+        del ph["format_version"]
+        ph["bldg_segments"] = ph.pop("building_segments")
+    with pytest.raises(Exception, match="Thermal Bridge"):
         Model.from_dict(data)
 
 
@@ -463,7 +462,7 @@ def test_v1_model_gives_each_room_its_segment_runs():
     collections = [r.properties.ph.thermal_bridges for r in restored.rooms]
     assert all(c is collections[0] for c in collections)
     assert set(collections[0]) == {"base", "edge", "extra"}
-    assert "thermal_bridges" not in restored.to_dict()["properties"]["ph"]["bldg_segments"][0]
+    assert "thermal_bridges" not in restored.to_dict()["properties"]["ph"]["building_segments"][0]
 
 
 def test_v1_segments_with_one_id_and_different_runs_conflict():
@@ -540,7 +539,7 @@ def test_v2_room_without_its_link_key_or_with_inline_segment_runs_fails():
 
     data = four_rooms().to_dict()
     rm_ph = data["rooms"][0]["properties"]["ph"]
-    rm_ph["ph_bldg_segment"] = dict(data["properties"]["ph"]["bldg_segments"][0], thermal_bridges={"x": {}})
+    rm_ph["ph_bldg_segment"] = dict(data["properties"]["ph"]["building_segments"][0], thermal_bridges={"x": {}})
     with pytest.raises(Exception, match="Only v1 files store them on segments"):
         Model.from_dict(data)
 

@@ -32,6 +32,11 @@ provides `_Base.set_base_attrs_from_dict` (for `honeybee_ph._base._Base`
 subclasses) and `base_attrs_from_dict` (for HVAC/equipment classes), along with
 the `_Base` attribute convention that `duplicate()` must preserve.
 
+A Model writes `format_version` (`honeybee_ph_utils/format_version.py`) in its `ph`
+and `ph_hvac` properties. Raise it only when released readers can no longer read a
+new file correctly, and keep the key where it is: it is how they recognize the file
+and tell the user to update. See `docs/file-format.md`.
+
 ## 3. The `_extend_*` / `properties` pattern
 
 

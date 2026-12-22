@@ -63,7 +63,7 @@ passed in afterwards does not change the collection.
 
 ## HBJSON
 
-A Model writes `registry_version: 2` in its `ph` properties, each run once in
+A Model writes `format_version: 2` in its `ph` properties, each run once in
 `thermal_bridges`, the distinct membership lists in
 `thermal_bridge_collections`, and `thermal_bridge_collection_id` on each HB
 Room. A standalone HB Room writes its collection inline as

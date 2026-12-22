@@ -96,7 +96,7 @@ def test_there_are_seven_categories_and_none_is_left_embedded(three_rooms):
 
     data = _json(three_rooms)
     model_hvac = data["properties"]["ph_hvac"]
-    assert {k for k in model_hvac if k not in ("type", "registry_version")} == REGISTRIES
+    assert {k for k in model_hvac if k not in ("type", "format_version")} == REGISTRIES
     for i, room_data in enumerate(data["rooms"]):
         room_hvac = room_data["properties"]["ph_hvac"]
         links = {c.link_key for c in SHARED_SYSTEM_CATEGORIES}
@@ -197,8 +197,10 @@ def test_all_ten_categories_are_written_once_and_reload_shared(ten_categories):
     _check_ten(ten_categories)
     data = _json(ten_categories)
     ph = data["properties"]["ph"]
-    written = {k: len(ph[k]) for k in ("bldg_segments", "thermal_bridges", "thermal_bridge_collections", "foundations")}
-    assert written == {"bldg_segments": 1, "thermal_bridges": 2, "thermal_bridge_collections": 2, "foundations": 1}
+    written = {
+        k: len(ph[k]) for k in ("building_segments", "thermal_bridges", "thermal_bridge_collections", "foundations")
+    }
+    assert written == {"building_segments": 1, "thermal_bridges": 2, "thermal_bridge_collections": 2, "foundations": 1}
     assert {k: len(data["properties"]["ph_hvac"][k]) for k in REGISTRIES} == dict.fromkeys(REGISTRIES, 1)
 
     loaded = Model.from_dict(copy.deepcopy(data))

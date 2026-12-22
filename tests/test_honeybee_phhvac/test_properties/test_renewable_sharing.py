@@ -437,25 +437,13 @@ def test_v1_conflicting_copies_under_one_identifier_are_refused():
 def test_v1_and_v2_markers_must_not_mix():
     data = as_v1(_v2_data()[0])
     _room_hvac(data, 0)["renewable_device_ids"] = []
-    with pytest.raises(Exception, match="links but no 'registry_version'"):
+    with pytest.raises(Exception, match="links but no 'format_version'"):
         Model.from_dict(data)
 
     data = as_v1(_v2_data()[0])
     _hvac(data)["renewable_devices"] = []
-    with pytest.raises(Exception, match="Model Renewable Energy Devices but no 'registry_version'"):
+    with pytest.raises(Exception, match="Model Renewable Energy Devices but no 'format_version'"):
         Model.from_dict(data)
-
-
-def test_a_registry_2_file_written_before_pv_moved_still_reads_embedded_arrays():
-    data, roof, _ = _v2_data()
-    definitions = dict((d["identifier"], d) for d in _hvac(data).pop("renewable_devices"))
-    for i in range(3):
-        rm_hvac = _room_hvac(data, i)
-        rm_hvac["renewable_devices"] = [copy.deepcopy(definitions[k]) for k in rm_hvac.pop("renewable_device_ids")]
-
-    rooms = Model.from_dict(data).rooms
-    assert _pv(rooms[0])[0].identifier == roof.identifier
-    assert any(d is _pv(rooms[0])[0] for d in _pv(rooms[1]))
 
 
 # -----------------------------------------------------------------------------

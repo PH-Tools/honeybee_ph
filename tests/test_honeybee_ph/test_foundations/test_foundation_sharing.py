@@ -1,4 +1,4 @@
-"""Foundations shared between HB Rooms: read-only ground interfaces, sparse links and the HBJSON registry."""
+"""Foundations shared between HB Rooms: read-only ground interfaces, sparse links and the HBJSON format."""
 
 import json
 
@@ -320,8 +320,9 @@ def _as_v1(data):
     """Rewrite a v2 Model dict the way Honeybee-PH 1.x stored Foundations: a full copy on each HB Room."""
     ph = data["properties"]["ph"]
     definitions = {d["identifier"]: d for d in ph.pop("foundations")}
-    for key in ("registry_version", "thermal_bridges", "thermal_bridge_collections"):
+    for key in ("format_version", "thermal_bridges", "thermal_bridge_collections"):
         ph.pop(key)
+    ph["bldg_segments"] = ph.pop("building_segments")
     for rm in data["rooms"]:
         rm_ph = rm["properties"]["ph"]
         rm_ph.pop("thermal_bridge_collection_id")
@@ -338,7 +339,7 @@ def test_v1_embedded_copies_load_as_one_shared_foundation_per_identifier():
     loaded = Model.from_dict(data)
     a, b, c = (rm.properties.ph.ph_foundations for rm in loaded.rooms)
     assert [f.identifier for f in a] == ["slab", "crawl"] and a[0] is b[0] and c == []
-    assert loaded.to_dict()["properties"]["ph"]["registry_version"] == 2
+    assert loaded.to_dict()["properties"]["ph"]["format_version"] == 2
 
     del data["rooms"][1]["properties"]["ph"]["ph_foundations"]  # -- Before v1.10.0
     assert Model.from_dict(data).rooms[1].properties.ph.ph_foundations == []
