@@ -467,7 +467,7 @@ def _v1_embedded_segment_dict(rm_dict):
     seg_dict = (rm_dict or {}).get("ph_bldg_segment")
     if not seg_dict:
         return None
-    return dict(seg_dict, identifier=seg_dict.get("identifier") or rm_dict.get("ph_bldg_segment_id"))
+    return dict(seg_dict, identifier=seg_dict.get("identifier") or rm_dict.get("ph_bldg_segment_id") or None)
 
 
 def _v1_embedded_bldg_segments(room_ph_dicts, bldg_segments):
@@ -487,7 +487,7 @@ def _v1_embedded_bldg_segments(room_ph_dicts, bldg_segments):
             room_segment_ids.append(link)
             continue
         embedded = new_read_only_bldg_segment(BldgSegment.from_dict(seg_dict))
-        if link is not None and link != embedded.identifier:
+        if link and link != embedded.identifier:
             raise ValueError(
                 "HB Room {} in the file links to Building Segment {!r} but embeds Building Segment {!r}.".format(
                     i, link, embedded.identifier
@@ -522,13 +522,13 @@ def _v1_room_thermal_bridges(ph_dict, room_ph_dicts):
     # -- Segment dicts can repeat (Model list and inline HB Rooms). Equal copies are fine.
     segment_dicts = list(_building_segment_dicts(ph_dict))
     room_keys = []  # type: List[Any]
-    for i, rm_dict in enumerate(room_ph_dicts):
+    for rm_dict in room_ph_dicts:
         seg_dict = _v1_embedded_segment_dict(rm_dict)
         if seg_dict is None:
             room_keys.append(rm_dict.get("ph_bldg_segment_id") if rm_dict else None)
             continue
-        # -- A segment without any identifier belongs to this HB Room only: key it by the HB Room's position.
-        seg_dict["identifier"] = i if seg_dict["identifier"] is None else seg_dict["identifier"]
+        # -- A segment without any identifier belongs to this HB Room only, so its key equals no other.
+        seg_dict["identifier"] = seg_dict["identifier"] or object()
         segment_dicts.append(seg_dict)
         room_keys.append(rm_dict.get("ph_bldg_segment_id") or seg_dict["identifier"])
     collections = {}  # type: Dict[str, ThermalBridgeCollection]

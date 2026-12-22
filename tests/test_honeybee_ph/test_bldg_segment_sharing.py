@@ -366,7 +366,7 @@ def test_v1_embedded_segments_without_identifiers_stay_with_their_own_rooms(iden
     data = _v1_with_embedded_segment(link=False)
     annex, tower = data["rooms"][2]["properties"]["ph"], data["rooms"][1]["properties"]["ph"]
     data["rooms"][0]["properties"]["ph"].pop("ph_bldg_segment_id")  # -- Neither a link nor an embedded segment
-    tower.pop("ph_bldg_segment_id")
+    tower["ph_bldg_segment_id"] = identifier
     tower["ph_bldg_segment"] = dict(annex["ph_bldg_segment"], name="Tower", identifier=identifier)
     annex["ph_bldg_segment"].update(identifier=identifier, thermal_bridges={"x": _thermal_bridge_dict()})
 
