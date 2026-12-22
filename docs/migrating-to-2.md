@@ -104,7 +104,8 @@ them the compared values are equal. Running ID numbers can differ.
 | Recirculation cooling is 200 kW or more | WUFI systems gained a dehumidification setting nobody entered | Setting left as entered | WUFI |
 | Several recirculation heat pumps have different minimum coil temperatures | The average | The lowest | WUFI, METr |
 | Recirculation cooling of 200 kW or more covers less than 100% of the load | The WUFI systems covered 100% together | They cover what you entered | WUFI |
-| Range hoods or dryers are merged | One line with the flows added | One line per type, at the average flow of one unit | WUFI, METr |
+| A zone has several range hoods or dryers | One line each, or with exhaust merging on, one line with the flows added | One range hood line and one dryer line, each at the average flow of one unit | WUFI, METr |
+| The HB Model has several Building Segments | Since PHX 1.61.31, each segment shaded the others | They do not, unless you turn on `shade_between_segments`. Solar gains rise | WUFI, METr |
 | A hot water system is copied to several HB Rooms | Tap points could be counted once per copy | Counted once | PHPP |
 | A hot water tap count of 0 is entered | Read as blank, fixtures counted | 0. WUFI and METr have no such count and still list the drawn fixtures | PHPP |
 | The average recirculation hours are not a whole number | Cut to the hour, 12.5 became 12 | Rounded, 13 | WUFI, METr, PHPP |
@@ -117,12 +118,15 @@ Examples for the cooling and exhaust rows:
 | Model | Version 1 | Version 2 |
 |---|---|---|
 | Recirculation 5 kW at COP 3 and 8 kW at COP 4, each covering 50% of cooling | WUFI 6.5 kW at COP 3.5. METr 8 kW at COP 4 | 13 kW at COP 3.43 in both |
-| Two range hoods of 100 and 200 m³/h, merging on | 300 m³/h | 150 m³/h |
+| Two range hoods of 100 and 200 m³/h, merging off (the default) | Two lines, 100 and 200 m³/h | One line, 150 m³/h |
+| The same with merging on | One line, 300 m³/h | One line, 150 m³/h |
 
 - **Enter real cooling coverages.** They weight the combined COP. Heat pumps all left at 100% count
   equally, whatever their size.
 - **PHX warns** when heaters and heat pumps together cover more than 100% of a heating or cooling load.
   Every system starts at 100%, so two heaters left as they are give the warning.
+- **Shading between Building Segments** is off because PHX cannot tell parts of one site from alternative
+  versions of one building. Turn it on when the segments are neighboring buildings or parts of one.
 - **The range hood and dryer rule** follows the Phius Certification Guidebook. User-defined exhaust still
   writes the total flow.
 - **Hot water systems in version 1 files.** Version 1 gave each HB Room its own copy with its own
