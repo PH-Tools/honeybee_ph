@@ -66,5 +66,4 @@ quantity on an exhaust record. A user-defined record therefore writes the total
 flow of all its units at the runtime of one; a hood or dryer record writes the
 flow of one unit, since the target takes their exhaust from its usage pattern.
 A quantity of 0 writes no record. A device serving HB Rooms in two certified
-segments is refused before anything is built, since each Variant would model
-the whole installation; HB Rooms outside certification may share it.
+segments is modeled in full in both Variants, with a warning.
