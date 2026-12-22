@@ -1,7 +1,7 @@
 # Shared collections and Model registries v2
 
 DATE: 2026-12-20
-STATUS: Scoped
+STATUS: Complete
 AUTHOR: Codex with Ed May
 ISSUE: [Honeybee-PH #75](https://github.com/PH-Tools/honeybee_ph/issues/75) (related HVAC scope)
 

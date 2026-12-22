@@ -1,11 +1,11 @@
 # Migration and coordinated 2.0 release
 
 DATE: 2026-12-20
-STATUS: Scoped
+STATUS: Complete
 AUTHOR: Codex with Ed May
 ISSUE: [Honeybee-PH #75](https://github.com/PH-Tools/honeybee_ph/issues/75) (related HVAC scope)
 
-**Phase 12 issue** · [#230](https://github.com/PH-Tools/honeybee_ph/issues/230), child of [#199](https://github.com/PH-Tools/honeybee_ph/issues/199), after [#227](https://github.com/PH-Tools/honeybee_ph/issues/227) and [#225](https://github.com/PH-Tools/honeybee_ph/issues/225). Preparation started 2026-12-22. **Ed gave the go on 2026-12-22, after the [manual checks](#manual-checks).**
+**Phase 12 issue** · [#230](https://github.com/PH-Tools/honeybee_ph/issues/230), child of [#199](https://github.com/PH-Tools/honeybee_ph/issues/199), after [#227](https://github.com/PH-Tools/honeybee_ph/issues/227) and [#225](https://github.com/PH-Tools/honeybee_ph/issues/225). Preparation started 2026-12-22. **Released on 2026-12-22** after the [manual checks](#manual-checks) and Ed's go: [record](#released-2026-12-22).
 
 Use [HB #73](https://github.com/PH-Tools/honeybee_ph/issues/73) and [HB #75](https://github.com/PH-Tools/honeybee_ph/issues/75) to explain why a valid-looking file can be incomplete. Verify [GH #118](https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/118) against saved scripts and [PHX #266](https://github.com/PH-Tools/PHX/issues/266) against the actual released converter before closing the rollout.
 
@@ -127,6 +127,22 @@ Measured on the integration branch before and after [PHX #308](https://github.co
 **Continuous integration.** `.github/scripts/candidate_wheels.py` builds unpublished siblings as `2.0.0+candidate.g<commit>`. PHX and Grasshopper use only PyPI on `main`, so neither can be released ahead of what it needs.
 
 **For users.** [Migration guide](https://github.com/PH-Tools/honeybee_ph/blob/refactor/shared-collections-v2/docs/migrating-to-2.md), `constraints-v1.txt` in Honeybee-PH, and `hbph_installer_v1.ghx`, which goes back to v1.46.0.
+
+### Released, 2026-12-22
+
+| Step | Pull request, reviewed head | Merged | Released | Checked |
+|---|---|---|---|---|
+| 1 · PHX 1.61.38 | [PHX #318](https://github.com/PH-Tools/PHX/pull/318), `fe36ea8` | `b3c34ce` | PyPI 1.61.38 | Clean install takes honeybee-ph 1.33.105 (`<2`) and converts a file |
+| 3 · Honeybee-PH | [HB #236](https://github.com/PH-Tools/honeybee_ph/pull/236), `331ce4f` | `95474c8` | PyPI 2.0.0 | Clean install loads a v1 and a v2 file |
+| 4 · PHX | [PHX #319](https://github.com/PH-Tools/PHX/pull/319), `acd34f4` | `67e247a` | PyPI 2.0.0 | Clean install takes honeybee-ph 2.0.0 and converts both files to WUFI, METr and PPP |
+| 5, 6 · Grasshopper | [GH #144](https://github.com/PH-Tools/honeybee_grasshopper_ph/pull/144), `de6e03e` | On `main` | [v2.0.0](https://github.com/PH-Tools/honeybee_grasshopper_ph/releases/tag/v2.0.0) | Resolved 2.0.0 for both packages |
+| 5, 6 · HBPH+ | [PR 14](https://github.com/PH-Tools/honeybee_grasshopper_ph_plus/pull/14), `c0b9759` | On `main` | [v2.0.0](https://github.com/PH-Tools/honeybee_grasshopper_ph_plus/releases/tag/v2.0.0) | 39 tests passed |
+| 7 · Schema | [PR 1](https://github.com/PH-Tools/honeybee-ph-schema/pull/1), `fac52f5` | On `master` | Not versioned | 44 tests passed. A file written by the released 2.0.0 validates |
+
+- **Released installers,** whole script outside Rhino on macOS: v1 to 2.0.0, back to v1 with `hbph_installer_v1.ghx`, and up again. Not run inside Rhino or on Windows after the release. The version tested on Windows differs only in version numbers.
+- **One PHX lint run failed** because one runner still saw the old PyPI index, a minute after Honeybee-PH was published. It passed on a rerun.
+- **The schema repository was not notified.** `notify-schema-repo.yml` runs when a release is published, but GitHub does not start workflows for releases made by another workflow's own token. Step 7 was wrong to rely on it. Nothing was missed: that run only rebuilds the schemas.
+- **Still open:** [GH #103](https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/103) (the installer checks versions, so a failed pip still passes when a new enough version was already there) and [HB #75](https://github.com/PH-Tools/honeybee_ph/issues/75) (done except its 100% test coverage criterion).
 
 ### Candidate, 2026-12-22
 

@@ -1,9 +1,11 @@
 # Three-repository execution tracker
 
 DATE: 2026-12-20
-STATUS: Scoped
+STATUS: Complete
 AUTHOR: Codex with Ed May
 ISSUE: [Honeybee-PH #75](https://github.com/PH-Tools/honeybee_ph/issues/75) (related HVAC scope)
+
+**Released as 2.0.0 on 2026-12-22.** The phases below are on `main` in all three repositories. The integration branches are deleted.
 
 **First action at kickoff.** Create the umbrella and the new phase 00 issue. Follow the [GitHub issue checklist and template](ISSUES.md) before beginning each phase. Link the parent, predecessor, related problem reports, plan and any companion issues in both directions. The phase issue column must contain a real URL before its row can start.
 
@@ -25,7 +27,7 @@ ISSUE: [Honeybee-PH #75](https://github.com/PH-Tools/honeybee_ph/issues/75) (rel
 | 10 | [Heat Pump Systems and cooling](phases/10-heat-pumps.md) | [#223](https://github.com/PH-Tools/honeybee_ph/issues/223) | Implemented on branch | `388c5c0` · 2148 passed | `445e098` · 372 passed | `68177f7` · 2180 passed, 11 skipped, 8 xfailed (PHX #266, #267, #259) | [Phase 10 record](phases/10-heat-pumps.md#phase-10-record); native replay passed |
 | 11 | [Integrated candidate](PLAN.md#11-complete-model-acceptance) | [#225](https://github.com/PH-Tools/honeybee_ph/issues/225) | Implemented on branch | `8836554` · 2153 passed | `6cd30a7` · 372 passed | `01b6ad9` · 2214 passed, 11 skipped, 8 xfailed (PHX #266, #267, #259) | [Phase 11 record](PLAN.md#phase-11-record); every native replay passed |
 | 11b | [File format](PLAN.md#file-format-record) | [#227](https://github.com/PH-Tools/honeybee_ph/issues/227) | Implemented on branch | `ddc07a4` · 2168 passed | `8843778` · 372 passed | `764aa2a` · 2214 passed, 11 skipped, 8 xfailed (PHX #266, #267, #259) | [File format record](PLAN.md#file-format-record); two native replays passed |
-| 12 | [Coordinated release](RELEASE.md) | [#230](https://github.com/PH-Tools/honeybee_ph/issues/230) | Release approved by Ed and in progress | — | — | — | [Preparation and runbook](RELEASE.md#release-preparation-phase-12), [manual checks](RELEASE.md#manual-checks) |
+| 12 | [Coordinated release](RELEASE.md) | [#230](https://github.com/PH-Tools/honeybee_ph/issues/230) | **Released 2026-12-22** | 2.0.0 | 2.0.0 | 1.61.38, 2.0.0 | [Release record](RELEASE.md#released-2026-12-22), [manual checks](RELEASE.md#manual-checks) |
 
 ### Working agreements
 
@@ -44,8 +46,8 @@ For each phase replace `To file` with the new issue link. Record the next issue 
 | Working set | Honeybee-PH | Grasshopper | PHX |
 |---|---|---|---|
 | Integration base and branch | `af8e650` → `refactor/shared-collections-v2` | `5b35bb9` → `refactor/shared-collections-v2` | `3d22a10` → `refactor/shared-collections-v2` |
-| Final PR and reviewed commit | Pending | Pending | Pending |
-| Released artifact and check | Pending | Pending | Pending |
+| Final PR and reviewed commit | [#236](https://github.com/PH-Tools/honeybee_ph/pull/236) `331ce4f` | [#144](https://github.com/PH-Tools/honeybee_grasshopper_ph/pull/144) `de6e03e` | [#319](https://github.com/PH-Tools/PHX/pull/319) `acd34f4` |
+| Released artifact and check | PyPI 2.0.0 | v2.0.0 | PyPI 2.0.0. [Checks](RELEASE.md#released-2026-12-22) |
 
 ## Decision ledger
 
