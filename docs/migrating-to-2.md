@@ -44,7 +44,7 @@ pip install --upgrade honeybee-ph PHX
 | Message | Meaning | What to do |
 |---|---|---|
 | `Failed to apply ph properties to the Model: 'bldg_segments'` | Version 1 opened a file saved by version 2. The file is not damaged. | Update to version 2 |
-| `This PHX is older than 2.0 and cannot export from Honeybee-PH 2` | Honeybee-PH was updated and PHX was not | Update both packages |
+| `... the installed PHX is older than 2.0 ...` | Honeybee-PH was updated and PHX was not | Update both packages |
 | `This PHX needs honeybee-ph 2.x` | PHX was updated and Honeybee-PH was not | Update both packages |
 | `This HB Model was saved by a newer version of Honeybee-PH, in file format 3` | A later version saved the file | Update both packages |
 | `... is read-only ...` | A script changed an object that several HB Rooms share | See [For script authors](#for-script-authors) |
@@ -54,7 +54,8 @@ pip install --upgrade honeybee-ph PHX
 
 A version 1 file can hold several copies of one object. If two copies with the same identifier differ,
 for example a heater at 60% on one HB Room and at 40% on another, version 1 kept one of them without a
-message. Version 2 stops and names the object, both HB Rooms and the values that differ. Fix it in the
+message. Version 2 stops and names the object, the HB Rooms by their position in the file, counted from 0,
+and the fields that differ. Fix it in the
 Grasshopper definition or script that made the file: use one object for all the HB Rooms it serves, or a
 separate component for each installation, then save the file again.
 
@@ -102,13 +103,13 @@ them the compared values are equal. Running ID numbers can differ.
 | Several heat pumps cool the same case | WUFI: average capacity and COP. METr: the last heat pump only | Capacity and airflow added. One COP that uses the same electricity as the separate units | WUFI, METr |
 | A percentage is typed in `_percent_bldg_cooling_covered` on Create Space Conditioning System | Ignored, 100% exported | Exported | WUFI, METr |
 | Recirculation cooling is 200 kW or more | WUFI systems gained a dehumidification setting nobody entered | Setting left as entered | WUFI |
-| Several recirculation heat pumps have different minimum coil temperatures | The average | The lowest | WUFI, METr |
+| Several recirculation heat pumps have different minimum coil temperatures | WUFI: the average. METr: the last heat pump's | The lowest | WUFI, METr |
 | Recirculation cooling of 200 kW or more covers less than 100% of the load | The WUFI systems covered 100% together | They cover what you entered | WUFI |
 | A zone has several range hoods or dryers | One line each, or with exhaust merging on, one line with the flows added | One range hood line and one dryer line, each at the average flow of one unit | WUFI, METr |
-| The HB Model has several Building Segments | Since PHX 1.61.31, each segment shaded the others | They do not, unless you turn on `shade_between_segments`. Solar gains rise | WUFI, METr |
+| The HB Model has several Building Segments | Since PHX 1.61.31, each segment shaded the others | They do not, unless you turn on `_shade_between_segments` in Write WUFI XML Settings (`shade_between_segments` in PHX). Solar gains rise | WUFI, METr |
 | A hot water system is copied to several HB Rooms | Tap points could be counted once per copy | Counted once | PHPP |
 | A hot water tap count of 0 is entered | Read as blank, fixtures counted | 0. WUFI and METr have no such count and still list the drawn fixtures | PHPP |
-| The average recirculation hours are not a whole number | Cut to the hour, 12.5 became 12 | Rounded, 13 | WUFI, METr, PHPP |
+| The average recirculation hours are not a whole number | Cut to the hour, 12.5 became 12 | Rounded, 13 | WUFI, METr |
 | A heat pump has a rating temperature of 0 °C | Written as blank | 0 | METr |
 | Several cases share a dwelling and only one states its number of people | The others exported no occupants | They keep the occupants from their HB People loads | WUFI, METr |
 | A wood boiler uses its default fuel | Export stopped | Exports | WUFI, METr |
