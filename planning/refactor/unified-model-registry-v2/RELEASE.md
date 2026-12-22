@@ -5,7 +5,7 @@ STATUS: Scoped
 AUTHOR: Codex with Ed May
 ISSUE: [Honeybee-PH #75](https://github.com/PH-Tools/honeybee_ph/issues/75) (related HVAC scope)
 
-**Phase 12 issue** · [#230](https://github.com/PH-Tools/honeybee_ph/issues/230), child of [#199](https://github.com/PH-Tools/honeybee_ph/issues/199), after [#227](https://github.com/PH-Tools/honeybee_ph/issues/227) and [#225](https://github.com/PH-Tools/honeybee_ph/issues/225). Preparation started 2026-12-22. **The release is on hold until the [manual checks](#manual-checks) pass and Ed says go.**
+**Phase 12 issue** · [#230](https://github.com/PH-Tools/honeybee_ph/issues/230), child of [#199](https://github.com/PH-Tools/honeybee_ph/issues/199), after [#227](https://github.com/PH-Tools/honeybee_ph/issues/227) and [#225](https://github.com/PH-Tools/honeybee_ph/issues/225). Preparation started 2026-12-22. **Ed gave the go on 2026-12-22, after the [manual checks](#manual-checks).**
 
 Use [HB #73](https://github.com/PH-Tools/honeybee_ph/issues/73) and [HB #75](https://github.com/PH-Tools/honeybee_ph/issues/75) to explain why a valid-looking file can be incomplete. Verify [GH #118](https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/118) against saved scripts and [PHX #266](https://github.com/PH-Tools/PHX/issues/266) against the actual released converter before closing the rollout.
 
@@ -149,6 +149,8 @@ A change to any of them needs the affected checks again.
 
 Do not start without Ed's go. Record the merged commit and the published version at each step.
 
+**Decided by Ed, 2026-12-22:** the open PHX pull requests from outside contributors wait until after 2.0.
+
 Before step 1, settle the open PHX pull requests to `main` ([#305](https://github.com/PH-Tools/PHX/pull/305), [#306](https://github.com/PH-Tools/PHX/pull/306), [#314](https://github.com/PH-Tools/PHX/pull/314), [#315](https://github.com/PH-Tools/PHX/pull/315)). Each merge publishes a 1.61 patch, and they change code that v2 also changed. Bring what is still needed into the integration branch, or merge them after 2.0. If one ships first, step 1 takes the next number and `constraints-v1.txt` and `hbph_installer_v1.ghx` take its version.
 
 1. **PHX 1.61.38,** on its own, a few minutes before the rest: `honeybee-ph>=1.33.102,<2` on `main`. Then pip never pairs the old PHX with Honeybee-PH 2 in a new environment, during the gap or later. Recommended. Without it a new `pip install PHX` between steps 3 and 4 gets a pair that stops with an update message. It cannot help an environment that already has an older PHX.
@@ -173,14 +175,14 @@ Yanking is reversible and does not free the version number. Files already saved 
 
 ### Manual checks
 
-**Results, 2026-12-22.** The release still waits for Ed's go.
+**Results, 2026-12-22.** Ed approved the release on 2026-12-22, PHX 1.61.38 first.
 
 | Check | Result |
 |---|---|
 | 1 · METr | Passed on a real project: the v2 export matches the v1 export. The one difference added to the migration guide is a Foundation left without a name, `None` in v1 and `_unnamed_foundation_` plus an ID in v2 ([#235](https://github.com/PH-Tools/honeybee_ph/pull/235)) |
 | 2 · WUFI-Passive | Not run. Ed accepts the METr result in its place: the WUFI file takes several hours to open |
-| 3 · PHPP | Open |
-| 4 · Rhino on the Mac | Candidate installer worked in the normal Rhino. A definition last saved with v1.44.2 recomputed with no new messages. Going back to v1 is still to do |
+| 3 · PHPP | Passed. Only the planned change to the tap count |
+| 4 · Rhino on the Mac | Candidate installer worked in the normal Rhino. A definition last saved with v1.44.2 recomputed with no new messages. Ed then ran the return to v1, and v1 works |
 | 5 · Windows | Not run |
 
 What only Ed, or someone at the program, can confirm. The test kit is a local folder with the candidate packages, an installer for them and the installer back to v1. Work on a copy of a project. While the candidate is installed, do not edit the v1 checkouts: the deploy hook would copy v1 files over it. Finish by going back to v1, or the real 2.0.0 will count as already installed.
