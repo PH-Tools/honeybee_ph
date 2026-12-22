@@ -64,6 +64,5 @@ under one identifier are refused.
 **PHX.** Each certified Building Segment's Variant gets the distinct arrays
 serving its HB Rooms, including HB Rooms without PH Spaces, each with its own
 size, generation and method choices in WUFI-Passive and METr. An array serving
-HB Rooms in two certified segments is refused before anything is built, since
-each Variant would credit its full generation; HB Rooms outside certification
-may share it.
+HB Rooms in two certified segments is credited in full in both Variants, with a
+warning.
