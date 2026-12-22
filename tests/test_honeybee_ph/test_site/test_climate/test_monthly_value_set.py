@@ -1,3 +1,5 @@
+from dataclasses import asdict, dataclass
+
 import pytest
 
 from honeybee_ph import site
@@ -106,3 +108,13 @@ def test_the_values_are_still_a_list_and_can_be_replaced_as_a_whole():
 
 def test_the_month_names_cannot_be_changed():
     assert isinstance(site.Climate_MonthlyValueSet.months, tuple)
+
+
+def test_a_dataclass_that_holds_the_values_can_still_be_converted_to_a_dict():
+    """PHX keeps the values on its climate dataclass."""
+
+    @dataclass
+    class Climate:
+        air: list
+
+    assert asdict(Climate(site.Climate_MonthlyValueSet([1.0] * 12).values)) == {"air": [1.0] * 12}

@@ -21,7 +21,8 @@ from honeybee_ph_utils.validation import is_finite_real as _is_finite_real
 
 _MONTHLY_VALUES_MESSAGE = (
     "This is a copy of the monthly climate values, so changing one item would have no effect. Set one month by its "
-    "name (value_set.january = 1.0), or assign all twelve at once (value_set.values = [...])."
+    "name (value_set.january = 1.0), or assign all twelve at once (value_set.values = [...]). If the set belongs to "
+    "an HB Room's Building Segment, duplicate the segment, change the copy and assign it to the HB Rooms."
 )
 
 

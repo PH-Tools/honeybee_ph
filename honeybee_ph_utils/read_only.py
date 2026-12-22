@@ -83,6 +83,10 @@ class Freezable(object):
         object.__delattr__(self, name)
 
 
+# -- For a list or dict rebuilt from its items alone, as dataclasses.asdict() does with PHX objects.
+_REBUILT_MESSAGE = "This is read-only. Copy it with copy.copy() and edit the copy."
+
+
 def _refuse(self, *args, **kwargs):
     raise ReadOnlyError(self._reason)
 
@@ -90,7 +94,7 @@ def _refuse(self, *args, **kwargs):
 class ReadOnlyList(list):
     """A list that refuses changes. copy() and deepcopy() return an editable plain list."""
 
-    def __init__(self, items, reason):
+    def __init__(self, items, reason=_REBUILT_MESSAGE):
         list.__init__(self, items)
         self.__dict__["_reason"] = reason
 
@@ -114,7 +118,7 @@ class ReadOnlyList(list):
 class ReadOnlyDict(dict):
     """A dict that refuses changes. copy() and deepcopy() return an editable plain dict."""
 
-    def __init__(self, items, reason):
+    def __init__(self, items, reason=_REBUILT_MESSAGE):
         dict.__init__(self, items)
         self.__dict__["_reason"] = reason
 
