@@ -2,6 +2,9 @@
 
 Fixtures in 'legacy_fixtures/' were written by honeybee-ph 1.25.0, 1.27.4 and 1.28.9;
 see 'legacy_fixtures/make_legacy_fixtures.py' for the values each one holds.
+
+'model_ph_composer_piping_honeybee_ph_1_33_92.hbjson' is PH-Composer's synthetic piping test case
+(ph-composer-skp 44ee8f4, tests/python/test_piping_sections.py) as it exported it with honeybee-ph 1.33.92.
 """
 
 import json
@@ -66,3 +69,20 @@ def test_legacy_hot_water_model_round_trips(filename):
     with open(os.path.join(FIXTURE_DIR, filename)) as f:
         d = Model.from_dict(json.load(f)).to_dict()
     assert Model.from_dict(d).to_dict() == d
+
+
+def test_ph_composer_piping_loads_and_saves_as_one_system():
+    """PH-Composer gives a Trunk or Branch the identifier of its own pipe element (issue #238)."""
+    with open(os.path.join(FIXTURE_DIR, "model_ph_composer_piping_honeybee_ph_1_33_92.hbjson")) as f:
+        model = Model.from_dict(json.load(f))
+
+    reloaded = Model.from_dict(json.loads(json.dumps(model.to_dict())))
+
+    for loaded in (model, reloaded):
+        (system,) = loaded.properties.ph_hvac.hot_water_systems
+        assert all(room.properties.ph_hvac.hot_water_system is system for room in loaded.rooms)
+        (trunk,) = system.distribution_piping
+        assert trunk.identifier == trunk.pipe_element.identifier
+        assert all(b.identifier == b.pipe_element.identifier for b in trunk.branches)
+        assert [len(b.fixtures) for b in trunk.branches] == [2, 2, 2]
+        assert trunk.pipe_element.length == pytest.approx(9.0)

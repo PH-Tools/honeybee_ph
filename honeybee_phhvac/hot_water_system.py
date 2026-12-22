@@ -756,28 +756,32 @@ def _children(_system):
 
     siblings is the list the child sits in when the file keys that list by identifier
     (a Trunk's Branches, a Branch's fixture pipes), else an empty list.
+
+    The pipe element of a Trunk or Branch may have its owner's identifier, as in PH-Composer
+    files. It is then not yielded: it is part of the owner, which is compared whole.
     """
     for tank in _system.tanks:
         if tank:
             yield "tank", tank, []
     for heater in _system.heaters:
         yield "heater", heater, []
-    pipes = []  # type: List[hwp.PhHvacPipeElement]
+    pipes = []  # type: List[Tuple[Any, hwp.PhHvacPipeElement]] # -- Each pipe with its owner, if it has one
     trunks = list(_system.distribution_piping)
     for trunk in trunks:
         yield "trunk", trunk, trunks  # -- Stored under another key, a file keeps one
-        pipes.append(trunk.pipe_element)
+        pipes.append((trunk, trunk.pipe_element))
         for branch in trunk.branches:
             yield "branch", branch, trunk.branches
-            pipes.append(branch.pipe_element)
+            pipes.append((branch, branch.pipe_element))
             for fixture in branch.fixtures:
                 yield "pipe", fixture, branch.fixtures
-                pipes.append(fixture)
+                pipes.append((None, fixture))
     recirc = list(_system.recirc_piping)
     for pipe in recirc:
         yield "recirculation pipe", pipe, recirc
-    for pipe in pipes + recirc:
-        yield "pipe", pipe, []
+    for owner, pipe in pipes + [(None, pipe) for pipe in recirc]:
+        if owner is None or pipe.identifier != owner.identifier:
+            yield "pipe", pipe, []
         segments = pipe.segments
         for segment in segments:
             yield "pipe segment", segment, segments

@@ -5,6 +5,7 @@ https://github.com/PH-Tools/honeybee_ph/issues/213
 """
 
 import copy
+import itertools
 import json
 
 import pytest
@@ -227,6 +228,56 @@ def test_different_children_under_one_identifier_in_one_system_are_refused():
     system.tank_2 = PhHvacHotWaterTank()
     system.tank_2.identifier = system.tank_1.identifier
     system.tank_2.storage_capacity = 150
+
+    with pytest.raises(ValueError, match="different tanks, heaters or pipes"):
+        distinct_hot_water_systems([("A", system)])
+
+
+def test_a_trunk_and_a_branch_may_share_an_identifier_with_their_own_pipe_element():
+    system = _system()
+    trunk = list(system.distribution_piping)[0]
+    branch = trunk.branches[0]
+    trunk.pipe_element.identifier = trunk.identifier
+    branch.pipe_element.identifier = branch.identifier
+
+    (reloaded,) = _reload(_model(system)).properties.ph_hvac.hot_water_systems
+
+    assert reloaded.durable_dict() == system.durable_dict()
+
+
+def _hot_water_parts(system):
+    trunk = list(system.distribution_piping)[0]
+    branch = trunk.branches[0]
+    return {
+        "tank": system.tank_1,
+        "heater": list(system.heaters)[0],
+        "trunk": trunk,
+        "branch": branch,
+        "fixture": branch.fixtures[0],
+        "recirculation": list(system.recirc_piping)[0],
+    }
+
+
+@pytest.mark.parametrize("a, b", itertools.combinations(sorted(_hot_water_parts(_system())), 2))
+@pytest.mark.parametrize("inner_pipes_share", [False, True])
+def test_any_other_two_parts_under_one_identifier_are_refused(a, b, inner_pipes_share):
+    system = _system()
+    parts = _hot_water_parts(system)
+    parts[a].identifier = parts[b].identifier
+    if inner_pipes_share:
+        for name in ("trunk", "branch"):
+            parts[name].pipe_element.identifier = parts[name].identifier
+
+    with pytest.raises(ValueError, match="different tanks, heaters or pipes"):
+        distinct_hot_water_systems([("A", system)])
+
+
+@pytest.mark.parametrize("a, b", [("trunk", "branch"), ("branch", "trunk")])
+@pytest.mark.parametrize("take", [lambda part: part, lambda part: part.pipe_element], ids=["owner", "inner pipe"])
+def test_an_inner_pipe_may_not_share_an_identifier_with_another_run(a, b, take):
+    system = _system()
+    parts = _hot_water_parts(system)
+    parts[a].pipe_element.identifier = take(parts[b]).identifier
 
     with pytest.raises(ValueError, match="different tanks, heaters or pipes"):
         distinct_hot_water_systems([("A", system)])
