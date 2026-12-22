@@ -5,6 +5,7 @@ https://github.com/PH-Tools/honeybee_ph/issues/213
 """
 
 import copy
+import itertools
 import json
 
 import pytest
@@ -244,19 +245,28 @@ def test_a_trunk_and_a_branch_may_share_an_identifier_with_their_own_pipe_elemen
     assert reloaded.durable_dict() == system.durable_dict()
 
 
-@pytest.mark.parametrize(
-    "clash",
-    [
-        lambda system, trunk: setattr(trunk.pipe_element, "identifier", trunk.branches[0].pipe_element.identifier),
-        lambda system, trunk: setattr(trunk.pipe_element, "identifier", trunk.branches[0].fixtures[0].identifier),
-        lambda system, trunk: setattr(trunk.pipe_element, "identifier", list(system.recirc_piping)[0].identifier),
-        lambda system, trunk: setattr(system.tank_1, "identifier", list(system.heaters)[0].identifier),
-    ],
-    ids=["trunk pipe and branch pipe", "trunk pipe and fixture", "trunk pipe and recirculation", "tank and heater"],
-)
-def test_two_different_pipes_or_devices_under_one_identifier_are_still_refused(clash):
+def _hot_water_parts(system):
+    trunk = list(system.distribution_piping)[0]
+    branch = trunk.branches[0]
+    return {
+        "tank": system.tank_1,
+        "heater": list(system.heaters)[0],
+        "trunk": trunk,
+        "branch": branch,
+        "fixture": branch.fixtures[0],
+        "recirculation": list(system.recirc_piping)[0],
+    }
+
+
+@pytest.mark.parametrize("a, b", itertools.combinations(sorted(_hot_water_parts(_system())), 2))
+@pytest.mark.parametrize("inner_pipes_share", [False, True])
+def test_any_other_two_parts_under_one_identifier_are_refused(a, b, inner_pipes_share):
     system = _system()
-    clash(system, list(system.distribution_piping)[0])
+    parts = _hot_water_parts(system)
+    parts[a].identifier = parts[b].identifier
+    if inner_pipes_share:
+        for name in ("trunk", "branch"):
+            parts[name].pipe_element.identifier = parts[name].identifier
 
     with pytest.raises(ValueError, match="different tanks, heaters or pipes"):
         distinct_hot_water_systems([("A", system)])

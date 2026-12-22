@@ -756,28 +756,32 @@ def _children(_system):
 
     siblings is the list the child sits in when the file keys that list by identifier
     (a Trunk's Branches, a Branch's fixture pipes), else an empty list.
+
+    The pipe element of a Trunk or Branch may have its owner's identifier, as in PH-Composer
+    files. It is then not yielded: it is part of the owner, which is compared whole.
     """
     for tank in _system.tanks:
         if tank:
             yield "tank", tank, []
     for heater in _system.heaters:
         yield "heater", heater, []
-    pipes = []  # type: List[hwp.PhHvacPipeElement]
+    pipes = []  # type: List[Tuple[Any, hwp.PhHvacPipeElement]] # -- Each pipe with its owner, if it has one
     trunks = list(_system.distribution_piping)
     for trunk in trunks:
         yield "trunk", trunk, trunks  # -- Stored under another key, a file keeps one
-        pipes.append(trunk.pipe_element)
+        pipes.append((trunk, trunk.pipe_element))
         for branch in trunk.branches:
             yield "branch", branch, trunk.branches
-            pipes.append(branch.pipe_element)
+            pipes.append((branch, branch.pipe_element))
             for fixture in branch.fixtures:
                 yield "pipe", fixture, branch.fixtures
-                pipes.append(fixture)
+                pipes.append((None, fixture))
     recirc = list(_system.recirc_piping)
     for pipe in recirc:
         yield "recirculation pipe", pipe, recirc
-    for pipe in pipes + recirc:
-        yield "pipe", pipe, []
+    for owner, pipe in pipes + [(None, pipe) for pipe in recirc]:
+        if owner is None or pipe.identifier != owner.identifier:
+            yield "pipe", pipe, []
         segments = pipe.segments
         for segment in segments:
             yield "pipe segment", segment, segments
@@ -789,21 +793,16 @@ def _check_children(_system, _source_name):
 
     Children are owned by their system: two systems may each hold a copy of one source
     child, but within one system an identifier is one child, and an equal copy of it
-    (one Grasshopper fixture pipe given to two Branches) is that child. A Trunk or Branch
-    may share its identifier with its own pipe element, as PH-Composer files do: they are
-    different kinds of object, and nothing looks them up together. Tanks and heaters are
-    one kind, because PHX collects both by identifier. A Trunk listing
+    (one Grasshopper fixture pipe given to two Branches) is that child. A Trunk listing
     one Branch twice, or a Branch one fixture pipe twice, is refused: the file keys
     those lists by identifier, so saving would silently drop one.
     """
-    same_kind = {"heater": "tank", "recirculation pipe": "pipe"}
-    first = {}  # type: Dict[Tuple[str, str], Dict[str, Any]]
+    first = {}  # type: Dict[str, Dict[str, Any]]
     conflicts = set()
     repeated = set()
     counted = {}  # type: Dict[int, List[Any]] # -- Holds each list, so no id is reused while we run
     for kind, child, siblings in _children(_system):
-        key = (same_kind.get(kind, kind), child.identifier)
-        if first.setdefault(key, child.to_dict()) != child.to_dict():
+        if first.setdefault(child.identifier, child.to_dict()) != child.to_dict():
             conflicts.add(child.identifier)
         if siblings and id(siblings) not in counted:  # -- Each list once
             counted[id(siblings)] = siblings
