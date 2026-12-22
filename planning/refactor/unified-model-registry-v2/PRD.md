@@ -56,7 +56,7 @@ Keep Project Team data on the Model. Keep PH Spaces and heat capacity fields on 
 3. **After Bldg Segment**, adding to a subset creates new membership on just those outputs. Reuse unchanged runs and the original membership on bypass branches. Equal additions are idempotent. Dropping the last carrier removes an addition. Gather again only when that is the intended operation.
 4. **On save or conversion**, derive the scoped union and retain the actual links. Neither saving nor v2 reloading broadcasts a local addition. A v1-only dictionary cannot represent that distinction. Test filtering after reload and report any downgrade limitation.
 5. **For Foundations, DHW, devices and PV**, keep the supplied links through split, rejoin and reload. Count physical resources from the complete retained group. Do not spread a sparse attachment to every HB Room. Removing its last carrier removes that input. A segment-native producer may keep its current single PV carrier until an explicit segment attachment API can preserve that meaning independently. No automatic conversion to all-Room assignments.
-6. **When changing scope**, distinguish detaching a link from deleting a physical item. Reassigning only some members with established runs, or retaining one array in multiple certified groups, needs an explicit disposition. Reject ambiguous credit at export. A whole group can move together. A worker with no view of the missing branch cannot infer intent. If separate exports have no common input, cross-file detection is outside this contract.
+6. **When changing scope**, distinguish detaching a link from deleting a physical item. Reassigning only some members with established runs, or retaining one array in multiple certified groups, counts in full in each certified group, with a warning ([sharing rule](STATUS.md#sharing-rule), 2026-12-22). A whole group can move together. A worker with no view of the missing branch cannot infer intent. If separate exports have no common input, cross-file detection is outside this contract.
 
 ### Default grouping stays separate
 
@@ -73,7 +73,7 @@ The domain requires membership. Preserve per-HB-Room initialization, explicit ID
 
 **Entry points.** `Model.to_dict()` invokes Model extension serializers without an abridged argument and serializes HB Rooms abridged. It takes no `abridged` switch. Use JSON text between that call and `Model.from_dict()`. Test standalone `Room.to_dict(False)` → `Room.from_dict()` and direct extension methods separately. A detached abridged HB Room needs a supplied resolver.
 
-**Candidate format, pending schema approval.** The pilot uses `thermal_bridge_registry_version: 1` with two storage modes. That number describes prototype metadata, independently of package versions and the proposed final format. Keep pilot fixtures readable through an explicit migration or retain a tested conversion path. Use integer `registry_version: 2` on each participating Model extension. Absence of all registry markers denotes legacy output. During migration accept mixed fields only under known rules below. Reject unknown versions and unmarked new reference fields in a strict reader. Test that omission of an extension via `included_prop` leaves no dangling references. A selected HVAC-only interchange lacks PH segmentation evidence and cannot establish case accounting. Retain the existing bare-Honeybee import path.
+**Format, settled 2026-12-22** ([#227](https://github.com/PH-Tools/honeybee_ph/issues/227)). The pilot uses `thermal_bridge_registry_version: 1` with two storage modes. That number describes prototype metadata, independently of package versions and the proposed final format. Keep pilot fixtures readable through an explicit migration or retain a tested conversion path. Use integer `format_version: 2` on each participating Model extension. Absence of `format_version` denotes legacy output. During migration accept mixed fields only under known rules below. Reject unknown versions and unmarked new reference fields in a strict reader. Test that omission of an extension via `included_prop` leaves no dangling references. A selected HVAC-only interchange lacks PH segmentation evidence and cannot establish case accounting. Retain the existing bare-Honeybee import path.
 
 **Projection illustrating only new fields and existing tags**, omitting geometry, complete definitions, unrelated properties and empty Model lists. This is not a loadable fixture. Generate normative examples with the candidate serializers and schema.
 
@@ -81,14 +81,14 @@ The domain requires membership. Preserve per-HB-Room initialization, explicit ID
 {
   "properties": {
     "ph": {
-      "type": "ModelPhProperties", "registry_version": 2,
-      "bldg_segments": [{"identifier": "S"}],
+      "type": "ModelPhProperties", "format_version": 2,
+      "building_segments": [{"identifier": "S"}],
       "thermal_bridge_collections": [{"identifier": "T", "thermal_bridge_ids": ["R"]}],
       "thermal_bridges": [{"identifier": "R"}],
       "foundations": [{"identifier": "F"}]
     },
     "ph_hvac": {
-      "type": "ModelPhHvacProperties", "registry_version": 2,
+      "type": "ModelPhHvacProperties", "format_version": 2,
       "ventilation_systems": [{"identifier": "V"}],
       "renewable_devices": [{"identifier": "P"}]
     }
@@ -113,7 +113,7 @@ The domain requires membership. Preserve per-HB-Room initialization, explicit ID
 }
 ```
 
-Canonical writes include all lists for an included extension, `[]` for empty collections and `null` for empty optional singletons. Sort definition lists and unordered references by string ID. Keep meaningful child order, HB Room order, case order and GH data paths. Do not promise byte-stable complete HBJSON. Preserve actual concrete serializer fields such as `_group_type` and `foundation_type_value`. Keep both historical DHW tags (`PhHvacHotWaterSystemAbridged` and `PhHvacHotWaterSystemPh`) readable and emit full topology for Model definitions.
+Canonical writes include all lists for an included extension, `[]` for empty collections and `null` for empty optional singletons. Definition lists keep first-use order over the HB Rooms. Thermal Bridges are an unordered collection, so their definitions, their collections and all unordered references are sorted by string ID (reconciled 2026-12-21, Thermal Bridges stated 2026-12-22: this sentence asked for sorted definitions too, but first-use order is just as repeatable and does not reshuffle a file when a component mints a new identifier). Keep meaningful child order, HB Room order, case order and GH data paths. Do not promise byte-stable complete HBJSON. Preserve actual concrete serializer fields such as `_group_type` and `foundation_type_value`. Keep both historical DHW tags (`PhHvacHotWaterSystemAbridged` and `PhHvacHotWaterSystemPh`) readable and emit full topology for Model definitions.
 
 **Load in two passes.**
 
@@ -131,7 +131,7 @@ Canonical writes include all lists for an included extension, `[]` for empty col
 | Both PHX entry points | Validate the source before lossy copying, unit conversion or merge, then check target keys and accounting in the resolved scope. Block unresolved claims even if a user skips validation. No partial result or stale success path. |
 | Target adapters | Check supported subtypes, units, group compatibility and actual target limits. Reject unsupported loss or require an explicit documented mapping. |
 
-Use `CertificationScope` to retain all groups for geometry and neighbors and create Variants only for certified groups. A non-certified neighbor cannot get a second credit. Report suspect cross-links even there. Block two full claims for one PV array, run or Foundation interface. A central plant may span cases. Require an explicit interpretation of service and shares where full quantities would otherwise be duplicated. Do not divide evenly or allocate by carrier count. Keep original HB Rooms and `_source_hb_rooms`, including those without PH Spaces.
+Use `CertificationScope` to retain all groups for geometry and neighbors and create Variants only for certified groups. A non-certified neighbor cannot get a second credit. Report suspect cross-links even there. An item may span certified cases, and each counts it in full with a warning ([sharing rule](STATUS.md#sharing-rule), 2026-12-22). Do not divide evenly or allocate by carrier count. Keep original HB Rooms and `_source_hb_rooms`, including those without PH Spaces.
 
 1. **Resolve unique inputs per applicable scope.** Deduplicate by typed source identity without arithmetic. Validate each destination's actual dictionary keys, including the common mechanical namespace, child tanks, heaters, Duct Elements, Trunks and recirculation. Preserve one-to-one IDs. For composites record the system and selected device IDs separately. For one-to-many mappings retain parent and child IDs. Build a per-Variant lookup for numeric IDs and bind every served PH Space to its Ventilation System. Keep the source graph unchanged.
 2. **Apply target rules.** Preserve existing merge options and defaults until reviewed independently. PV arrays remain separate. Do not average utilization factors. For Supportive Devices and Exhaust Ventilators, distinguish repeat references from combining distinct devices. Define compatible subtype, operating conditions, gains, power, quantity, flow and runtime. Recompute from unique inputs, validate all resulting keys, then replace atomically. A failed reduction must leave the original collection intact. Importing twice must give the same result.

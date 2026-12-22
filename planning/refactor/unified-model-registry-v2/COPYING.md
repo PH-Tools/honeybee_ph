@@ -5,6 +5,8 @@ STATUS: Option B implemented for Thermal Bridges in local prototype worktrees
 AUTHOR: Codex
 ISSUE: [Grasshopper #118](https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/118) covers overlapping assignments. This experiment concerns only Thermal Bridges.
 
+**Production status (2026-12-21).** [Phase 01](phases/01-thermal-bridges.md#phase-01-record) implemented this pattern with simplifications Ed approved: v2 writes only v2, v1 migrates on load (no `promote_legacy_thermal_bridges`), no weak transform cache, no live source revisions and no compatibility projection. Read this page as the pilot's record.
+
 **Use one nonblank prefix per physical placement.** A second HB Model for a design scenario can use the same Thermal Bridge IDs. For two buildings on one site, prefix the copy. The stock HB Move 1.10.0 script calls `duplicate()`, `move(vector)` and then `add_prefix(prefix)` when connected. The last call reaches each HB Room's PH extension. No Model, tree traversal, extra component or interpreter-wide mapping is needed to issue consistent IDs.
 
 ## Option B in the prototype
