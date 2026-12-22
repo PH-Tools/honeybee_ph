@@ -54,7 +54,7 @@ or a copy without one, keeps the device. Devices hold no geometry, so
 transforms and units conversion leave them as they are.
 
 **HBJSON.** A Model writes each device once, in full, in
-`ph_hvac.exhaust_vent_devices` (`registry_version: 2`), and each HB Room lists
+`ph_hvac.exhaust_vent_devices` (`format_version: 2`), and each HB Room lists
 the devices serving it by `exhaust_vent_device_ids` (`[]` for none). A
 standalone HB Room embeds its devices. The reader loads v1 files, where every
 HB Room embeds full copies: equal copies become one shared device and different

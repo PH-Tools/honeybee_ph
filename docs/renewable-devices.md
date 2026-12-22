@@ -55,7 +55,7 @@ array. Arrays hold no geometry, so transforms and units conversion leave them
 as they are.
 
 **HBJSON.** A Model writes each array once, in full, in
-`ph_hvac.renewable_devices` (`registry_version: 2`), and each HB Room lists
+`ph_hvac.renewable_devices` (`format_version: 2`), and each HB Room lists
 the arrays serving it by `renewable_device_ids` (`[]` for none). A standalone
 HB Room embeds its arrays. The reader loads v1 files, where every HB Room
 embeds full copies: equal copies become one shared array and different copies

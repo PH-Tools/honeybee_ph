@@ -79,7 +79,8 @@ def as_v1(data: dict) -> dict:
     """Rewrite a v2 Model dict as Honeybee-PH 1.x stored it: runs on the segment."""
     ph = data["properties"]["ph"]
     runs = {d["identifier"]: d for d in ph.pop("thermal_bridges")}
-    del ph["thermal_bridge_collections"], ph["registry_version"], ph["foundations"]  # -- This Model has no Foundations
+    del ph["thermal_bridge_collections"], ph["format_version"], ph["foundations"]  # -- This Model has no Foundations
+    ph["bldg_segments"] = ph.pop("building_segments")
     for segment in ph["bldg_segments"]:
         segment["thermal_bridges"] = runs
     for room in data["rooms"]:

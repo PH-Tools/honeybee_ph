@@ -88,7 +88,7 @@ of them. Foundations compare by type, identifier, name, values and user data.
 
 The HB Model writes each Foundation once, in `foundations`, and each abridged HB Room lists
 its links in `ph_foundation_ids`. Loading shares one read-only Foundation among the linked
-HB Rooms, and only those. In a file with `registry_version: 2` every HB Room must list its
+HB Rooms, and only those. In a file with `format_version: 2` every HB Room must list its
 links (`[]` for none), every link must resolve, every Foundation must be used and none may
 be written twice. An older file embeds a full copy on each HB Room in `ph_foundations`;
 equal copies load as one Foundation, different copies under one identifier are refused, and

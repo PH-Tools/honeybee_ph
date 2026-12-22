@@ -320,17 +320,9 @@ def test_a_standalone_hb_room_embeds_its_systems_and_refuses_a_detached_link():
         RoomPhHvacProperties.from_dict(hvac_dict, None)
 
 
-@pytest.mark.parametrize("migrated", [True, False], ids=["v1", "registry 2 before heating moved"])
-def test_embedded_copies_load_as_one_shared_system(migrated):
+def test_v1_embedded_copies_load_as_one_shared_system():
     data, boiler, _ = _v2_data()
-    if migrated:
-        data = as_v1(data)
-    else:
-        definitions = dict((d["identifier"], d) for d in _hvac(data).pop("heating_systems"))
-        for i in range(3):
-            rm_hvac = _room_hvac(data, i)
-            ids = rm_hvac.pop("heating_system_ids")
-            rm_hvac["heating_systems"] = [copy.deepcopy(definitions[k]) for k in ids]
+    data = as_v1(data)
 
     model = Model.from_dict(data)
     assert _held(model.rooms[0])[0].has_same_configuration(boiler)

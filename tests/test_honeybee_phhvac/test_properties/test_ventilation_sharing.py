@@ -249,14 +249,14 @@ def test_v2_writes_each_system_once_and_links_every_hb_room():
     data = _json(model)
 
     hvac = data["properties"]["ph_hvac"]
-    assert hvac["registry_version"] == 2
+    assert hvac["format_version"] == 2
     assert [d["identifier"] for d in hvac["ventilation_systems"]] == [first.identifier, second.identifier]
     links = [r["properties"]["ph_hvac"]["ventilation_system_id"] for r in data["rooms"]]
     assert links == [first.identifier] * 3 + [second.identifier] * 2 + [None]
     assert all("ventilation_system" not in r["properties"]["ph_hvac"] for r in data["rooms"])
     assert set(hvac) == {
         "type",
-        "registry_version",
+        "format_version",
         "ventilation_systems",
         "hot_water_systems",
         "renewable_devices",
@@ -323,7 +323,6 @@ def _v2_data():
         ),
         (lambda d, s: d["properties"]["ph_hvac"]["ventilation_systems"][0].update(identifier=5), "not text"),
         (lambda d, s: d["properties"]["ph_hvac"].update(ventilation_systems={}), "must be a list"),
-        (lambda d, s: d["properties"]["ph_hvac"].update(registry_version=3), "registry version 3"),
     ],
 )
 def test_strict_v2_reader_refuses_broken_links_and_definitions(corrupt, message):
@@ -384,12 +383,12 @@ def test_v1_different_copies_under_one_identifier_are_refused():
 def test_v1_file_with_v2_links_or_model_list_is_refused():
     data = _as_v1(_v2_data()[0])
     data["rooms"][0]["properties"]["ph_hvac"]["ventilation_system_id"] = "x"
-    with pytest.raises(Exception, match="no 'registry_version'"):
+    with pytest.raises(Exception, match="no 'format_version'"):
         Model.from_dict(data)
 
     data = _as_v1(_v2_data()[0])
     data["properties"]["ph_hvac"]["ventilation_systems"] = []
-    with pytest.raises(Exception, match="no 'registry_version'"):
+    with pytest.raises(Exception, match="no 'format_version'"):
         Model.from_dict(data)
 
 

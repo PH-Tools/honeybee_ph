@@ -38,10 +38,10 @@ try:
 except ImportError as e:
     raise ImportError("\nFailed to import honeybee_energy_ph:\n\t{}".format(e))
 
-
-# -- The Model 'ph' layout. 2 stores shared Thermal Bridges and Foundations once at the
-# -- Model level, and links each HB Room to them by identifier. Files without the key are v1.
-REGISTRY_VERSION = 2
+try:
+    from honeybee_ph_utils.format_version import FORMAT_VERSION, read_format_version
+except ImportError as e:
+    raise ImportError("\nFailed to import honeybee_ph_utils:\n\t{}".format(e))
 
 
 class ModelPhProperties(object):
@@ -142,13 +142,13 @@ class ModelPhProperties(object):
         # -- The Model-level is the authority for the BldgSegments on both paths: the
         # -- 'Abridged' Rooms carry only a 'ph_bldg_segment_id' pointing back at this list.
         d["id_num"] = self.id_num
-        d["bldg_segments"] = [seg.to_dict() for seg in self.bldg_segments]
+        d["building_segments"] = [seg.to_dict() for seg in self.bldg_segments]
         d["team"] = self.team.to_dict()
 
         # -- Each run is written once. Each HB Room refers to one membership list by
         # -- 'thermal_bridge_collection_id'. The union checks that runs sharing an
         # -- identifier match, which also makes equal collection identifiers interchangeable.
-        d["registry_version"] = REGISTRY_VERSION
+        d["format_version"] = FORMAT_VERSION
         rm_collections, runs = self._thermal_bridge_registry()
         d["thermal_bridge_collections"] = [c.to_dict(abridged=True) for c in rm_collections]
         d["thermal_bridges"] = [tb.to_dict() for tb in runs.values()]
@@ -203,9 +203,9 @@ class ModelPhProperties(object):
         assert "ph" in data["properties"], "HB-Model Dictionary possesses no ModelPhProperties?"
 
         ph_dict = data["properties"]["ph"]
-        strict = _registry_version(ph_dict) == REGISTRY_VERSION
+        strict = read_format_version(ph_dict) is not None
         bldg_segments_ = {}  # type: Dict[str, BldgSegment]
-        for seg_dict in ph_dict.get("bldg_segments", []):
+        for seg_dict in _building_segment_dicts(ph_dict):
             seg = new_read_only_bldg_segment(BldgSegment.from_dict(seg_dict))
             seg_id = seg.identifier
             if strict and (not seg_dict.get("identifier") or seg_id in bldg_segments_):
@@ -230,7 +230,7 @@ class ModelPhProperties(object):
         # type: (Dict[str, Any], List[Optional[Dict[str, Any]]]) -> List[ThermalBridgeCollection]
         """Return the Thermal Bridges of each HB Room in a Model 'ph' dict, in HB Room order.
 
-        A v2 file ('registry_version': 2) links each HB Room to a Model collection.
+        A v2 file ('format_version': 2) links each HB Room to a Model collection.
         A v1 file stores runs on each Building Segment: every HB Room in the
         segment gets all of them, as one shared collection.
 
@@ -244,7 +244,7 @@ class ModelPhProperties(object):
         --------
             * List[ThermalBridgeCollection]: One collection per HB Room.
         """
-        if _registry_version(ph_dict) is None:
+        if read_format_version(ph_dict) is None:
             return _v1_room_thermal_bridges(ph_dict, room_ph_dicts)
         return _v2_room_thermal_bridges(ph_dict, room_ph_dicts)
 
@@ -253,7 +253,7 @@ class ModelPhProperties(object):
         # type: (Dict[str, Any], List[Optional[Dict[str, Any]]]) -> List[List[PhFoundation]]
         """Return the Foundations of each HB Room in a Model 'ph' dict, in HB Room order.
 
-        A v2 file ('registry_version': 2) defines each Foundation once at the Model and
+        A v2 file ('format_version': 2) defines each Foundation once at the Model and
         links each HB Room by 'ph_foundation_ids'. A v1 file embeds full Foundations on
         each HB Room ('ph_foundations', absent before v1.10.0). Either way, each
         identifier becomes one read-only Foundation shared by the HB Rooms that link
@@ -269,7 +269,7 @@ class ModelPhProperties(object):
         --------
             * List[List[PhFoundation]]: One list per HB Room.
         """
-        if _registry_version(ph_dict) is None:
+        if read_format_version(ph_dict) is None:
             return _v1_room_foundations(ph_dict, room_ph_dicts)
         return _v2_room_foundations(ph_dict, room_ph_dicts)
 
@@ -294,7 +294,7 @@ class ModelPhProperties(object):
         --------
             * List[Optional[BldgSegment]]: One per HB Room, or None to keep the default.
         """
-        strict = _registry_version(ph_dict) == REGISTRY_VERSION
+        strict = read_format_version(ph_dict) is not None
         room_segments = []  # type: List[Optional[BldgSegment]]
         for rm_dict in room_ph_dicts:
             seg_id = rm_dict.get("ph_bldg_segment_id") if rm_dict else None
@@ -429,29 +429,27 @@ def check_links_have_their_model_extension(data, extension, link_keys):
             )
 
 
-def _registry_version(ph_dict):
-    # type: (Dict[str, Any]) -> Optional[int]
-    """Return the Model's 'registry_version', None for a v1 file. Raise for a version this reader does not know."""
-    version = ph_dict.get("registry_version")
-    if version is not None and version != REGISTRY_VERSION:
-        raise ValueError(
-            "This HB Model was written with Honeybee-PH registry version {!r}. This version of "
-            "Honeybee-PH reads versions 1 to {}. Update Honeybee-PH.".format(version, REGISTRY_VERSION)
-        )
-    return version
+def _building_segment_dicts(ph_dict):
+    # type: (Dict[str, Any]) -> List[Dict[str, Any]]
+    """Return the Model's Building Segment dicts: 'building_segments', or 'bldg_segments' in a v1 file."""
+    if read_format_version(ph_dict) is not None:
+        return ph_dict.get("building_segments", [])
+    if "building_segments" in ph_dict:
+        raise ValueError("This HB Model has 'building_segments' but no 'format_version'.")
+    return ph_dict.get("bldg_segments", [])
 
 
 def _v1_room_thermal_bridges(ph_dict, room_ph_dicts):
     # type: (Dict[str, Any], List[Optional[Dict[str, Any]]]) -> List[ThermalBridgeCollection]
     """Give every HB Room all the v1 Thermal Bridges stored on its Building Segment."""
     if "thermal_bridge_collections" in ph_dict or "thermal_bridges" in ph_dict:
-        raise ValueError("This HB Model has Thermal Bridge registry data but no 'registry_version'.")
+        raise ValueError("This HB Model has Model Thermal Bridges but no 'format_version'.")
     for rm_dict in room_ph_dicts:
         if rm_dict and ("thermal_bridge_collection_id" in rm_dict or "thermal_bridge_collection" in rm_dict):
-            raise ValueError("This HB Model has HB Room Thermal Bridge links but no 'registry_version'.")
+            raise ValueError("This HB Model has HB Room Thermal Bridge links but no 'format_version'.")
 
     # -- Segment dicts can repeat (Model list and inline HB Rooms). Equal copies are fine.
-    segment_dicts = list(ph_dict.get("bldg_segments", []))
+    segment_dicts = list(_building_segment_dicts(ph_dict))
     segment_dicts += [d["ph_bldg_segment"] for d in room_ph_dicts if d and d.get("ph_bldg_segment")]
     collections = {}  # type: Dict[str, ThermalBridgeCollection]
     for seg_dict in segment_dicts:
@@ -476,13 +474,13 @@ def _v1_room_thermal_bridges(ph_dict, room_ph_dicts):
 def _v2_room_thermal_bridges(ph_dict, room_ph_dicts):
     # type: (Dict[str, Any], List[Optional[Dict[str, Any]]]) -> List[ThermalBridgeCollection]
     """Resolve each HB Room's 'thermal_bridge_collection_id' against the Model registry."""
-    segment_dicts = list(ph_dict.get("bldg_segments", []))
+    segment_dicts = list(_building_segment_dicts(ph_dict))
     segment_dicts += [d["ph_bldg_segment"] for d in room_ph_dicts if d and d.get("ph_bldg_segment")]
     for seg_dict in segment_dicts:
         if seg_dict.get("thermal_bridges"):
             raise ValueError(
-                "Building Segment {!r} stores Thermal Bridges in a registry version {} file. "
-                "Only v1 files store them on segments.".format(seg_dict.get("identifier"), REGISTRY_VERSION)
+                "Building Segment {!r} stores Thermal Bridges in a format {} file. "
+                "Only v1 files store them on segments.".format(seg_dict.get("identifier"), FORMAT_VERSION)
             )
 
     definitions = {}  # type: Dict[str, PhThermalBridge]
@@ -532,12 +530,12 @@ def _v1_room_foundations(ph_dict, room_ph_dicts):
     # type: (Dict[str, Any], List[Optional[Dict[str, Any]]]) -> List[List[PhFoundation]]
     """Read the full Foundations each v1 HB Room embeds. One identifier is one shared Foundation."""
     if "foundations" in ph_dict:
-        raise ValueError("This HB Model has Model Foundations but no 'registry_version'.")
+        raise ValueError("This HB Model has Model Foundations but no 'format_version'.")
     loaded = []  # type: List[Tuple[str, List[PhFoundation]]]
     for i, rm_dict in enumerate(room_ph_dicts):
         rm_dict = rm_dict or {}
         if "ph_foundation_ids" in rm_dict:
-            raise ValueError("This HB Model has HB Room Foundation links but no 'registry_version'.")
+            raise ValueError("This HB Model has HB Room Foundation links but no 'format_version'.")
         # -- Compare loaded Foundations, so copies that differ only in omitted legacy defaults agree.
         foundations = [PhFoundationFactory.from_dict(d) for d in rm_dict.get("ph_foundations", [])]
         loaded.append(("HB Room {} in the file".format(i), foundations))

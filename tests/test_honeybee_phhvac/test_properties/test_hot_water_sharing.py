@@ -464,20 +464,6 @@ def test_v1_systems_without_pipes_under_different_identifiers_stay_separate():
     assert _taps(model) == 4
 
 
-def test_a_registry_2_file_written_before_hot_water_moved_still_reads_embedded_systems():
-    data = _as_v1(_v2_data())
-    _hvac(data)["registry_version"] = 2
-    _hvac(data)["ventilation_systems"] = []
-    for rm in data["rooms"]:
-        rm_hvac = rm["properties"]["ph_hvac"]
-        rm_hvac.pop("ventilation_system")
-        rm_hvac["ventilation_system_id"] = None
-
-    model = Model.from_dict(data)
-
-    assert _hw(model.rooms[0]) is _hw(model.rooms[1]) and _taps(model) == 4
-
-
 def test_v1_different_systems_stay_two_and_conflicting_copies_are_refused():
     data = _as_v1(_v2_data())
     second = data["rooms"][1]["properties"]["ph_hvac"]["hot_water_system"]
@@ -494,12 +480,12 @@ def test_v1_different_systems_stay_two_and_conflicting_copies_are_refused():
 def test_v1_and_v2_markers_must_not_mix():
     data = _as_v1(_v2_data())
     data["rooms"][0]["properties"]["ph_hvac"]["hot_water_system_id"] = "x"
-    with pytest.raises(Exception, match="no 'registry_version'"):
+    with pytest.raises(Exception, match="no 'format_version'"):
         Model.from_dict(data)
 
     data = _as_v1(_v2_data())
     _hvac(data)["hot_water_systems"] = []
-    with pytest.raises(Exception, match="no 'registry_version'"):
+    with pytest.raises(Exception, match="no 'format_version'"):
         Model.from_dict(data)
 
 
@@ -638,7 +624,7 @@ def test_one_trunk_stored_twice_under_different_keys_is_refused():
         distinct_hot_water_systems([("A", system)])
 
 
-def test_a_registry_2_file_missing_its_ventilation_list_is_still_refused():
+def test_a_format_2_file_missing_its_ventilation_list_is_still_refused():
     data = _v2_data()
     _hvac(data).pop("ventilation_systems")
 

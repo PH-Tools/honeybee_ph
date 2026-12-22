@@ -5,9 +5,9 @@ import copy
 
 
 def as_v1(data):
-    """A full system (or list of devices) on every HB Room, nothing at the Model, no 'registry_version'."""
+    """A full system (or list of devices) on every HB Room, nothing at the Model, no 'format_version'."""
     hvac = data["properties"]["ph_hvac"]
-    hvac.pop("registry_version")
+    hvac.pop("format_version")
     for category in ("ventilation_system", "hot_water_system"):
         definitions = dict((d["identifier"], d) for d in hvac.pop(category + "s"))
         for rm in data["rooms"]:

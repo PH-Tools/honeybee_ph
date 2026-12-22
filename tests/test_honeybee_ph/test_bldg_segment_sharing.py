@@ -1,4 +1,4 @@
-"""Building Segments shared between HB Rooms: read-only values, membership and the HBJSON registry."""
+"""Building Segments shared between HB Rooms: read-only values, membership and the HBJSON format."""
 
 import json
 import pickle
@@ -223,7 +223,7 @@ def test_standalone_rooms_with_one_legacy_segment_save_as_one_model():
     rooms[1].identifier = "B"
     data = Model("m", rooms).to_dict()
 
-    assert len(data["properties"]["ph"]["bldg_segments"]) == 1
+    assert len(data["properties"]["ph"]["building_segments"]) == 1
     restored = Model.from_dict(data)
     assert restored.rooms[0].properties.ph.ph_bldg_segment is restored.rooms[1].properties.ph.ph_bldg_segment
 
@@ -251,8 +251,9 @@ def _model_dict():
 def _as_v1(data):
     ph = data["properties"]["ph"]
     foundations = {d["identifier"]: d for d in ph.pop("foundations", [])}
-    for key in ("registry_version", "thermal_bridges", "thermal_bridge_collections"):
+    for key in ("format_version", "thermal_bridges", "thermal_bridge_collections"):
         ph.pop(key)
+    ph["bldg_segments"] = ph.pop("building_segments")
     for rm in data["rooms"]:
         rm["properties"]["ph"].pop("thermal_bridge_collection_id")
         rm_ph = rm["properties"]["ph"]
@@ -263,7 +264,7 @@ def _as_v1(data):
 def test_v2_writes_each_segment_once_and_reloads_it_shared_and_read_only():
     data, shared, other = _model_dict()
     ph = data["properties"]["ph"]
-    assert [d["identifier"] for d in ph["bldg_segments"]] == [shared.identifier, other.identifier]
+    assert [d["identifier"] for d in ph["building_segments"]] == [shared.identifier, other.identifier]
     assert [rm["properties"]["ph"]["ph_bldg_segment_id"] for rm in data["rooms"]] == [
         shared.identifier,
         shared.identifier,
@@ -281,7 +282,7 @@ def test_v2_writes_each_segment_once_and_reloads_it_shared_and_read_only():
 def test_a_link_to_a_lost_segment_is_refused(v1):
     data, shared, _ = _model_dict()
     data = _as_v1(data) if v1 else data
-    data["properties"]["ph"]["bldg_segments"].pop(0)
+    data["properties"]["ph"]["bldg_segments" if v1 else "building_segments"].pop(0)
     with pytest.raises(Exception, match="does not define"):
         Model.from_dict(data)
 
@@ -306,14 +307,14 @@ def test_a_v2_room_without_a_link_is_refused():
 
 def test_an_unused_v2_segment_is_refused():
     data = _model_dict()[0]
-    data["properties"]["ph"]["bldg_segments"].append(BldgSegment().to_dict())
+    data["properties"]["ph"]["building_segments"].append(BldgSegment().to_dict())
     with pytest.raises(Exception, match="No HB Room uses Building Segments"):
         Model.from_dict(data)
 
 
 def test_a_repeated_v2_segment_is_refused_even_when_equal():
     data = _model_dict()[0]
-    segments = data["properties"]["ph"]["bldg_segments"]
+    segments = data["properties"]["ph"]["building_segments"]
     segments.append(dict(segments[0]))
     with pytest.raises(Exception, match="twice"):
         Model.from_dict(data)
@@ -404,7 +405,7 @@ def test_phi_user_data_pickles_with_the_model():
     room = _room("A")
     room.properties.ph.ph_bldg_segment = segment
     data = pickle.loads(pickle.dumps(Model("m", [room]).to_dict()))
-    assert data["properties"]["ph"]["bldg_segments"][0]["phi_certification"]["user_data"] == {"note": ["kept"]}
+    assert data["properties"]["ph"]["building_segments"][0]["phi_certification"]["user_data"] == {"note": ["kept"]}
 
 
 def test_the_older_two_argument_room_apply_still_resolves_the_segment():

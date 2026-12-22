@@ -37,7 +37,7 @@ def test_model_to_dict_abridged_writes_the_unique_bldg_segments():
     d = model.properties.ph.to_dict(abridged=True)["ph"]  # type: ignore
 
     assert d["type"] == "ModelPhPropertiesAbridged"
-    assert len(d["bldg_segments"]) == 2
+    assert len(d["building_segments"]) == 2
 
 
 def test_model_to_dict_unabridged_writes_the_unique_bldg_segments():
@@ -46,7 +46,7 @@ def test_model_to_dict_unabridged_writes_the_unique_bldg_segments():
     d = model.properties.ph.to_dict(abridged=False)["ph"]  # type: ignore
 
     assert d["type"] == "ModelPhProperties"
-    assert len(d["bldg_segments"]) == 2
+    assert len(d["building_segments"]) == 2
 
 
 def test_bldg_segments_survive_a_full_model_round_trip():
@@ -68,11 +68,12 @@ def test_bldg_segments_survive_a_full_model_round_trip():
 
 
 def _as_v1(data):
-    """Turn a Model dict into a v1 file: no registry, so its Building Segments may repeat."""
+    """Turn a Model dict into a v1 file: no format version, so its Building Segments may repeat."""
     ph = data["properties"]["ph"]
     foundations = {d["identifier"]: d for d in ph.pop("foundations", [])}
-    for key in ("registry_version", "thermal_bridges", "thermal_bridge_collections"):
+    for key in ("format_version", "thermal_bridges", "thermal_bridge_collections"):
         ph.pop(key, None)
+    ph["bldg_segments"] = ph.pop("building_segments")
     for rm in data["rooms"]:
         rm["properties"]["ph"].pop("thermal_bridge_collection_id", None)
         rm_ph = rm["properties"]["ph"]
@@ -205,7 +206,7 @@ def test_model_to_dict_allows_identical_distinct_bldg_segment_copies():
     model.rooms[1].properties.ph.ph_bldg_segment = shared_segment.duplicate()  # type: ignore
 
     assert len(model.properties.ph.bldg_segments) == 2  # type: ignore
-    assert len(model.to_dict()["properties"]["ph"]["bldg_segments"]) == 2
+    assert len(model.to_dict()["properties"]["ph"]["building_segments"]) == 2
 
     restored = Model.from_dict(model.to_dict())
     assert restored.rooms[0].properties.ph.ph_bldg_segment is restored.rooms[1].properties.ph.ph_bldg_segment  # type: ignore
@@ -214,9 +215,9 @@ def test_model_to_dict_allows_identical_distinct_bldg_segment_copies():
 def test_load_properties_from_dict_raises_on_conflicting_duplicate_bldg_segments():
     model, _, _ = _model_with_shared_segment()
     data = model.to_dict()
-    seg_dict = dict(data["properties"]["ph"]["bldg_segments"][0])
+    seg_dict = dict(data["properties"]["ph"]["building_segments"][0])
     seg_dict["is_certified"] = False
-    data["properties"]["ph"]["bldg_segments"].append(seg_dict)
+    data["properties"]["ph"]["building_segments"].append(seg_dict)
 
     with pytest.raises(ValueError, match="twice"):
         ModelPhProperties.load_properties_from_dict(data)
@@ -336,7 +337,7 @@ def test_model_from_dict_omitted_bldg_segment_factors(omitted_keys):
         rm.properties.ph.ph_bldg_segment = editable  # type: ignore
 
     data = model.to_dict()
-    for seg_dict in data["properties"]["ph"]["bldg_segments"]:
+    for seg_dict in data["properties"]["ph"]["building_segments"]:
         for key in omitted_keys:
             del seg_dict[key]
 
@@ -364,4 +365,4 @@ def test_model_from_dict_omitted_bldg_segment_factors(omitted_keys):
     else:
         assert seg_0.co2e_factors.get_factor("ELECTRICITY").value == 400.0
 
-    assert restored.to_dict()["properties"]["ph"]["bldg_segments"]
+    assert restored.to_dict()["properties"]["ph"]["building_segments"]

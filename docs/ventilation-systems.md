@@ -177,7 +177,7 @@ the installation. A copy moved without a prefix and recombined with its
 original is refused, since one identifier would have two duct placements.
 
 **HBJSON.** A Model writes each system once in `ph_hvac.ventilation_systems`
-(`registry_version: 2`), and each HB Room links to it by
+(`format_version: 2`), and each HB Room links to it by
 `ventilation_system_id` (`null` for none). A standalone HB Room embeds its
 system. The reader still loads v1 files, where every HB Room embeds a full
 copy: equal copies become one shared system; different copies are refused.
