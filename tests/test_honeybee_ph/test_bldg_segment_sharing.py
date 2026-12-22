@@ -8,9 +8,11 @@ from copy import deepcopy
 import pytest
 from honeybee.model import Model
 from honeybee.room import Room
-from ladybug_geometry.geometry3d import Point3D, Vector3D
+from ladybug_geometry.geometry3d import LineSegment3D, Point3D, Vector3D
 
+from honeybee_energy_ph.construction.thermal_bridge import PhThermalBridge
 from honeybee_ph.bldg_segment import BldgSegment, group_hb_rooms_by_bldg_segment
+from honeybee_ph.properties.model import ModelPhProperties
 from honeybee_ph_utils.read_only import Freezable, ReadOnlyDict, ReadOnlyError, ReadOnlyList, is_read_only
 
 
@@ -248,6 +250,11 @@ def _model_dict():
     return json.loads(json.dumps(Model("m", rooms).to_dict())), shared, other
 
 
+def _thermal_bridge_dict():
+    line = LineSegment3D.from_end_points(Point3D(0, 0, 0), Point3D(1, 0, 0))
+    return PhThermalBridge("x", line).to_dict()
+
+
 def _as_v1(data):
     ph = data["properties"]["ph"]
     foundations = {d["identifier"]: d for d in ph.pop("foundations", [])}
@@ -296,6 +303,100 @@ def test_a_v1_room_without_a_link_keeps_its_own_default_segment():
     segments = [rm.properties.ph.ph_bldg_segment for rm in restored.rooms]
     assert segments[0] is segments[1]
     assert segments[2] is not segments[0] and segments[2].is_read_only
+
+
+def _v1_with_embedded_segment(link):
+    """A v1 file whose last HB Room embeds its segment, which only that HB Room defines when it has no link."""
+    data = _as_v1(_model_dict()[0])
+    rm_ph = data["rooms"][2]["properties"]["ph"]
+    seg_dict = data["properties"]["ph"]["bldg_segments"][1]
+    seg_dict.update(name="Annex", is_certified=False)
+    rm_ph["ph_bldg_segment"] = json.loads(json.dumps(seg_dict))
+    if not link:
+        rm_ph.pop("ph_bldg_segment_id")
+        data["properties"]["ph"]["bldg_segments"].pop(1)
+    return data
+
+
+def test_a_v1_room_that_embeds_its_segment_without_a_link_uses_it():
+    data = _v1_with_embedded_segment(link=False)
+    embedded = data["rooms"][2]["properties"]["ph"]["ph_bldg_segment"]
+    # -- A second HB Room that embeds an equal copy joins the same segment
+    data["rooms"][1]["properties"]["ph"].update(ph_bldg_segment=dict(embedded), ph_bldg_segment_id=None)
+
+    segments = [rm.properties.ph.ph_bldg_segment for rm in Model.from_dict(data).rooms]
+    assert segments[2].identifier == embedded["identifier"]
+    assert (segments[2].display_name, segments[2].is_certified) == ("Annex", False)
+    assert segments[1] is segments[2] and segments[2].is_read_only
+
+
+def test_a_v1_link_is_resolved_by_a_segment_another_room_embeds():
+    data = _v1_with_embedded_segment(link=False)
+    embedded = data["rooms"][2]["properties"]["ph"]["ph_bldg_segment"]
+    data["rooms"][0]["properties"]["ph"]["ph_bldg_segment_id"] = embedded["identifier"]
+
+    segments = [rm.properties.ph.ph_bldg_segment for rm in Model.from_dict(data).rooms]
+    assert segments[0] is segments[2]
+
+
+@pytest.mark.parametrize("has_identifier", [True, False])
+def test_a_v1_embedded_segment_must_agree_with_the_linked_one(has_identifier):
+    data = _v1_with_embedded_segment(link=True)
+    embedded = data["rooms"][2]["properties"]["ph"]["ph_bldg_segment"]
+    seg_id = embedded["identifier"]
+    if not has_identifier:
+        embedded.pop("identifier")
+    assert Model.from_dict(data).rooms[2].properties.ph.ph_bldg_segment.identifier == seg_id
+
+    embedded.update(name="Tower", is_certified=True)
+    with pytest.raises(Exception, match="Tower.*Annex"):
+        Model.from_dict(data)
+
+
+def test_a_v1_room_that_links_to_one_segment_and_embeds_another_is_refused():
+    data = _v1_with_embedded_segment(link=True)
+    rm_ph = data["rooms"][2]["properties"]["ph"]
+    rm_ph["ph_bldg_segment"]["identifier"] = "another"
+    with pytest.raises(Exception, match="{}.*another".format(rm_ph["ph_bldg_segment_id"])):
+        Model.from_dict(data)
+
+
+@pytest.mark.parametrize("identifier", [None, ""])
+def test_v1_embedded_segments_without_identifiers_stay_with_their_own_rooms(identifier):
+    data = _v1_with_embedded_segment(link=False)
+    annex, tower = data["rooms"][2]["properties"]["ph"], data["rooms"][1]["properties"]["ph"]
+    data["rooms"][0]["properties"]["ph"].pop("ph_bldg_segment_id")  # -- Neither a link nor an embedded segment
+    tower["ph_bldg_segment_id"] = identifier
+    tower["ph_bldg_segment"] = dict(annex["ph_bldg_segment"], name="Tower", identifier=identifier)
+    annex["ph_bldg_segment"].update(identifier=identifier, thermal_bridges={"x": _thermal_bridge_dict()})
+
+    for model in (Model.from_dict(data), Model.from_dict(Model.from_dict(data).to_dict())):
+        room_phs = [rm.properties.ph for rm in model.rooms]
+        assert [ph.ph_bldg_segment.display_name for ph in room_phs][1:] == ["Tower", "Annex"]
+        assert len({ph.ph_bldg_segment.identifier for ph in room_phs}) == 3
+        assert [len(ph.thermal_bridges) for ph in room_phs] == [0, 0, 1]
+
+
+def test_two_v1_rooms_that_embed_different_copies_of_a_segment_are_both_named():
+    data = _v1_with_embedded_segment(link=False)
+    embedded = data["rooms"][2]["properties"]["ph"]["ph_bldg_segment"]
+    data["rooms"][1]["properties"]["ph"].update(
+        ph_bldg_segment=dict(embedded, is_certified=True), ph_bldg_segment_id=embedded["identifier"]
+    )
+    with pytest.raises(Exception, match="HB Room 2 .*in HB Room 1"):
+        Model.from_dict(data)
+
+
+def test_a_v2_room_with_an_embedded_segment_is_refused():
+    data = _model_dict()[0]
+    data["rooms"][0]["properties"]["ph"]["ph_bldg_segment"] = data["properties"]["ph"]["building_segments"][0]
+    with pytest.raises(Exception, match="not embed it"):
+        Model.from_dict(data)
+    # -- The Thermal Bridge reader can be called on its own
+    with pytest.raises(ValueError, match="not embed it"):
+        ModelPhProperties.load_room_thermal_bridges_from_dict(
+            data["properties"]["ph"], [rm["properties"]["ph"] for rm in data["rooms"]]
+        )
 
 
 def test_a_v2_room_without_a_link_is_refused():

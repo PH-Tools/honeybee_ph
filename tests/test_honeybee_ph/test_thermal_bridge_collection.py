@@ -531,15 +531,14 @@ def test_v1_segment_copies_that_differ_only_in_omitted_defaults_agree():
     assert len(Model.from_dict(v1).properties.ph.thermal_bridges) == 2
 
 
-def test_v2_room_without_its_link_key_or_with_inline_segment_runs_fails():
+def test_v2_room_without_its_link_key_or_segment_with_runs_fails():
     data = four_rooms().to_dict()
     del data["rooms"][1]["properties"]["ph"]["thermal_bridge_collection_id"]
     with pytest.raises(Exception, match="no 'thermal_bridge_collection_id'"):
         Model.from_dict(data)
 
     data = four_rooms().to_dict()
-    rm_ph = data["rooms"][0]["properties"]["ph"]
-    rm_ph["ph_bldg_segment"] = dict(data["properties"]["ph"]["building_segments"][0], thermal_bridges={"x": {}})
+    data["properties"]["ph"]["building_segments"][0]["thermal_bridges"] = {"x": {}}
     with pytest.raises(Exception, match="Only v1 files store them on segments"):
         Model.from_dict(data)
 
