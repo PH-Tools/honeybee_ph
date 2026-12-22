@@ -132,7 +132,7 @@ Measured on the integration branch before and after [PHX #308](https://github.co
 
 | Repository | `refactor/shared-collections-v2` | Checks |
 |---|---|---|
-| Honeybee-PH | `204b2bb` (code as `c9f9a88`) | 2175 passed |
+| Honeybee-PH | `c96e581` (code as `c9f9a88`, documentation since) | 2175 passed |
 | PHX | `6388fc5` | 2277 passed, 11 skipped, no known failures |
 | honeybee_grasshopper_ph | `de6e03e` | 389 passed |
 | HBPH+ ([PR 14](https://github.com/PH-Tools/honeybee_grasshopper_ph_plus/pull/14)) | `c0b9759` | Its own replay |
@@ -172,6 +172,16 @@ Before step 1, settle the open PHX pull requests to `main` ([#305](https://githu
 Yanking is reversible and does not free the version number. Files already saved by v2 need v2.
 
 ### Manual checks
+
+**Results, 2026-12-22.** The release still waits for Ed's go.
+
+| Check | Result |
+|---|---|
+| 1 · METr | Passed on a real project: the v2 export matches the v1 export. The one difference added to the migration guide is a Foundation left without a name, `None` in v1 and `_unnamed_foundation_` plus an ID in v2 ([#235](https://github.com/PH-Tools/honeybee_ph/pull/235)) |
+| 2 · WUFI-Passive | Not run. Ed accepts the METr result in its place: the WUFI file takes several hours to open |
+| 3 · PHPP | Open |
+| 4 · Rhino on the Mac | Candidate installer worked in the normal Rhino. A definition last saved with v1.44.2 recomputed with no new messages. Going back to v1 is still to do |
+| 5 · Windows | Not run |
 
 What only Ed, or someone at the program, can confirm. The test kit is a local folder with the candidate packages, an installer for them and the installer back to v1. Work on a copy of a project. While the candidate is installed, do not edit the v1 checkouts: the deploy hook would copy v1 files over it. Finish by going back to v1, or the real 2.0.0 will count as already installed.
 

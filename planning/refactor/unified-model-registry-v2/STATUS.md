@@ -25,7 +25,7 @@ ISSUE: [Honeybee-PH #75](https://github.com/PH-Tools/honeybee_ph/issues/75) (rel
 | 10 | [Heat Pump Systems and cooling](phases/10-heat-pumps.md) | [#223](https://github.com/PH-Tools/honeybee_ph/issues/223) | Implemented on branch | `388c5c0` · 2148 passed | `445e098` · 372 passed | `68177f7` · 2180 passed, 11 skipped, 8 xfailed (PHX #266, #267, #259) | [Phase 10 record](phases/10-heat-pumps.md#phase-10-record); native replay passed |
 | 11 | [Integrated candidate](PLAN.md#11-complete-model-acceptance) | [#225](https://github.com/PH-Tools/honeybee_ph/issues/225) | Implemented on branch | `8836554` · 2153 passed | `6cd30a7` · 372 passed | `01b6ad9` · 2214 passed, 11 skipped, 8 xfailed (PHX #266, #267, #259) | [Phase 11 record](PLAN.md#phase-11-record); every native replay passed |
 | 11b | [File format](PLAN.md#file-format-record) | [#227](https://github.com/PH-Tools/honeybee_ph/issues/227) | Implemented on branch | `ddc07a4` · 2168 passed | `8843778` · 372 passed | `764aa2a` · 2214 passed, 11 skipped, 8 xfailed (PHX #266, #267, #259) | [File format record](PLAN.md#file-format-record); two native replays passed |
-| 12 | [Coordinated release](RELEASE.md) | [#230](https://github.com/PH-Tools/honeybee_ph/issues/230) | In progress: preparation. Release on hold for Ed | — | — | — | [Preparation and runbook](RELEASE.md#release-preparation-phase-12), [manual checks](RELEASE.md#manual-checks) |
+| 12 | [Coordinated release](RELEASE.md) | [#230](https://github.com/PH-Tools/honeybee_ph/issues/230) | Prepared. METr and Rhino on the Mac checked; PHPP open. Release on hold for Ed | — | — | — | [Preparation and runbook](RELEASE.md#release-preparation-phase-12), [manual checks](RELEASE.md#manual-checks) |
 
 ### Working agreements
 
