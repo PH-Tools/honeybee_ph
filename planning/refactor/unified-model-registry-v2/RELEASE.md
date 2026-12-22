@@ -5,7 +5,7 @@ STATUS: Scoped
 AUTHOR: Codex with Ed May
 ISSUE: [Honeybee-PH #75](https://github.com/PH-Tools/honeybee_ph/issues/75) (related HVAC scope)
 
-**Phase 12 issue** · To file. Before starting release execution, [create and link a new issue](ISSUES.md) for phase 12. Include the umbrella, phase 11, all three final PRs and the source reports. Record the reciprocal links here and in the tracker.
+**Phase 12 issue** · [#230](https://github.com/PH-Tools/honeybee_ph/issues/230), child of [#199](https://github.com/PH-Tools/honeybee_ph/issues/199), after [#227](https://github.com/PH-Tools/honeybee_ph/issues/227) and [#225](https://github.com/PH-Tools/honeybee_ph/issues/225). Preparation started 2026-12-22. **The release is on hold until the [manual checks](#manual-checks) pass and Ed says go.**
 
 Use [HB #73](https://github.com/PH-Tools/honeybee_ph/issues/73) and [HB #75](https://github.com/PH-Tools/honeybee_ph/issues/75) to explain why a valid-looking file can be incomplete. Verify [GH #118](https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/118) against saved scripts and [PHX #266](https://github.com/PH-Tools/PHX/issues/266) against the actual released converter before closing the rollout.
 
@@ -71,19 +71,22 @@ Command-line converters, the ten-category model, each pair in its own environmen
 
 ### Decisions and approvals phase 12 needs
 
-Ed decides these. The recommendation is what is built, where something is built.
+**Decided by Ed, 2026-12-22**
 
-1. **Go-ahead** to merge the three branches to `main` and publish. Merging Honeybee-PH or PHX to `main` publishes to PyPI at once.
-2. **Version numbers.** 2.0.0 for all three (recommended), using the `bump:major` label and the Grasshopper workflow's `major` level.
-3. **PHX #266, #267, #259 and #224: decided 2026-12-22.** Ed: fix them in v2, with #299, and release them together. Done on the branch in [PHX #308](https://github.com/PH-Tools/PHX/pull/308). Close the five issues when 2.0 is released.
-4. **Items over two certified segments: decided by Ed 2026-12-22 and built.** Allowed for every category; see the [sharing rule](STATUS.md#sharing-rule). Still open: Ed has not commented on the one warning PHX gives.
-5. **A nonblank Honeybee prefix makes a new installation** (Foundations excepted).
-6. **v1 hot water copies** are joined only when they share a pipe.
-7. **v2 files opened in v1:** decided 2026-12-22 and built. v2 files write `building_segments`, so released v1 stops ([file format record](PLAN.md#file-format-record)).
-8. **Downstream readers:** PH-Navigator, PH-Composer, HBPH+, CarbonCheck and honeybee-ph-schema need a v2 reader (`building_segments`, `format_version`) before users feed them v2 files. Decide which must be ready on release day.
-9. **PHX #299: decided 2026-12-22,** fixed on the branch with item 3. The numbers it changes are in [the table below](#exported-numbers-that-change-with-phx-308).
-10. **Release window** with other traffic to the three `main` branches frozen, and one Rhino session for the installer and a real project canvas.
-11. **Two files released v1 still opens incompletely, without a message:** HB Rooms saved on their own (Thermal Bridges missing) and an HB Model exported from Python with `ph_hvac` but not `ph` (all systems missing). Recommended: document both, since a complete HB Model is the way to share work.
+| Subject | Decision |
+|---|---|
+| Version | 2.0.0 for Honeybee-PH, PHX and the Grasshopper components |
+| File format | v2 files use `building_segments` and `format_version`, so released v1 stops ([record](PLAN.md#file-format-record)) |
+| Leftover v1 stubs | Raise an error through 2.x, removed in 3.0 |
+| PHX #259, #266, #267, #224, #299 | Fixed in 2.0 ([PHX #308](https://github.com/PH-Tools/PHX/pull/308)). Close them when it ships |
+| Items over several certified segments | Allowed for every category, counted in full in each ([rule](STATUS.md#sharing-rule)) |
+| Honeybee prefix | Makes new equipment, Foundations excepted |
+| v1 hot water copies | Joined only when they share a pipe |
+| Downstream tools | HBPH+ and honeybee-ph-schema on release day. PH-Navigator, PH-Composer and CarbonCheck follow |
+
+**Still needed from Ed:** the go-ahead, after the [manual checks](#manual-checks), and a window with no other merges to the three `main` branches. He has not commented on the one PHX warning about shared items.
+
+**Documented, not changed:** two files released v1 still opens incompletely without a message, HB Rooms saved on their own (Thermal Bridges missing) and an HB Model exported from Python with `ph_hvac` but not `ph` (all systems missing). Both are in the migration guide.
 
 **Changes users will see,** for the migration guide: Thermal Bridge quantities now reach WUFI and METr (PHX #302). A cooling coverage typed in Create Space Conditioning System is applied. WUFI files with 200 kW or more of cooling no longer gain a dehumidification setting (PHX #235). A warning appears when heaters and heat pumps together cover more than 100% of a load. In-place edits of shared objects raise `ReadOnlyError`. An item on HB Rooms of two certified Building Segments counts in full in both cases, as in v1, and PHX now names such items in one warning. When cases share a dwelling and only one states its number of people, the others now keep the occupants derived from their HB People loads (v1 exported them with none). Several cooling heat pumps, and merged range hoods or dryers, export different numbers (next table).
 
@@ -105,6 +108,57 @@ Measured on the integration branch before and after [PHX #308](https://github.co
 - **Still open, Ed to decide:** with exhaust merging off, the default, several hood or dryer objects still write one line each, while Phius asks for one line per type.
 - **Importing a WUFI file** with several cooling heat pumps in one system now divides the system's capacity and airflow between them. Before, each got the whole amount.
 - **For scripts.** A repeated import no longer doubles PV ([#266](https://github.com/PH-Tools/PHX/issues/266)). `merge_all_devices` raises a `ValueError` when two device types share an identifier ([#267](https://github.com/PH-Tools/PHX/issues/267)), and a merge that fails leaves the collection as it was ([#259](https://github.com/PH-Tools/PHX/issues/259)). Adding two sets of cooling parameters with `+` sums capacity instead of averaging it.
+
+## Release preparation, phase 12
+
+2026-12-22 · [HB #231](https://github.com/PH-Tools/honeybee_ph/pull/231), [PHX #313](https://github.com/PH-Tools/PHX/pull/313), [GH #141](https://github.com/PH-Tools/honeybee_grasshopper_ph/pull/141) into the integration branches.
+
+**Found while preparing**
+
+- **Honeybee-PH would have been released as 1.33.106.** Its workflow read `bump:major` only from a merge commit, and `pr_merge.py` squashes. The label did not exist either. The workflow now uses PHX's rule, both labels exist, and all three workflows stop before publishing v2 code under a 1.x number.
+- **Its release run would have failed.** The downstream test on `main` installed the 1.x Grasshopper components and PHX. It now uses the matching sibling branches while they exist.
+- **The installer never upgraded an installed Honeybee-PH on Windows.** It ran pip through the Windows shell, which read the `>` in `honeybee-ph>=1.33.105` as a redirect. Reproduced and fixed with IronPython 2.7.12 on a Windows runner.
+- **An installer file saved before 2.0 leaves a mixed set:** v1 libraries, which already satisfy its versions, and v2 components from `main`. It reports success. Every v2 component now stops with a message naming the new installer.
+
+**Version limits.** PHX asks for `honeybee-ph>=2.0.0,<3`, and `requirements.txt` in the Grasshopper repository for both packages in the same range. The installer panel keeps `>=` without an upper limit: it always takes the components from `main`, so the newest libraries are the matching ones. PHX, the components and Honeybee-PH also check each other's installed code and say what to update.
+
+**Continuous integration.** `.github/scripts/candidate_wheels.py` builds unpublished siblings as `2.0.0+candidate.g<commit>`. PHX and Grasshopper use only PyPI on `main`, so neither can be released ahead of what it needs.
+
+**For users.** [Migration guide](https://github.com/PH-Tools/honeybee_ph/blob/refactor/shared-collections-v2/docs/migrating-to-2.md), `constraints-v1.txt` in Honeybee-PH, and `hbph_installer_v1.ghx`, which goes back to v1.46.0.
+
+### Release runbook
+
+Do not start without Ed's go. Record the merged commit and the published version at each step.
+
+1. **PHX 1.61.38,** on its own, a few minutes before the rest: `honeybee-ph>=1.33.102,<2` on `main`. Then pip never pairs the old PHX with Honeybee-PH 2 in a new environment, during the gap or later. Recommended. Without it a new `pip install PHX` between steps 3 and 4 gets a pair that stops with an update message. It cannot help an environment that already has an older PHX.
+2. **Final PRs,** `refactor/shared-collections-v2` to `main` in the three repositories, after merging the current `main` into each. Label Honeybee-PH and PHX `bump:major`. All checks green on the reviewed heads.
+3. **Honeybee-PH.** Merge. Wait for PyPI to show 2.0.0. Install it in a new environment and load a v1 and a v2 file.
+4. **PHX.** On its PR run `uv lock`, now that 2.0.0 can be resolved, and push. Its checks then run against PyPI, because the Honeybee-PH branch is gone. Merge. Check the published wheel's requirement and convert both files.
+5. **Grasshopper and HBPH+.** Merge both within minutes of each other: the installer takes both from `main`. From here old installers fetch v2 components.
+6. **Dispatch the Grasshopper release** with level `major`. Check that it resolved 2.0.0 for both packages, then download the released installer and run it. Dispatch the HBPH+ release.
+7. **honeybee-ph-schema.** The Honeybee-PH release already notifies it. Merge its PR and check the run.
+8. **Close out.** Close the fixed issues against their acceptance, remove `candidate_wheels.py` and the integration branch from the workflows, and update the context documents.
+
+**If a step fails**
+
+| Failure | State for users | Do |
+|---|---|---|
+| Honeybee-PH checks fail on `main` | Nothing published | Fix on a PR and merge, or revert the merge |
+| Honeybee-PH published, PHX blocked | New installs of PHX get 1.61.38 with Honeybee-PH 1. An upgraded Honeybee-PH stops on export and says to update PHX | Fix PHX forward. If it takes more than a day, yank Honeybee-PH 2.0.0: pip then ignores it unless pinned |
+| PHX published, Grasshopper blocked | Python users complete. The v1 installer brings v2 libraries with v1 components to anyone who installs fresh | Merge Grasshopper and HBPH+ first, fix the release workflow after |
+| A defect in 2.0.0 | As found | Release 2.0.1. Users can go back with `hbph_installer_v1.ghx` or `constraints-v1.txt` |
+
+Yanking is reversible and does not free the version number. Files already saved by v2 need v2.
+
+### Manual checks
+
+What only Ed, or someone at the program, can confirm. Use the candidate installer on a copy of a project.
+
+1. **METr:** open the candidate's export of a real project and compare it with the v1 export. Being done in its own thread, in the browser.
+2. **WUFI-Passive:** open the same project's XML. No import errors, and the same case count, zones, systems, Thermal Bridges and results as the v1 export, except for the [listed changes](#exported-numbers-that-change-with-phx-308).
+3. **PHPP:** write the project to an open workbook. Compare Areas, Ground, Ventilation, DHW and PV with a v1 export.
+4. **Rhino on the Mac:** run the candidate installer in the normal Rhino, restart, open one real definition, recompute. No red components, no rewiring. Then run `hbph_installer_v1.ghx`, restart, and confirm v1 works again.
+5. **Windows:** the same as 4 in a real Rhino. The installer's code has been run on Windows, outside Rhino.
 
 ## Publication interlock
 
