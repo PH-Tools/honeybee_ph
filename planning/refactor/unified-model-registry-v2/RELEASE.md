@@ -75,17 +75,36 @@ Ed decides these. The recommendation is what is built, where something is built.
 
 1. **Go-ahead** to merge the three branches to `main` and publish. Merging Honeybee-PH or PHX to `main` publishes to PyPI at once.
 2. **Version numbers.** 2.0.0 for all three (recommended), using the `bump:major` label and the Grasshopper workflow's `major` level.
-3. **PHX #266, #267, #259 (and #224):** fix before the release or carry past it. Recommended: carry them. An HB Model cannot reach #267, and none is new in v2.
+3. **PHX #266, #267, #259 and #224: decided 2026-12-22.** Ed: fix them in v2, with #299, and release them together. Done on the branch in [PHX #308](https://github.com/PH-Tools/PHX/pull/308). Close the five issues when 2.0 is released.
 4. **Items over two certified segments:** refused with ducts or hot water piping, and for PV, supportive and exhaust devices, Thermal Bridges and Foundations. Allowed for ductless ventilation, hot water plant, heaters and heat pumps.
 5. **A nonblank Honeybee prefix makes a new installation** (Foundations excepted).
 6. **v1 hot water copies** are joined only when they share a pipe.
 7. **v2 files opened in v1:** decided 2026-12-22 and built. v2 files write `building_segments`, so released v1 stops ([file format record](PLAN.md#file-format-record)).
 8. **Downstream readers:** PH-Navigator, PH-Composer, HBPH+, CarbonCheck and honeybee-ph-schema need a v2 reader (`building_segments`, `format_version`) before users feed them v2 files. Decide which must be ready on release day.
-9. **PHX #299** (several heat pumps that cool: WUFI averages capacities, METr keeps the last) changes real numbers in released versions too. Decide whether it holds the release. Recommended: no.
+9. **PHX #299: decided 2026-12-22,** fixed on the branch with item 3. The numbers it changes are in [the table below](#exported-numbers-that-change-with-phx-308).
 10. **Release window** with other traffic to the three `main` branches frozen, and one Rhino session for the installer and a real project canvas.
 11. **Two files released v1 still opens incompletely, without a message:** HB Rooms saved on their own (Thermal Bridges missing) and an HB Model exported from Python with `ph_hvac` but not `ph` (all systems missing). Recommended: document both, since a complete HB Model is the way to share work.
 
-**Changes users will see,** for the migration guide: Thermal Bridge quantities now reach WUFI and METr (PHX #302). A cooling coverage typed in Create Space Conditioning System is applied. WUFI files with 200 kW or more of cooling no longer gain a dehumidification setting (PHX #235). A warning appears when heaters and heat pumps together cover more than 100% of a load. In-place edits of shared objects raise `ReadOnlyError`.
+**Changes users will see,** for the migration guide: Thermal Bridge quantities now reach WUFI and METr (PHX #302). A cooling coverage typed in Create Space Conditioning System is applied. WUFI files with 200 kW or more of cooling no longer gain a dehumidification setting (PHX #235). A warning appears when heaters and heat pumps together cover more than 100% of a load. In-place edits of shared objects raise `ReadOnlyError`. Several cooling heat pumps, and merged range hoods or dryers, export different numbers (next table).
+
+### Exported numbers that change with PHX #308
+
+Measured on the integration branch before and after [PHX #308](https://github.com/PH-Tools/PHX/pull/308) (2026-12-22). The old numbers are the released behavior too. A model with one cooling heat pump, or with exhaust merging off, is unchanged.
+
+| Model | Before | After, the same in WUFI and METr | Issue |
+|---|---|---|---|
+| Recirculation 5 kW at COP 3, 500 m³/h, and 8 kW at COP 4, 800 m³/h, each covering 50% of cooling | WUFI 6.5 kW, COP 3.5, 650 m³/h. METr 8 kW, COP 4, 800 m³/h | 13 kW, COP 3.43, 1,300 m³/h | [#299](https://github.com/PH-Tools/PHX/issues/299) |
+| Recirculation 5 kW at COP 3, and a panel at COP 5, 50% each | WUFI 7.5 kW, COP 3.5, panel COP 4.5. METr 5 kW, COP 3, panel COP 5 | 5 kW, COP 3, panel COP 5 | #299 |
+| Four heat pumps of 100 kW, 25% each | WUFI three systems of 66.7 kW, 200 kW in all. METr 100 kW | WUFI three systems of 133.3 kW, 400 kW in all. METr 400 kW | #299 |
+| Two range hoods, 100 and 200 m³/h, exhaust merging on | One line of 300 m³/h | One line of 150 m³/h | [#224](https://github.com/PH-Tools/PHX/issues/224) |
+| Three range hoods of 100 m³/h, exhaust merging on | One line of 300 m³/h | One line of 100 m³/h | #224 |
+
+- **Cooling rule.** Per cooling mode, over the heat pumps that use it: capacity and airflow add up, the coil temperature is the lowest, and the COP is the one that uses the same electricity as the separate units, 1 / Σ(share / COP). A unit's share is its cooling coverage over the total, so enter real coverages: units all left at 100% count equally, whatever their size (PHX already warns above 100%).
+- **Hood and dryer rule.** One line per type at the average flow of one unit, weighted by quantity (Phius 2024 §1.4.4.10, Phius 2021 §6.7.4). User-defined exhaust still writes the total flow.
+- **WUFI files of 200 kW or more of recirculation cooling** are still split into systems under 200 kW, now sized per system. Supply-air cooling is not split ([#310](https://github.com/PH-Tools/PHX/issues/310), older).
+- **Still open, Ed to decide:** with exhaust merging off, the default, several hood or dryer objects still write one line each, while Phius asks for one line per type.
+- **Importing a WUFI file** with several cooling heat pumps in one system now divides the system's capacity and airflow between them. Before, each got the whole amount.
+- **For scripts.** A repeated import no longer doubles PV ([#266](https://github.com/PH-Tools/PHX/issues/266)). `merge_all_devices` raises a `ValueError` when two device types share an identifier ([#267](https://github.com/PH-Tools/PHX/issues/267)), and a merge that fails leaves the collection as it was ([#259](https://github.com/PH-Tools/PHX/issues/259)). Adding two sets of cooling parameters with `+` sums capacity instead of averaging it.
 
 ## Publication interlock
 
