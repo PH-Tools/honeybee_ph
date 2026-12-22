@@ -5,7 +5,7 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
-  # -- Manual release: re-runs a release a failed push left unpublished.
+  # -- Manual release: finishes a release that failed, or releases what is on main.
   workflow_dispatch:
 
 jobs:
@@ -109,28 +109,40 @@ jobs:
           fi
           echo "latest_tag=$latest_tag" >> "$GITHUB_OUTPUT"
           echo "head_sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          # -- An earlier run may have pushed the latest tag and then failed to upload it. A manual run or a
+          # -- re-run then publishes that tag as it is, and releases nothing newer: start another run for that.
+          # -- A normal push never looks, because PyPI can take a minute to list a version it just received.
+          if [ -n "$latest_tag" ] && { [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ] || [ "$GITHUB_RUN_ATTEMPT" -gt 1 ]; }; then
+            on_pypi="$(python .github/scripts/is_on_pypi.py honeybee-ph "${latest_tag#v}")"
+            if [ "$on_pypi" = "false" ]; then
+              echo "::notice::$latest_tag is tagged but not on PyPI. This run publishes it, without a new version."
+              echo "unpublished_tag=$latest_tag" >> "$GITHUB_OUTPUT"
+            fi
+          fi
 
       - name: Determine version bump
         id: bump_level
         uses: actions/github-script@v8
         env:
           ALREADY_RELEASED: ${{ steps.sync.outputs.already_released }}
+          UNPUBLISHED_TAG: ${{ steps.sync.outputs.unpublished_tag }}
           LATEST_TAG: ${{ steps.sync.outputs.latest_tag }}
           HEAD_SHA: ${{ steps.sync.outputs.head_sha }}
         with:
           retries: 3
           script: |
-            // An earlier run already released this commit (it bumped from a later main).
-            if (process.env.ALREADY_RELEASED === 'true') {
+            // An earlier run already released this commit (it bumped from a later main), or
+            // left a tag that this run publishes instead of making a new version.
+            if (process.env.ALREADY_RELEASED === 'true' || process.env.UNPUBLISHED_TAG) {
               core.setOutput('level', 'none');
               return;
             }
             // No release when the push changed nothing shippable (planning
-            // docs, context, markdown, CI config). On any doubt (compare
+            // docs, context, markdown, tests, CI config). On any doubt (compare
             // fails, file list truncated) fall through to releasing. A manual
             // run has no push range: it skips this check and takes its level
             // from the labels below, like a push.
-            const NON_RELEASE = [/^planning\//, /^context\//, /^docs\//, /^\.github\//, /\.md$/i, /^\.gitignore$/];
+            const NON_RELEASE = [/^planning\//, /^context\//, /^docs\//, /^\.github\//, /^tests\//, /\.md$/i, /^\.gitignore$/];
             if (context.eventName === 'push') try {
               const { data: cmp } = await github.rest.repos.compareCommits({
                 owner: context.repo.owner,
@@ -195,9 +207,13 @@ jobs:
           NEW_VERSION: ${{ steps.bump.outputs.new_version }}
         run: python .github/scripts/check_release_version.py "$NEW_VERSION" honeybee_ph_utils/format_version.py FORMAT_VERSION
 
+      - name: Check out the unpublished tag
+        if: steps.sync.outputs.unpublished_tag != ''
+        run: git checkout --detach "${{ steps.sync.outputs.unpublished_tag }}"
+
       # -- Before the tag is pushed: a build that fails leaves nothing behind.
       - name: Build package
-        if: steps.bump_level.outputs.level != 'none'
+        if: steps.bump_level.outputs.level != 'none' || steps.sync.outputs.unpublished_tag != ''
         run: python -m build
 
       - name: Push version commit and tag
@@ -205,12 +221,15 @@ jobs:
         run: git push --atomic origin main "v${{ steps.bump.outputs.new_version }}"
 
       - name: Publish to PyPI
-        if: steps.bump_level.outputs.level != 'none'
+        if: steps.bump_level.outputs.level != 'none' || steps.sync.outputs.unpublished_tag != ''
         uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          # -- Only when finishing a failed release: one of its two files may already be there.
+          skip-existing: ${{ steps.sync.outputs.unpublished_tag != '' }}
 
       - name: Create GitHub Release
-        if: steps.bump_level.outputs.level != 'none'
+        if: steps.bump_level.outputs.level != 'none' || steps.sync.outputs.unpublished_tag != ''
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v${{ steps.bump.outputs.new_version }}
+          tag_name: ${{ steps.sync.outputs.unpublished_tag || format('v{0}', steps.bump.outputs.new_version) }}
           generate_release_notes: true
