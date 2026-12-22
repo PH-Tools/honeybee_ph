@@ -245,7 +245,7 @@ class EnumProperty(object):
         self.attribute_name = attribute_name  # normally the same as the Class Attribute
         self.phpp_version = _phpp_version
         self.enum = self._create_enum_class()
-        self.enum.allowed = self.allowed_inputs[self.attribute_name][self.phpp_version]
+        self.enum.allowed = tuple(self.allowed_inputs[self.attribute_name][self.phpp_version])
         if "_" in self.enum.allowed:
             self.enum._placeholders = ("_",)
 

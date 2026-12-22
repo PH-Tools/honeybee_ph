@@ -77,7 +77,7 @@ class PhHvacPipeMaterial(enumerables.CustomEnum):
         8-PEX_CTS_SDR: PEX CTS SDR.
     """
 
-    allowed = [
+    allowed = (
         "1-COPPER_M",
         "2-COPPER_L",
         "3-COPPER_K",
@@ -86,7 +86,7 @@ class PhHvacPipeMaterial(enumerables.CustomEnum):
         "6-PEX",
         "7-PE",
         "8-PEX_CTS_SDR",
-    ]
+    )
 
     def __init__(self, _value=2):
         # type: (Union[str, int]) -> None
@@ -114,11 +114,11 @@ class PhHvacPipeInsulationQuality(enumerables.CustomEnum):
         3-GOOD
     """
 
-    allowed = [
+    allowed = (
         "1-NONE",
         "2-MODERATE",
         "3-GOOD",
-    ]
+    )
 
     def __init__(self, _value=1):
         # type: (Union[str, int]) -> None

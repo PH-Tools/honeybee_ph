@@ -31,12 +31,12 @@ class StudSpacingInches(CustomEnum):
         24: 24-inch on-center spacing.
     """
 
-    allowed = [
+    allowed = (
         "6",
         "12",
         "16",
         "24",
-    ]
+    )
 
     def __init__(self, _value=1):
         # type: (str | int) -> None
@@ -53,12 +53,12 @@ class StudThicknessMil(CustomEnum):
         68: 68-mil designation thickness.
     """
 
-    allowed = [
+    allowed = (
         "33",
         "43",
         "54",
         "68",
-    ]
+    )
 
     def __init__(self, _value=1):
         # type: (str | int) -> None

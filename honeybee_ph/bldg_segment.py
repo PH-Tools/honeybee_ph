@@ -42,7 +42,7 @@ class PhVentilationSummerBypassMode(enumerables.CustomEnum):
         4-Always: Heat recovery always on in summer.
     """
 
-    allowed = ["1-None", "2-Temperature Controlled", "3-Enthalpy Controlled", "4-Always"]
+    allowed = ("1-None", "2-Temperature Controlled", "3-Enthalpy Controlled", "4-Always")
 
     def __init__(self, _value=1):
         # type: (Union[str, int]) -> None
@@ -62,7 +62,7 @@ class PhWindExposureType(enumerables.CustomEnum):
         7-ONE_SIDE_EXPOSED_HIGH_SCREENING: One exposed side, high screening.
     """
 
-    allowed = [
+    allowed = (
         "1-SEVERAL_SIDES_EXPOSED_NO_SCREENING",
         "2-SEVERAL_SIDES_EXPOSED_MODERATE_SCREENING",
         "3-SEVERAL_SIDES_EXPOSED_HIGH_SCREENING",
@@ -70,7 +70,7 @@ class PhWindExposureType(enumerables.CustomEnum):
         "5-ONE_SIDE_EXPOSED_MODERATE_SCREENING",
         "6-USER_DEFINED",
         "7-ONE_SIDE_EXPOSED_HIGH_SCREENING",
-    ]
+    )
 
     def __init__(self, _value=1):
         # type: (Union[str, int]) -> None
@@ -85,10 +85,10 @@ class PhSummerVentilationExtractSystemControl(enumerables.CustomEnum):
         2-HUMIDITY_CONTROLLED: Controlled by humidity setpoint.
     """
 
-    allowed = [
+    allowed = (
         "1-TEMPERATURE_CONTROLLED",
         "2-HUMIDITY_CONTROLLED",
-    ]
+    )
 
     def __init__(self, _value=1):
         # type: (Union[str, int]) -> None

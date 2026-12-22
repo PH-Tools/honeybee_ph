@@ -44,13 +44,13 @@ class PhFoundationType(enumerables.CustomEnum):
         5-NONE: No foundation modeled.
     """
 
-    allowed = [
+    allowed = (
         "1-HEATED_BASEMENT",
         "2-UNHEATED_BASEMENT",
         "3-SLAB_ON_GRADE",
         "4-VENTED_CRAWLSPACE",
         "5-NONE",
-    ]
+    )
 
     def __init__(self, _value=1):
         # type: (Union[str, int]) -> None
@@ -66,11 +66,11 @@ class PhSlabEdgeInsulationPosition(enumerables.CustomEnum):
         3-VERTICAL: Vertical insulation extending downward from slab edge.
     """
 
-    allowed = [
+    allowed = (
         "1-UNDEFINED",
         "2-HORIZONTAL",
         "3-VERTICAL",
-    ]
+    )
 
     def __init__(self, _value=1):
         # type: (Union[str, int]) -> None

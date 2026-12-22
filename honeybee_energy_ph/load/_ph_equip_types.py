@@ -14,10 +14,10 @@ except ImportError as e:
 
 
 class PhDishwasherType(enumerables.CustomEnum):
-    allowed = [
+    allowed = (
         "1-DHW CONNECTION",
         "2-COLD WATER CONNECTION",
-    ]
+    )
 
     def __init__(self, _value=1):
         # type: (int | str) -> None
@@ -25,10 +25,10 @@ class PhDishwasherType(enumerables.CustomEnum):
 
 
 class PhClothesWasherType(enumerables.CustomEnum):
-    allowed = [
+    allowed = (
         "1-DHW CONNECTION",
         "2-COLD WATER CONNECTION",
-    ]
+    )
 
     def __init__(self, _value=1):
         # type: (int | str) -> None
@@ -36,7 +36,7 @@ class PhClothesWasherType(enumerables.CustomEnum):
 
 
 class PhClothesDryerType(enumerables.CustomEnum):
-    allowed = [
+    allowed = (
         "1-CLOTHES LINE",
         "2-DRYING CLOSET (COLD!)",
         "3-DRYING CLOSET (COLD!) IN EXTRACT AIR",
@@ -44,7 +44,7 @@ class PhClothesDryerType(enumerables.CustomEnum):
         "5-ELECTRIC EXHAUST AIR DRYER",
         "6-GAS EXHAUST AIR DRYER",
         "7-HEAT PUMP DRYER",
-    ]
+    )
 
     def __init__(self, _value=1):
         # type: (int | str) -> None
@@ -52,11 +52,11 @@ class PhClothesDryerType(enumerables.CustomEnum):
 
 
 class PhCookingType(enumerables.CustomEnum):
-    allowed = [
+    allowed = (
         "1-ELECTRICITY",
         "2-NATURAL GAS",
         "3-LPG",
-    ]
+    )
 
     def __init__(self, _value=1):
         # type: (int | str) -> None
