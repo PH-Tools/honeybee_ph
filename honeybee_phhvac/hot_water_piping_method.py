@@ -24,6 +24,7 @@ except ImportError:
 
 try:
     from honeybee_ph_utils import enumerables
+    from honeybee_ph_utils.read_only import Freezable
 except ImportError as e:
     raise ImportError("Failed to import honeybee_ph_utils", e)
 
@@ -126,8 +127,11 @@ class PhHwUnitsOrFloors(enumerables.CustomEnum):
         super(PhHwUnitsOrFloors, self).__init__(_value)
 
 
-class _PhHwPipingMethodBase(object):
-    """Shared behavior for the hot water piping calculation method objects."""
+class _PhHwPipingMethodBase(Freezable):
+    """Shared behavior for the hot water piping calculation method objects.
+
+    Freezable, so a Hot Water System that HB Rooms share holds its method read-only.
+    """
 
     @property
     def calc_method(self):

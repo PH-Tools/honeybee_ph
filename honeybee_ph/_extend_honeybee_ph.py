@@ -12,6 +12,8 @@ from honeybee.properties import (
     ShadeProperties,
 )
 
+from honeybee_ph_utils.format_version import check_model_format_version
+
 from .properties.aperture import AperturePhProperties
 from .properties.door import DoorPhProperties
 from .properties.face import FacePhProperties
@@ -86,3 +88,21 @@ setattr(ApertureProperties, "ph", property(aperture_ph_properties))
 setattr(DoorProperties, "ph", property(door_ph_properties))
 setattr(SpaceProperties, "ph", property(space_ph_properties))
 setattr(ShadeProperties, "ph", property(shade_ph_properties))
+
+
+# Step 4)
+# Check the file format before any extension reads its part of an HB Model dict. Honeybee applies the
+# extensions in name order, so 'energy' reads PH data on loads and constructions before 'ph' is reached,
+# and a file in a newer format could fail there first, with an error that does not say what to do.
+def _check_format_first(apply_properties):
+    # -- The original is held in a closure: a module global would point at the wrapper itself after a reload.
+    def apply_properties_from_dict(self, data):
+        # type: (ModelProperties, dict) -> None
+        """Apply extension properties from a Model dictionary, once its Honeybee-PH file format is known to be readable."""
+        check_model_format_version(data)
+        apply_properties(self, data)
+
+    return apply_properties_from_dict
+
+
+setattr(ModelProperties, "apply_properties_from_dict", _check_format_first(ModelProperties.apply_properties_from_dict))

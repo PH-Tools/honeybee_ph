@@ -27,10 +27,11 @@ def test_ModelPhProperties_duplicate():
     assert new_model_ph_properties.team != None
 
 
-def test_ModelPhProperties_get_bldg_segment_dicts():
+def test_ModelPhProperties_bldg_segments_of_an_empty_model():
     host = FakeHost()
     model_ph_properties = ModelPhProperties((host))
-    assert model_ph_properties._get_bldg_segment_dicts() == []
+    assert model_ph_properties.bldg_segments == []
+    assert model_ph_properties.rooms_by_bldg_segment() == []
 
 
 def test_ModelPhProperties_unabridged_dict_round_trip():

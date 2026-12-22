@@ -4,10 +4,10 @@
 """Building 'Segment' Level Data Attributes"""
 
 import warnings
-from copy import copy
+from copy import copy, deepcopy
 
 try:
-    from typing import Any, Dict, Union
+    from typing import Any, Dict, Iterable, List, Tuple, Union
 except ImportError:
     pass  # Python2.7
 
@@ -18,14 +18,12 @@ except ImportError as e:
     raise ImportError("\nFailed to import ladybug_geometry:\n\t{}".format(e))
 
 try:
-    from honeybee_energy_ph.construction.thermal_bridge import PhThermalBridge
-except ImportError as e:
-    raise ImportError("\nFailed to import honeybee_energy_ph.construction:\n\t{}".format(e))
-
-try:
     from honeybee_ph import _base, phi, phius, site
     from honeybee_ph_standards.sourcefactors import factors
     from honeybee_ph_utils import enumerables
+    from honeybee_ph_utils.format_version import HOW_TO_UPDATE
+    from honeybee_ph_utils.identifiers import without_nested_identifiers
+    from honeybee_ph_utils.read_only import is_read_only, make_read_only
 except ImportError as e:
     raise ImportError("\nFailed to import honeybee_ph:\n\t{}".format(e))
 
@@ -305,11 +303,40 @@ class SetPoints(_base._Base):
 ## -- Building Segment Class
 
 
+class SegmentThermalBridgesRemovedError(Exception):
+    """Raised by the removed BldgSegment Thermal Bridge API.
+
+    Deliberately not an AttributeError, so that CPython's hasattr() and getattr()
+    with a default cannot hide the change and report zero Thermal Bridges.
+    """
+
+    MESSAGE = (
+        "Building Segments no longer hold Thermal Bridges. Thermal Bridges are "
+        "assigned to HB Rooms. Read one HB Room's runs with room.properties.ph.thermal_bridges, a group's "
+        "with ThermalBridgeCollection.for_rooms(rooms), or a whole Model's with "
+        "model.properties.ph.thermal_bridges. Add runs with "
+        "ph.thermal_bridges = ph.thermal_bridges.with_added(runs).\n"
+        "If this appeared during an export, nothing was exported because the installed PHX is older than 2.0. "
+        "Update it:\n" + HOW_TO_UPDATE
+    )
+
+    def __init__(self):
+        super(SegmentThermalBridgesRemovedError, self).__init__(self.MESSAGE)
+
+
+READ_ONLY_MESSAGE = (
+    "This Building Segment is shared by HB Rooms, so it and everything it holds are read-only. "
+    "To change it, edit a copy and assign the copy to every HB Room of the group: "
+    "seg = room.properties.ph.ph_bldg_segment.duplicate(), change seg, then "
+    "room.properties.ph.ph_bldg_segment = seg for each HB Room. The copy keeps the identifier, "
+    "so the HB Rooms stay one Building Segment. A separate assessment needs a new BldgSegment()."
+)
+
+
 class BldgSegment(_base._Base):
     """A building segment representing one thermally distinct zone for PH certification.
 
-    Contains site/climate data, certification settings, setpoints, thermal bridges,
-    and summer ventilation parameters. Typically one per building, but multi-zone
+    Contains site/climate data, certification settings, setpoints and summer ventilation parameters. Typically one per building, but multi-zone
     models may have several.
 
     Attributes:
@@ -325,14 +352,17 @@ class BldgSegment(_base._Base):
             Default: 20.0.
         non_combustible_materials (bool): True if non-combustible construction.
             Default: False.
-        thermal_bridges (Dict[str, PhThermalBridge]): Thermal bridges keyed by
-            identifier.
         wind_exposure_type (PhWindExposureType): Wind exposure classification.
         summer_ventilation (SummerVentilation): Summer ventilation parameters.
         is_certified (bool): True if the segment is in certification scope (default),
             False if it is a conditioned non-certified neighboring segment intended
-            to contribute only shading and a same-conditions boundary (Case/Variant
-            omission in export depends on PH-Tools/PHX#257).
+            to contribute only a same-conditions boundary, and shading if the PHX
+            export asks for it (it exports no Case/Variant of its own).
+
+    An HB Room holds a read-only Building Segment (see as_read_only), which any
+    number of HB Rooms share. The identifier names the group: every HB Room with
+    the same identifier is one Building Segment, one PH Case. duplicate() returns
+    an editable copy that keeps the identifier.
     """
 
     def __init__(self):
@@ -348,10 +378,48 @@ class BldgSegment(_base._Base):
         self.set_points = SetPoints()
         self.mech_room_temp = 20.0
         self.non_combustible_materials = False
-        self.thermal_bridges = {}  # type: Dict[str, PhThermalBridge]
         self.wind_exposure_type = PhWindExposureType("1-SEVERAL_SIDES_EXPOSED_NO_SCREENING")
         self.summer_ventilation = SummerVentilation()
         self.is_certified = True  # type: bool
+
+    @property
+    def is_certified(self):
+        # type: () -> bool
+        """True if the segment is in certification scope. Setting None (a missing legacy value) means True."""
+        return self._is_certified
+
+    @is_certified.setter
+    def is_certified(self, value):
+        # type: (bool | None) -> None
+        self._is_certified = True if value is None else bool(value)
+
+    @property
+    def is_read_only(self):
+        # type: () -> bool
+        """True for a Building Segment held by HB Rooms. duplicate() returns an editable copy."""
+        return is_read_only(self)
+
+    def as_read_only(self):
+        # type: () -> BldgSegment
+        """Return a read-only Building Segment that HB Rooms can share: this one if it already is, else a copy.
+
+        The copy keeps the identifier and shares nothing with this segment, which stays editable.
+        """
+        if self.is_read_only:
+            return self
+        # -- A deep copy, so nothing the caller holds (even an extra attribute) is frozen or shared.
+        return make_read_only(deepcopy(self), READ_ONLY_MESSAGE)
+
+    def has_same_configuration(self, other):
+        # type: (BldgSegment) -> bool
+        """True if the two Building Segments have the same identifier and the same durable content.
+
+        The identifiers of nested objects (Site, factors, set points, ...) are ignored: nothing
+        refers to them, older files omit them, and each load of such a file creates new ones.
+        """
+        if self is other:
+            return True
+        return without_nested_identifiers(self.to_dict()) == without_nested_identifiers(other.to_dict())
 
     @property
     def summer_hrv_bypass_mode(self):
@@ -375,19 +443,18 @@ class BldgSegment(_base._Base):
         else:
             self.summer_ventilation.summer_bypass_mode = PhVentilationSummerBypassMode(value)
 
+    @property
+    def thermal_bridges(self):
+        """Removed. Raises SegmentThermalBridgesRemovedError naming the HB Room API."""
+        raise SegmentThermalBridgesRemovedError()
+
+    @thermal_bridges.setter
+    def thermal_bridges(self, value):
+        raise SegmentThermalBridgesRemovedError()
+
     def add_new_thermal_bridge(self, tb):
-        # type: (PhThermalBridge) -> None
-        """Add a thermal bridge to this building segment.
-
-        Arguments:
-        ----------
-            * tb (PhThermalBridge): The thermal bridge to add.
-
-        Returns:
-        --------
-            * None
-        """
-        self.thermal_bridges[tb.identifier] = tb
+        """Removed. Raises SegmentThermalBridgesRemovedError naming the HB Room API."""
+        raise SegmentThermalBridgesRemovedError()
 
     def to_dict(self):
         # type: () -> Dict[str, Any]
@@ -407,9 +474,6 @@ class BldgSegment(_base._Base):
         d["set_points"] = self.set_points.to_dict()
         d["mech_room_temp"] = self.mech_room_temp
         d["non_combustible_materials"] = self.non_combustible_materials
-        d["thermal_bridges"] = {}
-        for tb in self.thermal_bridges.values():
-            d["thermal_bridges"][str(tb.identifier)] = tb.to_dict()
         d["summer_ventilation"] = self.summer_ventilation.to_dict()
         d["wind_exposure_type"] = self.wind_exposure_type.to_dict()
         d["is_certified"] = self.is_certified
@@ -435,17 +499,14 @@ class BldgSegment(_base._Base):
         obj.set_points = SetPoints.from_dict(_dict.get("set_points", {}))
         obj.mech_room_temp = _dict.get("mech_room_temp", obj.mech_room_temp)
         obj.non_combustible_materials = _dict.get("non_combustible_materials", False)
-        for tb_dict in _dict.get("thermal_bridges", {}).values():
-            tb_obj = PhThermalBridge.from_dict(tb_dict)
-            obj.thermal_bridges[tb_obj.identifier] = tb_obj
+        # -- v1 'thermal_bridges' are read by the HB Room and HB Model loaders, not here.
         # Support both new and old serialization formats
         if "summer_ventilation" in _dict:
             obj.summer_ventilation = SummerVentilation.from_dict(_dict["summer_ventilation"])
         elif "summer_hrv_bypass_mode" in _dict:
             obj.summer_ventilation.summer_bypass_mode = PhVentilationSummerBypassMode.from_dict(_dict["summer_hrv_bypass_mode"])  # type: ignore
         obj.wind_exposure_type = PhWindExposureType.from_dict(_dict.get("wind_exposure_type", {}))
-        raw_is_certified = _dict.get("is_certified", True)
-        obj.is_certified = True if raw_is_certified is None else bool(raw_is_certified)
+        obj.is_certified = _dict.get("is_certified", True)
 
         return obj
 
@@ -463,9 +524,6 @@ class BldgSegment(_base._Base):
         new_obj.set_points = self.set_points.duplicate()
         new_obj.mech_room_temp = self.mech_room_temp
         new_obj.non_combustible_materials = self.non_combustible_materials
-        new_obj.thermal_bridges = {}
-        for tb_k, tb_v in self.thermal_bridges.items():
-            new_obj.thermal_bridges[tb_k] = tb_v.duplicate()
         new_obj.summer_ventilation = self.summer_ventilation.duplicate()
         new_obj.wind_exposure_type = PhWindExposureType(self.wind_exposure_type.value)
         new_obj.is_certified = self.is_certified
@@ -473,6 +531,9 @@ class BldgSegment(_base._Base):
 
     def duplicate(self):
         # type () -> BldgSegment
+        """Return an editable copy with the same identifier. A copy of a read-only segment shares nothing with it."""
+        if self.is_read_only:
+            return deepcopy(self)
         return self.__copy__()
 
     def move(self, moving_vec3D):
@@ -488,8 +549,6 @@ class BldgSegment(_base._Base):
             * BldgSegment: A new BldgSegment with the move applied.
         """
         new_seg = self.duplicate()
-        for k, tb in new_seg.thermal_bridges.items():
-            new_seg.thermal_bridges[k] = tb.move(moving_vec3D)
         new_seg.phius_certification = new_seg.phius_certification.move(moving_vec3D)
         new_seg.phi_certification = new_seg.phi_certification.move(moving_vec3D)
         return new_seg
@@ -513,8 +572,6 @@ class BldgSegment(_base._Base):
             * BldgSegment: A new BldgSegment with the rotation applied.
         """
         new_seg = self.duplicate()
-        for k, tb in new_seg.thermal_bridges.items():
-            new_seg.thermal_bridges[k] = tb.rotate(axis_vec3D, angle_degrees, origin_pt3D)
         new_seg.phius_certification = new_seg.phius_certification.rotate(axis_vec3D, angle_degrees, origin_pt3D)
         new_seg.phi_certification = new_seg.phi_certification.rotate(axis_vec3D, angle_degrees, origin_pt3D)
         return new_seg
@@ -533,8 +590,6 @@ class BldgSegment(_base._Base):
             * BldgSegment: A new BldgSegment with the rotation applied.
         """
         new_seg = self.duplicate()
-        for k, tb in new_seg.thermal_bridges.items():
-            new_seg.thermal_bridges[k] = tb.rotate_xy(angle_degrees, origin_pt3D)
         new_seg.phius_certification = new_seg.phius_certification.rotate_xy(angle_degrees, origin_pt3D)
         new_seg.phi_certification = new_seg.phi_certification.rotate_xy(angle_degrees, origin_pt3D)
         return new_seg
@@ -552,8 +607,6 @@ class BldgSegment(_base._Base):
             * BldgSegment: A new BldgSegment with the reflection applied.
         """
         new_seg = self.duplicate()
-        for k, tb in new_seg.thermal_bridges.items():
-            new_seg.thermal_bridges[k] = tb.reflect(plane)
         new_seg.phius_certification = new_seg.phius_certification.reflect(plane)
         new_seg.phi_certification = new_seg.phi_certification.reflect(plane)
         return new_seg
@@ -573,9 +626,68 @@ class BldgSegment(_base._Base):
             * BldgSegment: A new BldgSegment with the scaling applied.
         """
         new_seg = self.duplicate()
-        for k, tb in new_seg.thermal_bridges.items():
-            new_seg.thermal_bridges[k] = tb.scale(scale_factor, origin_pt3D)
         new_seg.phius_certification = new_seg.phius_certification.scale(scale_factor, origin_pt3D)
         new_seg.phi_certification = new_seg.phi_certification.scale(scale_factor, origin_pt3D)
 
         return new_seg
+
+
+## --------------------------------------------------------------------------------------
+## -- Membership
+
+
+def new_read_only_bldg_segment(_segment=None):
+    # type: (BldgSegment | None) -> BldgSegment
+    """Make a newly created Building Segment read-only in place, without copying it.
+
+    Only for a segment nothing else refers to, such as a default or one just read from a dict.
+    """
+    return make_read_only(_segment or BldgSegment(), READ_ONLY_MESSAGE)
+
+
+def group_hb_rooms_by_bldg_segment(_hb_rooms):
+    # type: (Iterable[Any]) -> List[Tuple[BldgSegment, List[Any]]]
+    """Return each Building Segment of the HB Rooms with its HB Rooms, in the order the HB Rooms first use them.
+
+    HB Rooms without Honeybee-PH properties are skipped. Raise ValueError if two
+    different Building Segments share an identifier, before either is chosen.
+
+    Arguments:
+    ----------
+        * _hb_rooms (Iterable[room.Room]): The HB Rooms, in Model order.
+
+    Returns:
+    --------
+        * List[Tuple[BldgSegment, List[room.Room]]]: One entry per Building Segment identifier.
+    """
+    groups = {}  # type: Dict[str, Tuple[BldgSegment, List[Any]]]
+    order = []  # type: List[str]
+    for hb_room in _hb_rooms:
+        room_ph = getattr(hb_room.properties, "ph", None)
+        if room_ph is None:
+            continue
+        segment = room_ph.ph_bldg_segment
+        group = groups.get(segment.identifier)
+        if group is None:
+            if not segment.identifier:
+                raise ValueError(
+                    "HB Room '{}' has a Building Segment without an identifier.".format(hb_room.display_name)
+                )
+            groups[segment.identifier] = (segment, [hb_room])
+            order.append(segment.identifier)
+            continue
+        first, rooms = group
+        if not first.has_same_configuration(segment):
+            raise ValueError(
+                "Two different Building Segments share the identifier '{}': '{}' on HB Room '{}' and "
+                "'{}' on HB Room '{}'. Recompute every branch that carries this Building Segment, or give "
+                "a separate assessment its own new Building Segment.".format(
+                    segment.identifier,
+                    first.display_name,
+                    rooms[0].display_name,
+                    segment.display_name,
+                    hb_room.display_name,
+                )
+            )
+        rooms.append(hb_room)
+    return [groups[k] for k in order]

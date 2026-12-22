@@ -3,7 +3,7 @@
 
 """Honeybee-PH-HVAC: Hot Water Piping."""
 
-from copy import copy
+from copy import copy, deepcopy
 from math import isinf, isnan, radians
 
 try:
@@ -24,6 +24,7 @@ except ImportError as e:
 
 try:
     from honeybee_ph_utils import enumerables
+    from honeybee_ph_utils.identifiers import derived_id
 except ImportError as e:
     raise ImportError("Failed to import honeybee_ph_utils", e)
 
@@ -32,6 +33,31 @@ try:
     from ph_units.parser import parse_input
 except ImportError as e:
     raise ImportError("Failed to import ph_units", e)
+
+
+def insert_keyed(_store, _key, _child, _kind, _strict=True):
+    # type: (Dict[str, Any], str, Any, str, bool) -> None
+    """Store a child under its key, refusing a second child already stored under it.
+
+    Adding the stored object again changes nothing. Another object under the key would
+    silently replace it, so it is refused: a pipe counts toward taps and length, and an
+    equal-looking copy can hold children its dict collapses. With _strict=False (heaters)
+    an equal copy leaves the stored one in place; only a different one is refused.
+    """
+    existing = _store.get(_key)
+    if existing is None:
+        _store[_key] = _child
+    elif existing is _child:
+        return
+    elif _strict:
+        raise ValueError(
+            "{} share the identifier {!r}: one is listed twice, or two differ. Give each its own identifier, "
+            "or add it once.".format(_kind, _key)
+        )
+    elif existing.to_dict() != _child.to_dict():
+        raise ValueError(
+            "Two different {} share the identifier {!r}. Give each its own identifier.".format(_kind, _key)
+        )
 
 
 # -- Piping  Enums ------------------------------------------------------------
@@ -193,13 +219,20 @@ class PhHvacPipeSegment(_base._PhHVACBase):
         new_obj.water_temp_c = self.water_temp_c
         new_obj.identifier = self.identifier
         new_obj.display_name = self.display_name
-        new_obj.user_data = copy(self.user_data)
+        new_obj.user_data = deepcopy(self.user_data)
 
         return new_obj
 
     def duplicate(self):
         # type: () -> PhHvacPipeSegment
         return self.__copy__()
+
+    def prefixed(self, prefix):
+        # type: (str) -> PhHvacPipeSegment
+        """Return an editable copy for a new physical installation, its identifier derived from the prefix."""
+        new_obj = self.duplicate()
+        new_obj.identifier = derived_id("hot_water_pipe_segment", prefix, self.identifier)
+        return new_obj
 
     def to_dict(self, _include_properties=False):
         # type: (bool) -> Dict[str, Union[str, Dict]]
@@ -478,7 +511,7 @@ class PhHvacPipeElement(_base._PhHVACBase):
         ----------
             * _segment (PhHvacPipeSegment): The pipe segment to add.
         """
-        self._segments[_segment.identifier] = _segment
+        insert_keyed(self._segments, _segment.identifier, _segment, "Pipe Segments")
 
     def clear_segments(self):
         # type: () -> None
@@ -495,13 +528,23 @@ class PhHvacPipeElement(_base._PhHVACBase):
 
         new_obj.identifier = self.identifier
         new_obj.display_name = self.display_name
-        new_obj.user_data = self.user_data
+        new_obj.user_data = deepcopy(self.user_data)
 
         return new_obj
 
     def duplicate(self):
         # type: () -> PhHvacPipeElement
         return self.__copy__()
+
+    def prefixed(self, prefix):
+        # type: (str) -> PhHvacPipeElement
+        """Return an editable copy for a new physical installation, its identifiers derived from the prefix."""
+        new_obj = self.duplicate()
+        new_obj.identifier = derived_id("hot_water_pipe_element", prefix, self.identifier)
+        new_obj.clear_segments()
+        for segment in self.segments:
+            new_obj.add_segment(segment.prefixed(prefix))
+        return new_obj
 
     def to_dict(self, _include_properties=False):
         # type: (bool) -> dict[str, Union[str, dict]]
@@ -525,7 +568,7 @@ class PhHvacPipeElement(_base._PhHVACBase):
         new_obj = cls()
 
         for seg_dict in _input_dict["segments"].values():
-            new_obj._segments[seg_dict["identifier"]] = PhHvacPipeSegment.from_dict(seg_dict)
+            new_obj.add_segment(PhHvacPipeSegment.from_dict(seg_dict))
         new_obj.identifier = _input_dict["identifier"]
         new_obj.display_name = _input_dict["display_name"]
         new_obj.user_data = _input_dict["user_data"]
@@ -750,7 +793,7 @@ class PhHvacPipeBranch(_base._PhHVACBase):
 
         new_obj.identifier = self.identifier
         new_obj.display_name = self.display_name
-        new_obj.user_data = self.user_data
+        new_obj.user_data = deepcopy(self.user_data)
         new_obj.pipe_element = self.pipe_element.duplicate()
         for fixture in self.fixtures:
             new_obj.add_fixture(fixture.duplicate())
@@ -760,6 +803,15 @@ class PhHvacPipeBranch(_base._PhHVACBase):
     def duplicate(self):
         # type: () -> PhHvacPipeBranch
         return self.__copy__()
+
+    def prefixed(self, prefix):
+        # type: (str) -> PhHvacPipeBranch
+        """Return an editable copy for a new physical installation, its identifiers derived from the prefix."""
+        new_obj = self.duplicate()
+        new_obj.identifier = derived_id("hot_water_pipe_branch", prefix, self.identifier)
+        new_obj.pipe_element = self.pipe_element.prefixed(prefix)
+        new_obj.fixtures = [fixture.prefixed(prefix) for fixture in self.fixtures]
+        return new_obj
 
     def to_dict(self, _include_properties=False):
         # type: (bool) -> Dict[str, Union[str, Dict]]
@@ -1007,7 +1059,7 @@ class PhHvacPipeTrunk(_base._PhHVACBase):
 
         new_obj.identifier = self.identifier
         new_obj.display_name = self.display_name
-        new_obj.user_data = self.user_data
+        new_obj.user_data = deepcopy(self.user_data)
         new_obj.pipe_element = self.pipe_element.duplicate()
         new_obj.multiplier = self.multiplier
         new_obj.demand_recirculation = self.demand_recirculation
@@ -1020,6 +1072,15 @@ class PhHvacPipeTrunk(_base._PhHVACBase):
     def duplicate(self):
         # type: () -> PhHvacPipeTrunk
         return self.__copy__()
+
+    def prefixed(self, prefix):
+        # type: (str) -> PhHvacPipeTrunk
+        """Return an editable copy for a new physical installation, its identifiers derived from the prefix."""
+        new_obj = self.duplicate()
+        new_obj.identifier = derived_id("hot_water_pipe_trunk", prefix, self.identifier)
+        new_obj.pipe_element = self.pipe_element.prefixed(prefix)
+        new_obj.branches = [branch.prefixed(prefix) for branch in self.branches]
+        return new_obj
 
     def to_dict(self, _include_properties=False):
         # type: (bool) -> Dict[str, Union[str, Dict]]

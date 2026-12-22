@@ -4,15 +4,15 @@
 """Honeybee-PH-HVAC-Equipment: Renewable Energy Devices."""
 
 import sys
-from copy import copy
+from copy import deepcopy
 
 try:
-    from typing import Any, Dict, Optional
+    from typing import Any, Dict, Iterable, List, Optional, Tuple
 except ImportError:
     pass  # IronPython 2.7
 
 try:
-    from honeybee_phhvac import _base
+    from honeybee_phhvac import _shared_systems
 except ImportError as e:
     raise ImportError("\nFailed to import honeybee_phhvac:\n\t{}".format(e))
 
@@ -32,13 +32,16 @@ class UnknownPhRenewableEnergyTypeError(Exception):
         super(UnknownPhRenewableEnergyTypeError, self).__init__(self.msg)
 
 
-class PhRenewableEnergyDevice(_base._PhHVACBase):
+class PhRenewableEnergyDevice(_shared_systems.SharedDevice):
     """Base class for all HBPH Renewable Energy Systems (PV, etc).
 
     Attributes:
         device_typename (str): Class name string identifying the device type for serialization.
         percent_coverage (float): Fraction of energy demand covered by this device (0.0-1.0).
     """
+
+    KIND = "Renewable Energy Device"
+    NOUN = "renewable_device"
 
     def __init__(self):
         super(PhRenewableEnergyDevice, self).__init__()
@@ -84,10 +87,6 @@ class PhRenewableEnergyDevice(_base._PhHVACBase):
     def from_dict(cls, _input_dict):
         # type: (Dict) -> PhRenewableEnergyDevice
         raise NotImplementedError("Error: from_dict() called on BaseClass.")
-
-    def __lt__(self, other):
-        # type: (PhRenewableEnergyDevice) -> bool
-        return self.identifier < other.identifier
 
     def move(self, moving_vec3D):
         """Move the device's elements along a vector.
@@ -242,7 +241,7 @@ class PhPhotovoltaicDevice(PhRenewableEnergyDevice):
         obj = PhPhotovoltaicDevice()
         obj.identifier = self.identifier
         obj.display_name = self.display_name
-        obj.user_data = copy(self.user_data)
+        obj.user_data = deepcopy(self.user_data)  # -- Shares nothing with a read-only source
         obj.photovoltaic_renewable_energy = self.photovoltaic_renewable_energy
         obj.array_size = self.array_size
         obj.utilization_factor = self.utilization_factor
@@ -254,6 +253,32 @@ class PhPhotovoltaicDevice(PhRenewableEnergyDevice):
 
 
 # -----------------------------------------------------------------------------
+
+
+class HeldRenewableDevices(_shared_systems.HeldDevices):
+    """The read-only set of Renewable Energy Devices an HB Room holds."""
+
+    DEVICE_CLASS = PhRenewableEnergyDevice
+
+
+def distinct_renewable_devices(_sources):
+    # type: (Iterable[Tuple[str, Optional[PhRenewableEnergyDevice]]]) -> List[PhRenewableEnergyDevice]
+    """Return one Renewable Energy Device per identifier, in the order the sources first use them.
+
+    The same identifier on several HB Rooms is one array serving all of them. Raise
+    ValueError if two different devices share an identifier, before either is chosen.
+    Equal devices under different identifiers stay separate arrays.
+
+    Arguments:
+    ----------
+        * _sources (Iterable[Tuple[str, Optional[PhRenewableEnergyDevice]]]): Each
+            source's name (for messages, such as an HB Room's display name) with its device.
+
+    Returns:
+    --------
+        * List[PhRenewableEnergyDevice]: The distinct devices.
+    """
+    return _shared_systems.distinct_devices(_sources, PhRenewableEnergyDevice)
 
 
 class PhRenewableEnergyDeviceBuilder(object):

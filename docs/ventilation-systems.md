@@ -132,3 +132,57 @@ There is intentionally no `preliminary_balanced_hrv()` preset. Sensible and
 latent recovery, fan power, frost protection, unit location, and exterior duct
 assumptions require an accepted, cited assumption set before such a preset can
 be added.
+
+## One system, many HB Rooms
+
+A Ventilation System is one installation. Every HB Room it serves holds the
+same read-only object, and the HB Room's PH Spaces reach the service through
+their host. `set_ventilation_system(system)` stores a read-only snapshot, so
+the caller's object stays editable and later edits to it never reach the HB
+Rooms. Make a system read-only once to share one object across many HB Rooms:
+
+```python
+shared = system.as_read_only()
+for room in rooms:
+    room.properties.ph_hvac.set_ventilation_system(shared)
+```
+
+`room.duplicate()`, `model.duplicate()` and `copy.deepcopy()` keep the
+sharing. Any in-place edit of a held system, its Ventilator or its ducts
+raises `ReadOnlyError`. To change it, edit a copy and assign it to every HB
+Room it serves:
+
+```python
+edited = room.properties.ph_hvac.ventilation_system.duplicate()
+edited.ventilation_unit.sensible_heat_recovery = 0.85
+edited = edited.as_read_only()
+for room in rooms:
+    room.properties.ph_hvac.set_ventilation_system(edited)
+```
+
+`set_ventilation_system(None)` removes the system from that HB Room.
+
+**Identity.** The system, its Ventilator, each Duct Element and each Duct
+Segment keep their own identifiers. `model.properties.ph_hvac.ventilation_systems`
+lists each distinct system once. Two different systems under one identifier
+are refused before either is chosen, naming both HB Rooms and the fields that
+differ. `id_num` is a number an exporter assigns and is not part of identity.
+
+**Transforms and copies.** Moving, rotating, reflecting or scaling a Model
+moves each duct once; units conversion scales duct geometry, diameter and
+insulation. A Honeybee prefix (`room.add_prefix`) makes a new installation:
+the system, Ventilator, ducts and duct segments get identifiers derived from
+the prefix, the same for every HB Room copied together. A blank prefix keeps
+the installation. A copy moved without a prefix and recombined with its
+original is refused, since one identifier would have two duct placements.
+
+**HBJSON.** A Model writes each system once in `ph_hvac.ventilation_systems`
+(`format_version: 2`), and each HB Room links to it by
+`ventilation_system_id` (`null` for none). A standalone HB Room embeds its
+system. The reader still loads v1 files, where every HB Room embeds a full
+copy: equal copies become one shared system; different copies are refused.
+
+**PHX.** Each certified Building Segment's Variant gets the systems serving its
+HB Rooms, including HB Rooms without PH Spaces. A system serving two certified
+segments serves each Variant's own Spaces, and its ducts count in full in both,
+with a warning.

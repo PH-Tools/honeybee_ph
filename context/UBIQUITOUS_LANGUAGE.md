@@ -36,7 +36,8 @@ from how the modeler chose to split Rooms. See [decision 0002](decisions/0002-dw
 | ---- | ---------- | ---------------- |
 | **Room** | A Honeybee geometry container with no intrinsic Passive House meaning. | zone, space, room-block, thermal block |
 | **Space** | The Passive House room whose floor area feeds TFA/iCFA, carried on `Room.properties.ph.spaces`. | room, PHPP room, TFA zone |
-| **Building Segment** | The set of Rooms belonging to one PHPP file or one WUFI case, carried on `Room.properties.ph.ph_bldg_segment`. | variant, case, building, model |
+| **Building Segment** | The set of Rooms belonging to one PHPP file or one WUFI case, carried on `Room.properties.ph.ph_bldg_segment`. Its identifier names the group; HB Rooms in one group share one read-only `BldgSegment`. | variant, case, building, model |
+| **Read-only value** | An object an HB Room shares with other HB Rooms, protected with everything it holds (`honeybee_ph_utils.read_only`). Change it by assigning an edited `duplicate()`. | frozen, locked, immutable copy |
 | **Dwelling** | A household grouping, carried as a shared `PhDwellings` instance on `People.properties.ph.dwellings` and compared on `.identifier`. | unit, apartment, `Room.zone` tag |
 | **Thermal Zone** | The EnergyPlus air-node grouping expressed by `Room.zone`, owned by honeybee-energy and never used to carry PH data. | zone, HVAC zone, E+ zone (in PH context) |
 | **Additional Zone** | An adjacent unconditioned volume represented as a boundary condition (`PhAdditionalZone`) with a temperature reduction factor. | buffer zone, attached zone, thermal zone |
@@ -91,10 +92,11 @@ from how the modeler chose to split Rooms. See [decision 0002](decisions/0002-dw
 | **Install Type** | A named window-installation condition (`PhApertureInstallType`) carrying a psi-install value and a source note. | install condition, install detail, psi type |
 | **Psi-Install** | The linear thermal transmittance of the window-to-wall installation, assigned per aperture per edge and inheriting the Frame Element default when unassigned. | install psi, perimeter psi, install bridge |
 | **Thermal Bridge** | A linear heat-loss path with 3D geometry, a psi-value, an fRsi value, and a group type. | TB, junction, detail |
+| **Thermal Bridge Collection** | The immutable set of Thermal Bridges assigned to an HB Room (`room.properties.ph.thermal_bridges`), shareable by many HB Rooms. Its identifier is derived from its runs' identifiers. | TB list, TB dict, segment thermal bridges |
 | **Psi-value** | Linear thermal transmittance, W/mK. | psi, linear U-value |
 | **Chi-value** | Point thermal transmittance, W/K. | chi, point bridge |
 | **fRsi** | The temperature factor at the interior surface, used for the hygiene/condensation check. | f-factor, surface factor, temp factor |
-| **Foundation** | The ground-contact configuration of a Building Segment, one of heated basement, unheated basement, slab-on-grade, vented crawlspace, or none. | ground, slab, basement |
+| **Foundation** | One ground interface: a heated basement, unheated basement, slab-on-grade, vented crawlspace, or none. Attached to the HB Rooms it belongs to (`room.properties.ph.ph_foundations`); HB Rooms carrying one share a read-only `PhFoundation`, counted once. | ground, slab, basement |
 
 ---
 
@@ -105,16 +107,16 @@ from how the modeler chose to split Rooms. See [decision 0002](decisions/0002-dw
 | **Ventilation System** | The fresh-air system as a whole: one Ventilator plus its supply and exhaust duct elements. | HRV, ERV, vent system, ventilation unit |
 | **Ventilator** | The heat- or energy-recovery unit itself, with explicit sensible recovery, latent recovery, and electric efficiency. | HRV, ERV, ventilation unit, AHU |
 | **Duct Element** | One named exterior duct run belonging to a Ventilation System, made of one or more Duct Segments. | duct, run |
-| **Exhaust Ventilator** | A local extract device (dryer, kitchen hood, user-defined) that is not part of the fresh-air Ventilation System. | exhaust fan, extract system |
-| **Heating System** | A PH heat-generation system that is not a heat pump (direct electric, fossil boiler, wood boiler, district). | heater, heat source |
-| **Heat Pump System** | A PH heat pump, specified either annual, rated-monthly, or combined, with its own cooling parameter sets. | ASHP, minisplit, HP |
-| **Cooling Params** | The per-mode cooling specification on a Heat Pump System: ventilation air, recirculation, dehumidification, or panel. | cooling system, cooling mode |
-| **Hot Water System** | The domestic hot water system: heaters, tanks, and the recirculation and branch piping. | DHW, SHW, service water |
+| **Exhaust Ventilator** | A local extract device (dryer, kitchen hood, user-defined) that is not part of the fresh-air Ventilation System. One installation of `quantity` units, shared read-only by the Rooms it serves; a Room may have several. | exhaust fan, extract system |
+| **Heating System** | A PH heat-generation system that is not a heat pump (direct electric, fossil boiler, wood boiler, district). One installation covering a fraction of the building's heating load, shared read-only by the Rooms it serves; a Room may have several. | heater, heat source |
+| **Heat Pump System** | A PH heat pump, specified either annual or rated-monthly (combined is not yet supported), with its own Cooling Params. One installation covering a fraction of the building's heating load and, separately, of its cooling load, shared read-only by the Rooms it serves; a Room may have several. | ASHP, minisplit, HP |
+| **Cooling Params** | The per-mode cooling settings of one Heat Pump System: ventilation air, recirculation, dehumidification, or panel. Settings, not equipment: they belong to their heat pump and are never shared between two. | cooling system, cooling mode |
+| **Hot Water System** | The domestic hot water system: heaters, tanks, and the recirculation and branch piping. One installation, shared read-only by the Rooms it serves; it owns its tanks, heaters and pipes. | DHW, SHW, service water |
 | **Performance Ratio** | Energy input divided by heat output of a user-defined Hot Water System heater (`PhHvacHotWaterHeaterUserDefined.performance_ratio`): 1 / efficiency, or 1 / EF. | efficiency, COP, EF |
-| **Pipe Trunk / Branch / Fixture** | The three-level hierarchy of hot water piping, each level composed of Pipe Segments. | main, riser, run |
+| **Pipe Trunk / Branch / Fixture** | The three-level hierarchy of hot water piping, each level composed of Pipe Segments. Each Fixture pipe is one tap point unless the system sets an explicit `number_tap_points` (0 included). | main, riser, run |
 | **Piping Calculation Method** | How a Hot Water System's distribution losses are calculated: Simplified Individual Pipes (1), the simplified hot water piping calculator (2), or the hot water piping calculator on a unit (3) or floor (4) basis. One method object on the system (`piping_method`) holding only that method's inputs; `None` leaves the choice to the exporter. | calc method, piping method number, recirculation method |
-| **Renewable Device** | An on-site or off-site generation device, currently photovoltaic. | PV, solar, generator |
-| **Supportive Device** | An auxiliary electrical device (pumps and similar) whose energy is counted separately from appliances. | aux equipment, parasitic load |
+| **Renewable Device** | An on-site or off-site generation device, currently a photovoltaic array. One installation, shared read-only by the Rooms it serves; a Room may have several. | PV, solar, generator |
+| **Supportive Device** | An auxiliary electrical device (pumps and similar) whose energy is counted separately from appliances. One installation of `quantity` units, shared read-only by the Rooms it serves; a Room may have several. | aux equipment, parasitic load |
 | **Setpoints** | The Building Segment's winter and summer indoor design temperatures. | thermostat, design temps |
 | **Summer Bypass Mode** | The Building Segment's summer heat-recovery mode (`summer_ventilation.summer_bypass_mode`): none, temperature-controlled, enthalpy-controlled, or always. | summer bypass, HRV bypass |
 
@@ -143,7 +145,7 @@ from how the modeler chose to split Rooms. See [decision 0002](decisions/0002-dw
 | **Building Use Type** | The occupancy classification driving certification criteria (residential, school, office, and so on). | occupancy, program, category |
 | **Building Type** | Whether the project is new construction, retrofit, or mixed. | project type, scope |
 | **Building Status** | Whether the project is in planning, construction, or complete. | phase, stage |
-| **Certification Scope** | Whether a Building Segment is included in Passive House certification (`BldgSegment.is_certified`: `bool`, default `True`, including missing or `null` in older HBJSON). `True` marks a Segment in certification scope (exported as a Case/Variant); `False` marks a modeled conditioned non-certified neighboring Segment intended to contribute only inter-segment shading plus a `-3` (same inner conditions) boundary on touching certified Segments (Case/Variant omission in export depends on `PH-Tools/PHX#257`). Distinct from Certification Program selection, certification outcome, and **Additional Zone** (`PhAdditionalZone`, a face-level boundary condition for an unsimulated unconditioned or semi-conditioned adjacent volume with a temperature reduction factor). | certified status, building scope |
+| **Certification Scope** | Whether a Building Segment is included in Passive House certification (`BldgSegment.is_certified`: `bool`, default `True`, including missing or `null` in older HBJSON). `True` marks a Segment in certification scope (exported as a Case/Variant); `False` marks a modeled conditioned non-certified neighboring Segment that contributes only a `-3` (same inner conditions) boundary on touching certified Segments, plus inter-segment shading when the PHX export asks for it (`shade_between_segments`, off by default). It exports no Case/Variant of its own. Distinct from Certification Program selection, certification outcome, and **Additional Zone** (`PhAdditionalZone`, a face-level boundary condition for an unsimulated unconditioned or semi-conditioned adjacent volume with a temperature reduction factor). | certified status, building scope |
 
 ---
 
@@ -161,9 +163,11 @@ from how the modeler chose to split Rooms. See [decision 0002](decisions/0002-dw
 
 ## Relationships
 
-- A **Room** hosts zero or more **Spaces**, exactly one **Building Segment** reference, and at most one **Ventilation System**.
+- A **Room** hosts zero or more **Spaces**, exactly one **Building Segment** reference, at most one **Ventilation System**, at most one **Hot Water System**, and zero or more **Heating Systems**, **Heat Pump Systems**, **Renewable Devices**, **Supportive Devices** and **Exhaust Ventilators**, each shared read-only with the other Rooms it serves.
 - A **Space** contains one or more **Space Volumes**; each Space Volume has one **Space Floor**; each Space Floor has one or more **Floor Segments**.
-- A **Building Segment** has exactly one **Site**, one **PHI Certification**, one **Phius Certification**, one **Setpoints**, and zero or more **Thermal Bridges**.
+- A **Building Segment** has exactly one **Site**, one **PHI Certification**, one **Phius Certification** and one **Setpoints**.
+- A **Room** has exactly one **Thermal Bridge Collection**, often shared with other Rooms. Building Segments hold no Thermal Bridges.
+- A **Room** has zero or more **Foundations**; a **Foundation** may be attached to several Rooms and is still one ground interface.
 - A **Site** has exactly one **Location** and one **Climate**; a **Climate** has zero or one **Provenance**.
 - A **Ventilation System** has exactly one **Ventilator** and zero or more **Duct Elements**; a Room may not have more than one Ventilation System ([decision 0001](decisions/0001-no-multiple-ventilation-systems-per-room.md)).
 - A **Dwelling** is shared by one or more **Rooms**; a single Room may represent several dwellings via `num_dwellings > 1`.

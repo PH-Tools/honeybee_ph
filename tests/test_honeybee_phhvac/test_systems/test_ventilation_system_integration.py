@@ -77,15 +77,26 @@ def test_factory_system_duplicate_owns_full_graph():
     assert system.supply_ducting[0].segments[0].user_data["segment"]["index"] == 0
 
 
-@pytest.mark.parametrize("abridged", [False, True])
-def test_factory_system_room_properties_round_trip(abridged):
+def test_factory_system_room_properties_round_trip():
     properties = RoomPhHvacProperties(_host=None)
     properties.set_ventilation_system(_factory_system(2))
 
-    payload = properties.to_dict(abridged=abridged)
+    payload = properties.to_dict(abridged=False)
     restored = RoomPhHvacProperties.from_dict(payload["ph_hvac"], host=None)
 
-    assert restored.to_dict(abridged=abridged) == payload
+    assert restored.to_dict(abridged=False) == payload
+
+
+def test_detached_abridged_room_properties_refuse_their_system_reference():
+    properties = RoomPhHvacProperties(_host=None)
+    properties.set_ventilation_system(_factory_system(2))
+
+    payload = properties.to_dict(abridged=True)["ph_hvac"]
+
+    assert payload["ventilation_system_id"] == properties.ventilation_system.identifier
+    assert "ventilation_system" not in payload
+    with pytest.raises(ValueError, match="needs its HB Model"):
+        RoomPhHvacProperties.from_dict(payload, host=None)
 
 
 def test_factory_system_hbjson_model_round_trip(tmp_path):
@@ -163,8 +174,9 @@ def test_hbjson_rejects_same_identifier_with_conflicting_system_graphs():
     moved.move(Vector3D(2, 0, 0))
     model = Model("ConflictingSystemModel", rooms=[source, moved])
 
-    with pytest.raises(Exception, match="Conflicting ventilation systems share identifier"):
-        Model.from_dict(model.to_dict())
+    # -- A partial move: one identifier, two duct placements. Refused at save, naming both HB Rooms.
+    with pytest.raises(Exception, match="CollisionSource.*CollisionMoved.*exhaust_ducting, supply_ducting"):
+        model.to_dict()
 
 
 def test_legacy_system_dict_without_optional_metadata_loads():

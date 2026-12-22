@@ -4,16 +4,24 @@
 """Honeybee-PH-HVAC-Equipment: Heat-Pump Devices."""
 
 import sys
+from copy import deepcopy
 
 try:
-    from typing import Any, Dict, List, Sequence
+    from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
 except ImportError:
     pass  # IronPython 2.7
 
 try:
-    from honeybee_phhvac import _base
+    from honeybee_phhvac import _base, _shared_systems
 except ImportError as e:
     raise ImportError("\nFailed to import honeybee_phhvac:\n\t{}".format(e))
+
+try:
+    from honeybee_ph_utils.identifiers import without_nested_identifiers
+    from honeybee_ph_utils.read_only import Freezable
+except ImportError as e:
+    raise ImportError("\nFailed to import honeybee_ph_utils:\n\t{}".format(e))
+
 
 # -----------------------------------------------------------------------------
 # Heat Pump Base
@@ -34,14 +42,19 @@ class UnknownPhHeatPumpTypeError(Exception):
         super(UnknownPhHeatPumpTypeError, self).__init__(self.msg)
 
 
-class PhHeatPumpSystem(_base._PhHVACBase):
-    """Base class for all HBPH heat-pump systems.
+class PhHeatPumpSystem(_shared_systems.SharedDevice):
+    """Base class for all HBPH heat-pump systems: one installation, shared by the HB Rooms it serves.
 
     Attributes:
         heat_pump_class_name (str): The class name of the heat-pump type.
-        percent_coverage (float): Fractional coverage of the heating load (0.0-1.0).
-        cooling_params (PhHeatPumpCoolingParams): Cooling parameter collection for this heat pump.
+        percent_coverage (float): Fractional coverage of the heating load (0.0-1.0). It is a share
+            of the building's load, not of one HB Room's.
+        cooling_params (PhHeatPumpCoolingParams): Cooling parameter collection for this heat pump,
+            with its own fractional coverage of the building's cooling load.
     """
+
+    KIND = "Heat Pump System"
+    NOUN = "heat_pump_system"
 
     def __init__(self):
         super(PhHeatPumpSystem, self).__init__()
@@ -89,9 +102,14 @@ class PhHeatPumpSystem(_base._PhHVACBase):
         # type: (Dict[str, Any]) -> PhHeatPumpSystem
         raise NotImplementedError("Error: from_dict() called from BaseClass")
 
-    def __lt__(self, other):
-        # type: (PhHeatPumpSystem) -> bool
-        return self.identifier < other.identifier
+    def durable_dict(self):
+        # type: () -> Dict[str, Any]
+        """The heat pump's dict without its Cooling Params' identifiers: what identity compares.
+
+        Cooling Params are the heat pump's settings. Each set gets a new random identifier (and,
+        unnamed, a display name repeating it) whenever it is remade, which changes nothing.
+        """
+        return without_nested_identifiers(self.to_dict())
 
     def move(self, moving_vec3D):
         """Move the System's elements along a vector.
@@ -175,8 +193,8 @@ class PhHeatPumpSystem(_base._PhHVACBase):
 
     def duplicate(self):
         # type: () -> PhHeatPumpSystem
-        """Duplicate the System."""
-        raise NotImplementedError("Error: duplicate() called from BaseClass")
+        """Return an editable copy of the same type and identifier, sharing nothing with this system."""
+        return deepcopy(self)
 
 
 # -----------------------------------------------------------------------------
@@ -213,11 +231,13 @@ class PhHeatPumpCoolingParams_Base(_base._PhHVACBase):
         raise NotImplementedError("Error: from_dict() called from PhHeatPumpCoolingParams_Base?")
 
     def __copy__(self):
-        raise NotImplementedError("Error: __copy__() called from PhHeatPumpCoolingParams_Base?")
+        # type: () -> PhHeatPumpCoolingParams_Base
+        return self.duplicate()
 
     def duplicate(self):
         # type: () -> PhHeatPumpCoolingParams_Base
-        raise NotImplementedError("Error: duplicate() called from PhHeatPumpCoolingParams_Base?")
+        """Return an editable copy of the same type and identifier, sharing nothing with this one."""
+        return deepcopy(self)
 
     def __str__(self):
         # type: () -> str
@@ -259,22 +279,6 @@ class PhHeatPumpCoolingParams_Ventilation(PhHeatPumpCoolingParams_Base):
         new_obj.min_coil_temp = _input_dict["min_coil_temp"]
         new_obj.capacity = _input_dict["capacity"]
         new_obj.annual_COP = _input_dict["annual_COP"]
-        return new_obj
-
-    def __copy__(self):
-        return self.duplicate()
-
-    def duplicate(self):
-        # type: () -> PhHeatPumpCoolingParams_Ventilation
-        new_obj = PhHeatPumpCoolingParams_Ventilation()
-        new_obj.identifier = self.identifier
-        new_obj.display_name = self.display_name
-        new_obj.user_data = self.user_data
-        new_obj.used = self.used
-        new_obj.single_speed = self.single_speed
-        new_obj.min_coil_temp = self.min_coil_temp
-        new_obj.capacity = self.capacity
-        new_obj.annual_COP = self.annual_COP
         return new_obj
 
 
@@ -323,24 +327,6 @@ class PhHeatPumpCoolingParams_Recirculation(PhHeatPumpCoolingParams_Base):
         new_obj.annual_COP = _input_dict["annual_COP"]
         return new_obj
 
-    def __copy__(self):
-        return self.duplicate()
-
-    def duplicate(self):
-        # type: () -> PhHeatPumpCoolingParams_Recirculation
-        new_obj = PhHeatPumpCoolingParams_Recirculation()
-        new_obj.identifier = self.identifier
-        new_obj.display_name = self.display_name
-        new_obj.user_data = self.user_data
-        new_obj.used = self.used
-        new_obj.single_speed = self.single_speed
-        new_obj.min_coil_temp = self.min_coil_temp
-        new_obj.flow_rate_m3_hr = self.flow_rate_m3_hr
-        new_obj.flow_rate_variable = self.flow_rate_variable
-        new_obj.capacity = self.capacity
-        new_obj.annual_COP = self.annual_COP
-        return new_obj
-
 
 class PhHeatPumpCoolingParams_Dehumidification(PhHeatPumpCoolingParams_Base):
     """Cooling via a dedicated dehumidification system.
@@ -371,20 +357,6 @@ class PhHeatPumpCoolingParams_Dehumidification(PhHeatPumpCoolingParams_Base):
         new_obj.annual_COP = _input_dict["annual_COP"]
         return new_obj
 
-    def __copy__(self):
-        return self.duplicate()
-
-    def duplicate(self):
-        # type: () -> PhHeatPumpCoolingParams_Dehumidification
-        new_obj = PhHeatPumpCoolingParams_Dehumidification()
-        new_obj.identifier = self.identifier
-        new_obj.display_name = self.display_name
-        new_obj.user_data = self.user_data
-        new_obj.used = self.used
-        new_obj.useful_heat_loss = self.useful_heat_loss
-        new_obj.annual_COP = self.annual_COP
-        return new_obj
-
 
 class PhHeatPumpCoolingParams_Panel(PhHeatPumpCoolingParams_Base):
     """Cooling via radiant panels.
@@ -411,21 +383,8 @@ class PhHeatPumpCoolingParams_Panel(PhHeatPumpCoolingParams_Base):
         new_obj.annual_COP = _input_dict["annual_COP"]
         return new_obj
 
-    def __copy__(self):
-        return self.duplicate()
 
-    def duplicate(self):
-        # type: () -> PhHeatPumpCoolingParams_Panel
-        new_obj = PhHeatPumpCoolingParams_Panel()
-        new_obj.identifier = self.identifier
-        new_obj.display_name = self.display_name
-        new_obj.user_data = self.user_data
-        new_obj.used = self.used
-        new_obj.annual_COP = self.annual_COP
-        return new_obj
-
-
-class PhHeatPumpCoolingParams:
+class PhHeatPumpCoolingParams(Freezable):
     """A collection of cooling parameters for various types of cooling systems.
 
     Attributes:
@@ -484,13 +443,8 @@ class PhHeatPumpCoolingParams:
 
     def duplicate(self):
         # type: () -> PhHeatPumpCoolingParams
-        new_obj = PhHeatPumpCoolingParams()
-        new_obj.percent_coverage = self.percent_coverage
-        new_obj.ventilation = self.ventilation.duplicate()
-        new_obj.recirculation = self.recirculation.duplicate()
-        new_obj.dehumidification = self.dehumidification.duplicate()
-        new_obj.panel = self.panel.duplicate()
-        return new_obj
+        """Return an editable copy sharing nothing with this one."""
+        return deepcopy(self)
 
 
 # -----------------------------------------------------------------------------
@@ -527,21 +481,6 @@ class PhHeatPumpAnnual(PhHeatPumpSystem):
         new_obj.annual_COP = _input_dict["annual_COP"]
         new_obj.total_system_perf_ratio = _input_dict["total_system_perf_ratio"]
         new_obj.cooling_params = PhHeatPumpCoolingParams.from_dict(_input_dict["cooling_params"])
-        return new_obj
-
-    def __copy__(self):
-        return self.duplicate()
-
-    def duplicate(self):
-        # type: () -> PhHeatPumpAnnual
-        new_obj = PhHeatPumpAnnual()
-        new_obj.identifier = self.identifier
-        new_obj.display_name = self.display_name
-        new_obj.percent_coverage = self.percent_coverage
-        new_obj.user_data = self.user_data
-        new_obj.annual_COP = self.annual_COP
-        new_obj.total_system_perf_ratio = self.total_system_perf_ratio
-        new_obj.cooling_params = self.cooling_params.duplicate()
         return new_obj
 
 
@@ -617,23 +556,6 @@ class PhHeatPumpRatedMonthly(PhHeatPumpSystem):
         new_obj.cooling_params = PhHeatPumpCoolingParams.from_dict(_input_dict["cooling_params"])
         return new_obj
 
-    def __copy__(self):
-        return self.duplicate()
-
-    def duplicate(self):
-        # type: () -> PhHeatPumpRatedMonthly
-        new_obj = PhHeatPumpRatedMonthly()
-        new_obj.identifier = self.identifier
-        new_obj.display_name = self.display_name
-        new_obj.percent_coverage = self.percent_coverage
-        new_obj.user_data = self.user_data
-        new_obj.COP_1 = self.COP_1
-        new_obj.ambient_temp_1 = self.ambient_temp_1
-        new_obj.COP_2 = self.COP_2
-        new_obj.ambient_temp_2 = self.ambient_temp_2
-        new_obj.cooling_params = self.cooling_params.duplicate()
-        return new_obj
-
 
 class PhHeatPumpCombined(PhHeatPumpSystem):
     """Combined heat pump system (not yet implemented)."""
@@ -642,8 +564,40 @@ class PhHeatPumpCombined(PhHeatPumpSystem):
         msg = "Sorry, Combined Heat Pumps are not yet supported in HBPH."
         raise NotImplementedError(msg)
 
+    @classmethod
+    def from_dict(cls, _input_dict):
+        # type: (Dict[str, Any]) -> PhHeatPumpCombined
+        return cls()  # -- Raises, naming the unsupported type
+
 
 # -----------------------------------------------------------------------------
+
+
+class HeldHeatPumpSystems(_shared_systems.HeldDevices):
+    """The read-only set of Heat Pump Systems an HB Room holds."""
+
+    DEVICE_CLASS = PhHeatPumpSystem
+
+
+def distinct_heat_pump_systems(_sources):
+    # type: (Iterable[Tuple[str, Optional[PhHeatPumpSystem]]]) -> List[PhHeatPumpSystem]
+    """Return one Heat Pump System per identifier, in the order the sources first use them.
+
+    The same identifier on several HB Rooms is one installation serving all of them, and
+    its heating and cooling coverage each count once. Raise ValueError if two different
+    systems share an identifier, a changed cooling setting included, before either is
+    chosen. Equal systems under different identifiers stay separate.
+
+    Arguments:
+    ----------
+        * _sources (Iterable[Tuple[str, Optional[PhHeatPumpSystem]]]): Each source's
+            name (for messages, such as an HB Room's display name) with its system.
+
+    Returns:
+    --------
+        * List[PhHeatPumpSystem]: The distinct systems.
+    """
+    return _shared_systems.distinct_devices(_sources, PhHeatPumpSystem)
 
 
 class PhHeatPumpSystemBuilder(object):
