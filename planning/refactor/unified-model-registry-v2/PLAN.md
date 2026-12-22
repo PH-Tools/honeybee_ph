@@ -119,6 +119,29 @@ Run all entities together after a clean install. Reproduce the original project-
 
 Only a reviewed candidate across all three heads can enter [phase 12](RELEASE.md). A change to any head after approval requires review of the delta and affected cross-repo evidence before the coordinated release.
 
+### File format record
+
+Date 2026-12-22 · Implemented on branch · [#227](https://github.com/PH-Tools/honeybee_ph/issues/227) · parent [#199](https://github.com/PH-Tools/honeybee_ph/issues/199) · previous [#225](https://github.com/PH-Tools/honeybee_ph/issues/225).
+
+| Repo | Integration base | Merged | PR | Result |
+|---|---|---|---|---|
+| Honeybee-PH | `8836554` | `ddc07a4` | [#228](https://github.com/PH-Tools/honeybee_ph/pull/228) | 2168 passed |
+| PHX | `01b6ad9` | `764aa2a` | [PHX #307](https://github.com/PH-Tools/PHX/pull/307) | 2214 passed, 11 skipped, 8 xfailed (tests only) |
+| Grasshopper | `6cd30a7` | `8843778` | [GH #139](https://github.com/PH-Tools/honeybee_grasshopper_ph/pull/139) | 372 passed (developer scripts only) |
+
+Ed's decisions, 2026-12-22. They replace the names used in the phase 01 to 11 records, which stay as written.
+
+- **`building_segments`** replaces `bldg_segments` in the Model's `ph` properties of a v2 file. Released v1 requires the old key, so it stops. The v1 reader still reads it. Python names and Grasshopper components do not change.
+- **`format_version`** replaces `registry_version` in `ph` and `ph_hvac`: one constant and one check, in `honeybee_ph_utils/format_version.py`. It goes up only when released readers can no longer read a new file correctly. Every later format must keep the key where it is.
+- **A later format is refused before any extension reads the file.** Honeybee applies `energy` before `ph`, so a changed layout could fail there first. The message says the file is not damaged and gives the update steps for Rhino and for Python.
+- **Rejected:** a placeholder heater or marker text under an old key, because it would stay in every file.
+- **Removed:** the reader for files saved while only some categories had moved. No release wrote them and no committed fixture has them. All committed HBJSON fixtures are v1 files, so none was regenerated.
+- **The leftover v1 stubs** `BldgSegment.thermal_bridges` and `add_new_thermal_bridge` stay as errors naming the replacement through 2.x and are removed in 3.0. The read-only errors and the v1 file reader stay.
+
+**Evidence.** Released honeybee-ph 1.33.105 with PHX 1.61.37, in its own environment: loading a v2 HB Model stops with `Failed to apply ph properties to the Model: 'bldg_segments'`, for the ten-category model and for a plain one-room model. The WUFI, METr and PPP converters exit 1 and write nothing. The PHPP converter loads the file through the same function and was not run. A format 3 file stops the v2 converters with the update message. Format checks also pass under IronPython 2.7, and the ten-category and Thermal Bridge replays pass in Rhino.
+
+**Found, not changed:** an HB Room saved on its own carries no version. Released v1 loads one saved by v2 without its Thermal Bridges and without a message; its other systems load. An HB Model exported with `ph_hvac` but not `ph` (`included_prop`, Python only) also lacks the key v1 requires, so v1 loads it with no systems. See [RELEASE.md](RELEASE.md#decisions-and-approvals-phase-12-needs), item 11.
+
 ### Phase 11 record
 
 Date 2026-12-21 · Implemented on branch · [#225](https://github.com/PH-Tools/honeybee_ph/issues/225) · parent [#199](https://github.com/PH-Tools/honeybee_ph/issues/199) · previous [#223](https://github.com/PH-Tools/honeybee_ph/issues/223).

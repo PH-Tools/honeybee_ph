@@ -73,7 +73,7 @@ The domain requires membership. Preserve per-HB-Room initialization, explicit ID
 
 **Entry points.** `Model.to_dict()` invokes Model extension serializers without an abridged argument and serializes HB Rooms abridged. It takes no `abridged` switch. Use JSON text between that call and `Model.from_dict()`. Test standalone `Room.to_dict(False)` → `Room.from_dict()` and direct extension methods separately. A detached abridged HB Room needs a supplied resolver.
 
-**Candidate format, pending schema approval.** The pilot uses `thermal_bridge_registry_version: 1` with two storage modes. That number describes prototype metadata, independently of package versions and the proposed final format. Keep pilot fixtures readable through an explicit migration or retain a tested conversion path. Use integer `registry_version: 2` on each participating Model extension. Absence of all registry markers denotes legacy output. During migration accept mixed fields only under known rules below. Reject unknown versions and unmarked new reference fields in a strict reader. Test that omission of an extension via `included_prop` leaves no dangling references. A selected HVAC-only interchange lacks PH segmentation evidence and cannot establish case accounting. Retain the existing bare-Honeybee import path.
+**Format, settled 2026-12-22** ([#227](https://github.com/PH-Tools/honeybee_ph/issues/227)). The pilot uses `thermal_bridge_registry_version: 1` with two storage modes. That number describes prototype metadata, independently of package versions and the proposed final format. Keep pilot fixtures readable through an explicit migration or retain a tested conversion path. Use integer `format_version: 2` on each participating Model extension. Absence of `format_version` denotes legacy output. During migration accept mixed fields only under known rules below. Reject unknown versions and unmarked new reference fields in a strict reader. Test that omission of an extension via `included_prop` leaves no dangling references. A selected HVAC-only interchange lacks PH segmentation evidence and cannot establish case accounting. Retain the existing bare-Honeybee import path.
 
 **Projection illustrating only new fields and existing tags**, omitting geometry, complete definitions, unrelated properties and empty Model lists. This is not a loadable fixture. Generate normative examples with the candidate serializers and schema.
 
@@ -81,14 +81,14 @@ The domain requires membership. Preserve per-HB-Room initialization, explicit ID
 {
   "properties": {
     "ph": {
-      "type": "ModelPhProperties", "registry_version": 2,
-      "bldg_segments": [{"identifier": "S"}],
+      "type": "ModelPhProperties", "format_version": 2,
+      "building_segments": [{"identifier": "S"}],
       "thermal_bridge_collections": [{"identifier": "T", "thermal_bridge_ids": ["R"]}],
       "thermal_bridges": [{"identifier": "R"}],
       "foundations": [{"identifier": "F"}]
     },
     "ph_hvac": {
-      "type": "ModelPhHvacProperties", "registry_version": 2,
+      "type": "ModelPhHvacProperties", "format_version": 2,
       "ventilation_systems": [{"identifier": "V"}],
       "renewable_devices": [{"identifier": "P"}]
     }

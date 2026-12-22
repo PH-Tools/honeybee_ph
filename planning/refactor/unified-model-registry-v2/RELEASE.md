@@ -32,8 +32,8 @@ Inventory every changed import, property, setter, collection mutation, construct
 
 | Retiring call or field | Replacement and scope | Warning or refusal | First release / retirement | Regression evidence |
 |---|---|---|---|---|
-| `BldgSegment.thermal_bridges` read | `ThermalBridgeCollection.for_rooms(rooms)` for a selected group | `FutureWarning` identifies the legacy-only result and how to recover all assignments | Pilot, proposed 2.0 / undecided | Verify warning location, one retained carrier and a later subset addition |
-| `BldgSegment.add_new_thermal_bridge(tb)` | Assign `ph.thermal_bridges.with_added([tb])` to a duplicate | Warn on the old method and verify the replacement leaves the input unchanged | Pilot, proposed 2.0 / undecided | Cover direct scripts and saved worker calls |
+| `BldgSegment.thermal_bridges` read | `ThermalBridgeCollection.for_rooms(rooms)` for a selected group | `SegmentThermalBridgesRemovedError` names the replacement (the pilot warned) | Raises since 2.0 / removed in 3.0 (Ed, 2026-12-22) | Verify warning location, one retained carrier and a later subset addition |
+| `BldgSegment.add_new_thermal_bridge(tb)` | Assign `ph.thermal_bridges.with_added([tb])` to a duplicate | `SegmentThermalBridgesRemovedError` names the replacement; it leaves the input unchanged | Raises since 2.0 / removed in 3.0 (Ed, 2026-12-22) | Cover direct scripts and saved worker calls |
 | `room.properties.ph.ph_bldg_segment.<field> = value` (any depth) | `seg = ph.ph_bldg_segment.duplicate()`, edit, assign `seg` to every HB Room of the group (`seg.as_read_only()` once to share one object) | `ReadOnlyError` (an `AttributeError`) naming the replacement; never a silent write | Phase 02, proposed 2.0 / permanent | `test_bldg_segment_sharing.py`, PHX and GH fixtures migrated |
 | `ph.ph_foundations.append(f)` or any in-place edit of a held Foundation | `ph.add_foundation(f)`, `ph.remove_foundation(id)`, `ph.ph_foundations = [...]`; edit `f = foundation.duplicate()` and swap it in on each carrying HB Room | `ReadOnlyError` naming the replacement (v1 `append` silently did nothing) | Phase 03, proposed 2.0 / permanent | `test_foundation_sharing.py`, GH worker tests |
 | `add_foundation(f)` replacing a different Foundation under a held identifier | `remove_foundation(id)` first | `ValueError` naming both and the differing fields | Phase 03, proposed 2.0 / permanent | `test_add_and_remove` |
@@ -60,14 +60,14 @@ Command-line converters, the ten-category model, each pair in its own environmen
 | Honeybee-PH | PHX | File | Result |
 |---|---|---|---|
 | v2 | v2 | v1 or v2 | Complete and equal |
-| v1 | v1 | v2 | **Exit 0 with zero devices, bridges and Foundations. No warning.** |
+| v1 | v1 | v2 | Phase 11: exit 0 with zero devices, bridges and Foundations, no warning. **Since 2026-12-22: stops with an error; nothing written** ([#227](https://github.com/PH-Tools/honeybee_ph/issues/227)) |
 | v2 | v1 | any, even a plain one-zone model | Stops with an error; nothing written |
 | v1 | v2 | any | Stops at import; nothing written |
 | none | v2 | v1 or v2 | Bare conversion works |
 
-- A v2 file with a lost link, a missing definition, a missing or a newer `registry_version` is refused with a remedy, and earlier exports stay as they were.
+- A v2 file with a lost link, a missing definition, a missing or a newer `format_version` is refused with a remedy, and earlier exports stay as they were.
 - Reinstalling the released pair over the candidate leaves no v2 module behind, and v1 files convert as before. Files already saved in v2 then need a v2 reader.
-- So mixed packages already fail loudly, though the messages do not say "update PHX". The silent case is only a v2 file opened by a released v1 stack, and no change to v2 readers can reach it. **Tested option:** if v2 also wrote a short text such as "This file needs honeybee-ph 2" under each HB Room's old `ventilation_system` key, released v1 readers would stop with an error. The v2 reader would have to accept that one text. Not built: it changes the file contract (D3).
+- So mixed packages already fail loudly, though the messages do not say "update PHX". The silent case was a v2 file opened by a released v1 stack. The v2 file format now closes it: see the [file format record](PLAN.md#file-format-record). The v1 message is only `'bldg_segments'`, so the migration guide must explain it.
 
 ### Decisions and approvals phase 12 needs
 
@@ -79,10 +79,11 @@ Ed decides these. The recommendation is what is built, where something is built.
 4. **Items over two certified segments:** refused with ducts or hot water piping, and for PV, supportive and exhaust devices, Thermal Bridges and Foundations. Allowed for ductless ventilation, hot water plant, heaters and heat pumps.
 5. **A nonblank Honeybee prefix makes a new installation** (Foundations excepted).
 6. **v1 hot water copies** are joined only when they share a pipe.
-7. **v2 files opened in v1:** accept the silent loss and document it, or add the marker tested above (recommended, small, before the release because it cannot be added to files already saved).
-8. **Downstream readers:** PH-Navigator, PH-Composer, HBPH+, CarbonCheck and honeybee-ph-schema need a v2 reader before users feed them v2 files. Decide which must be ready on release day.
+7. **v2 files opened in v1:** decided 2026-12-22 and built. v2 files write `building_segments`, so released v1 stops ([file format record](PLAN.md#file-format-record)).
+8. **Downstream readers:** PH-Navigator, PH-Composer, HBPH+, CarbonCheck and honeybee-ph-schema need a v2 reader (`building_segments`, `format_version`) before users feed them v2 files. Decide which must be ready on release day.
 9. **PHX #299** (several heat pumps that cool: WUFI averages capacities, METr keeps the last) changes real numbers in released versions too. Decide whether it holds the release. Recommended: no.
 10. **Release window** with other traffic to the three `main` branches frozen, and one Rhino session for the installer and a real project canvas.
+11. **Two files released v1 still opens incompletely, without a message:** HB Rooms saved on their own (Thermal Bridges missing) and an HB Model exported from Python with `ph_hvac` but not `ph` (all systems missing). Recommended: document both, since a complete HB Model is the way to share work.
 
 **Changes users will see,** for the migration guide: Thermal Bridge quantities now reach WUFI and METr (PHX #302). A cooling coverage typed in Create Space Conditioning System is applied. WUFI files with 200 kW or more of cooling no longer gain a dehumidification setting (PHX #235). A warning appears when heaters and heat pumps together cover more than 100% of a load. In-place edits of shared objects raise `ReadOnlyError`.
 
