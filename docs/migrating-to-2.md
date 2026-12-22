@@ -128,6 +128,7 @@ Examples for the cooling and exhaust rows:
   Every system starts at 100%, so two heaters left as they are give the warning.
 - **Shading between Building Segments** is off because PHX cannot tell parts of one site from alternative
   versions of one building. Turn it on when the segments are neighboring buildings or parts of one.
+  HB Rooms that never went through HBPH - Bldg Segment are one segment each, so they are affected too.
 - **The range hood and dryer rule** follows the Phius Certification Guidebook. User-defined exhaust still
   writes the total flow.
 - **Hot water systems in version 1 files.** Version 1 gave each HB Room its own copy with its own
