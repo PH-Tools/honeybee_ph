@@ -5,7 +5,7 @@ STATUS: Complete
 AUTHOR: Codex with Ed May
 ISSUE: [Honeybee-PH #75](https://github.com/PH-Tools/honeybee_ph/issues/75) (related HVAC scope)
 
-**Start with the [tracker](STATUS.md).** File a [new linked issue](ISSUES.md) for each phase before any work on that phase. An existing bug report supplies background and cannot substitute for the new issue. This packet coordinates Honeybee-PH, honeybee_grasshopper_ph and PHX. Work on **one entity at a time** from creation through the actual Grasshopper components, interchange and target output. Keep all three feature branches open until the entire set is ready. The successful Thermal Bridge prototype is a reference implementation. No product release or production rollout has occurred.
+**Start with the [tracker](STATUS.md).** File a [new linked issue](ISSUES.md) for each phase before any work on that phase. An existing bug report supplies background and cannot substitute for the new issue. This packet coordinates Honeybee-PH, honeybee_grasshopper_ph and PHX. Work on **one entity at a time** from creation through the actual Grasshopper components, interchange and target output. Keep all three feature branches open until the entire set is ready. The successful Thermal Bridge prototype is a reference implementation. Released as 2.0.0 on 2026-12-22; the working instructions below are history.
 
 ## Read in this order
 

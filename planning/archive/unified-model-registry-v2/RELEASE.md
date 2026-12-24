@@ -126,7 +126,7 @@ Measured on the integration branch before and after [PHX #308](https://github.co
 
 **Continuous integration.** `.github/scripts/candidate_wheels.py` builds unpublished siblings as `2.0.0+candidate.g<commit>`. PHX and Grasshopper use only PyPI on `main`, so neither can be released ahead of what it needs.
 
-**For users.** [Migration guide](https://github.com/PH-Tools/honeybee_ph/blob/refactor/shared-collections-v2/docs/migrating-to-2.md), `constraints-v1.txt` in Honeybee-PH, and `hbph_installer_v1.ghx`, which goes back to v1.46.0.
+**For users.** [Migration guide](https://github.com/PH-Tools/honeybee_ph/blob/main/docs/migrating-to-2.md), `constraints-v1.txt` in Honeybee-PH, and `hbph_installer_v1.ghx`, which goes back to v1.46.0.
 
 ### Released, 2026-12-22
 

@@ -4,7 +4,7 @@
 **Status:** DECIDED — implementing
 **Decider:** Ed May
 **Research:** [`planning/refactor/dwelling-zone-decoupling.md`](../../planning/refactor/dwelling-zone-decoupling.md)
-**Companion repos:** `honeybee_grasshopper_ph/planning/dwelling-zone-decoupling.md`,
+**Companion repos:** `honeybee_grasshopper_ph/planning/refactor/dwelling-zone-decoupling.md`,
 `PHX/planning/refactor/dwelling-zone-decoupling.md`
 
 ## Context

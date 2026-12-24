@@ -3,7 +3,7 @@
 **Date:** 2026-07-14
 **Status:** DECIDED — not implementing
 **Decider:** Ed May
-**Research:** [`planning/refactor/multiple-ventilation-systems.md`](../../planning/refactor/multiple-ventilation-systems.md)
+**Research:** [`planning/archive/multiple-ventilation-systems.md`](../../planning/archive/multiple-ventilation-systems.md)
 
 ## Context
 

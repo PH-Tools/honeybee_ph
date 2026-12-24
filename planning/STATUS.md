@@ -2,30 +2,23 @@
 
 Master index of active planning work in honeybee-ph. Update the table when a unit of work is added, changes status, or is folded back into `context/`.
 
-_Last updated: 2026-12-20_
+_Last updated: 2026-12-24_
 
 ## Active / current work
 
 | Item | Kind | Status | Issue | Pointer |
 |------|------|--------|-------|---------|
-| Shared collections and Model registries v2 | Refactor (three repositories) | **Complete** · Released as 2.0.0 on 2026-12-22 in all three repositories, with HBPH+ and the schema. Other downstream tools follow. | [HB #75](https://github.com/PH-Tools/honeybee_ph/issues/75) · [GH #118](https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/118) · [PHX #266](https://github.com/PH-Tools/PHX/issues/266) | [Start here](refactor/unified-model-registry-v2/README.md) · [Tracker](refactor/unified-model-registry-v2/STATUS.md) · [Issue trail](refactor/unified-model-registry-v2/ISSUES.md) |
-| Hot water piping calculation method | Feature (cross-repo, **primary**; companions [PHX#188](https://github.com/PH-Tools/PHX/issues/188), [honeybee_grasshopper_ph#106](https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/106)) | **Complete** ([#138](https://github.com/PH-Tools/honeybee_ph/pull/138), released as 1.33.69). The owed Codex review of the post-cap fix `e05e8e7` ran 2026-12-05: string codes such as `"+0"` bypassed the enum range check and fractional strings rounded to whole numbers; both fixed on `fix/hw-piping-method-int-parsing` — new `honeybee_phhvac/hot_water_piping_method.py`: `PhHwPipingMethodIndividualPipes` (1), `PhHwPipingMethodSimplifiedCalculator` (2), `PhHwPipingMethodCalculator` (`basis` `unit` 3 / `floor` 4), `PhHwPipingMethodBuilder.from_dict` / `from_calc_method`. `PhHotWaterSystem.piping_method` (default `None`; HBJSON key `piping_method` omitted when `None`). Enum fields written by value: `pipe_material` `"2-COPPER_L"`, `fixture_effectiveness` `"1-STANDARD_FLOW"`/`"2-LOW_FLOW"`/`"3-USER_DEFINED"`, `units_or_floors` `"1-PH_CASE"`/`"2-USER_DEFINED"` | [#135](https://github.com/PH-Tools/honeybee_ph/issues/135) | issue only |
-| Clothes-dryer type 7 (METr heat pump) | Feature (cross-repo; packet owned by PHX) | **Complete** (packet archived 2026-10-24) ([#136](https://github.com/PH-Tools/honeybee_ph/pull/136), 2026-10-24; releases as 1.33.68) — stage 3: `"7-HEAT PUMP DRYER"` appended to `PhClothesDryerType.allowed`, existing six unchanged; tests: type-7 round-trip, `"5-ELECTRIC EXHAUST AIR DRYER"` still loads as 5 | [PHX#160](https://github.com/PH-Tools/PHX/issues/160) | `PHX/planning/archive/dryer-type-metr.md` |
-| Decouple "Dwelling" from `Room.zone` | Refactor (cross-repo, **primary**) | **Released** in v1.33.30 — downstream install/PHX status remains in companion docs | [#112](https://github.com/PH-Tools/honeybee_ph/issues/112) | [`refactor/dwelling-zone-decoupling.md`](refactor/dwelling-zone-decoupling.md) → [decision 0002](../context/decisions/0002-dwelling-identity-not-room-zone.md) |
-| Mechanical cooling flag (`Verification!N30`) | Feature (cross-repo, **primary**; filed from PHX) | **Requested** — not started here; see the Cross-repo section below | [#110](https://github.com/PH-Tools/honeybee_ph/issues/110) | `PHX/planning/bug-fix/phpp-writer-input-gaps/06-verification-mechanical-cooling.md` |
-| Foundation shape for PHPP 10.x `Ground` | Feature (cross-repo, **primary**; filed from PHX) | **Scoped** — gap table and required fields in the PHX packet; blocks PHX [#104](https://github.com/PH-Tools/PHX/issues/104) and OpenPH foundations | [#111](https://github.com/PH-Tools/honeybee_ph/issues/111) | `PHX/planning/features/foundation-phpp10-shape/PRD.md` §4, §6 |
-
-## Recommended execution order
-
-Two cross-repo items were filed from PHX/OpenPH on 2026-08-15 with honeybee-ph as
-**primary** (see *Cross-repo work*): the `SetPoints.mechanical_cooling` flag is a
-one-field change and can go first; the PHPP-10 foundation-shape fields are the larger
-one and gate PHX's `Ground` writer and OpenPH's foundation objects.
+| Decouple "Dwelling" from `Room.zone` | Refactor (cross-repo, **primary**) | **Released** in v1.33.30. Archive it when the companions close: [GH #74](https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/74), [PHX #112](https://github.com/PH-Tools/PHX/issues/112) | [#112](https://github.com/PH-Tools/honeybee_ph/issues/112) | [`refactor/dwelling-zone-decoupling.md`](refactor/dwelling-zone-decoupling.md) → [decision 0002](../context/decisions/0002-dwelling-identity-not-room-zone.md) |
 
 ## Completed / archived work
 
 | Item | Kind | Status | Pointer |
 |------|------|--------|---------|
+| Shared collections and Model registries v2 | Refactor (three repositories) | **Complete** — released as 2.0.0 on 2026-12-22 in all three repositories, with HBPH+ and the schema. Other downstream tools follow | [HB #75](https://github.com/PH-Tools/honeybee_ph/issues/75) · [GH #118](https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/118) · [PHX #266](https://github.com/PH-Tools/PHX/issues/266) · [`archive/unified-model-registry-v2/`](archive/unified-model-registry-v2/README.md) |
+| Hot water piping calculation method | Feature (cross-repo, **primary**; companions [PHX#188](https://github.com/PH-Tools/PHX/issues/188), [honeybee_grasshopper_ph#106](https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/106)) | **Complete** ([#138](https://github.com/PH-Tools/honeybee_ph/pull/138), released as 1.33.69). The owed Codex review of the post-cap fix `e05e8e7` ran 2026-12-05: string codes such as `"+0"` bypassed the enum range check and fractional strings rounded to whole numbers; both fixed on `fix/hw-piping-method-int-parsing` — new `honeybee_phhvac/hot_water_piping_method.py`: `PhHwPipingMethodIndividualPipes` (1), `PhHwPipingMethodSimplifiedCalculator` (2), `PhHwPipingMethodCalculator` (`basis` `unit` 3 / `floor` 4), `PhHwPipingMethodBuilder.from_dict` / `from_calc_method`. `PhHotWaterSystem.piping_method` (default `None`; HBJSON key `piping_method` omitted when `None`). Enum fields written by value: `pipe_material` `"2-COPPER_L"`, `fixture_effectiveness` `"1-STANDARD_FLOW"`/`"2-LOW_FLOW"`/`"3-USER_DEFINED"`, `units_or_floors` `"1-PH_CASE"`/`"2-USER_DEFINED"` | [#135](https://github.com/PH-Tools/honeybee_ph/issues/135) · issue only |
+| Clothes-dryer type 7 (METr heat pump) | Feature (cross-repo; packet owned by PHX) | **Complete** (packet archived 2026-10-24) ([#136](https://github.com/PH-Tools/honeybee_ph/pull/136), 2026-10-24; releases as 1.33.68) — stage 3: `"7-HEAT PUMP DRYER"` appended to `PhClothesDryerType.allowed`, existing six unchanged; tests: type-7 round-trip, `"5-ELECTRIC EXHAUST AIR DRYER"` still loads as 5 | [PHX#160](https://github.com/PH-Tools/PHX/issues/160) · `PHX/planning/archive/dryer-type-metr.md` |
+| Foundation shape for PHPP 10.x `Ground` | Feature (cross-repo, **primary**; filed from PHX) | **Complete** here — [#111](https://github.com/PH-Tools/honeybee_ph/issues/111) closed 2026-09-12 by [#123](https://github.com/PH-Tools/honeybee_ph/pull/123), first released in v1.33.64. The PHX `Ground` writer shipped in PHX 1.56.106 ([PHX #104](https://github.com/PH-Tools/PHX/issues/104)) | `PHX/planning/features/foundation-phpp10-shape/PRD.md` |
+| Mechanical cooling flag (`Verification!N30`) | Feature (cross-repo, **primary**; filed from PHX) | **Complete** here — [#110](https://github.com/PH-Tools/honeybee_ph/issues/110) closed 2026-08-29 by [#114](https://github.com/PH-Tools/honeybee_ph/pull/114), first released in v1.33.59 as `SetPoints.mechanical_cooling` | `PHX/planning/archive/phpp-writer-input-gaps/06-verification-mechanical-cooling.md` |
 | `PhEquipment` defaulted `quantity` to 0 | Bug fix (data model; companion [PHX#153](https://github.com/PH-Tools/PHX/issues/153)) | **Complete** — [#129](https://github.com/PH-Tools/honeybee_ph/issues/129). Bare constructors now give `quantity = 1`; the three custom classes' `annual_energy_kWh()` returns `energy_demand * quantity` (`energy_demand` is per unit). `from_dict` unchanged, so legacy HBJSON keeps its stored 0; PHX#153 normalizes that on read. 1,105 tests pass at 81% coverage; PHX's 1,468 pass against the change | issue only |
 | Retire `ElectricEquipmentPhProperties.equipment_collection` | Deprecation (cross-repo, **primary**) | **Complete** — closed [#79](https://github.com/PH-Tools/honeybee_ph/issues/79) 2026-09-12. Step 1 (load-time migration) released in v1.33.65 ([#124](https://github.com/PH-Tools/honeybee_ph/pull/124)); PHX dropped its reads in 1.56.108 ([PHX#124](https://github.com/PH-Tools/PHX/issues/124)); step 3 (attribute removed) released in v1.33.66 ([#126](https://github.com/PH-Tools/honeybee_ph/pull/126)). Rhino check passed: the legacy fixture loaded through HB Load Objects with all 12 devices on Process loads and no `equipment_collection` on export. GH component deletion ([honeybee_grasshopper_ph#84](https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/84)) ships with the next GH release | [decision 0009](../context/decisions/0009-legacy-equipment-collection-migrates-on-load.md) |
 | ISO 6946 mean-of-limits U-value for opaque constructions | Feature (filed from PH-Navigator SketchUp) | **Complete** — archived 2026-09-10. #116 as filed could not be built: a single layer's two ISO 6946 limits are the same number, so the calculation shipped on the construction instead. Merged in [#117](https://github.com/PH-Tools/honeybee_ph/pull/117) | [`archive/iso-6946-mean-of-limits/`](archive/iso-6946-mean-of-limits/STATUS.md) |
@@ -43,17 +36,6 @@ one and gate PHX's `Ground` writer and OpenPH's foundation objects.
 
 ## Cross-repo work
 
-**Filed 2026-08-15 from PHX (honeybee-ph primary; not yet started here):** — on
-completion of each, the PHX packet writes a hand-off doc into the OpenPH feature folder
-(`openph-workspace/planning/features/ground-degree-hours-alignment/upstream/`); the
-honeybee-ph half should hand PHX the released version and the exact attribute/JSON names.
-
-| Item | Change here | Pointer |
-|------|-------------|---------|
-| Mechanical cooling flag (`Verification!N30`) | `bldg_segment.py::SetPoints.mechanical_cooling: bool = False` (+ `to_dict`/`from_dict`/`duplicate`/`__eq__`), GH input on the setpoints component, `honeybee-ph-schema` field. PHX then writes `Verification!N30`; OpenPH reads it instead of a hardcoded `True` | `PHX/planning/bug-fix/phpp-writer-input-gaps/06-verification-mechanical-cooling.md` |
-| Foundation shape for PHPP 10.x `Ground` | `foundations.py`: `interior_wall_to_heated_area_m2` / `_u_value` (slab, unheated basement, crawl space — or hoisted to `PhFoundation`), `PhVentedCrawlspace.wind_shield_factor = 0.05`; fix crawlspace perimeter default (2.5 → 0.0); decide slab perimeter-insulation defaults (recommend "none"); optional naming cleanups. Schema + GH inputs follow | `PHX/planning/features/foundation-phpp10-shape/PRD.md` §4, §6 |
-
-
 `aperture-psi-install` spans four repos. This repo is the **primary** — it owns the new
 `PhApertureInstallType` object, the per-edge aperture slots, and the resolver; it ships first.
 Resolves issue #51 here and bug #59 in `honeybee_grasshopper_ph`.
@@ -62,7 +44,7 @@ Resolves issue #51 here and bug #59 in `honeybee_grasshopper_ph`.
 |------|-----|------|
 | `honeybee_ph` | [`archive/aperture-psi-install/`](archive/aperture-psi-install/aperture-psi-install-plan.md) | Primary — data model + resolver + tests — **complete, archived** |
 | `PHX` | `planning/archive/aperture-psi-install/` | PHPP per-row write; WUFI/METr variant synthesis — **complete, archived** |
-| `honeybee_grasshopper_ph` | `planning/refactor/aperture-psi-install.md` | Components; deletes the bug-#59 mechanism |
+| `honeybee_grasshopper_ph` | `planning/archive/aperture-psi-install.md` | Components; deletes the bug-#59 mechanism |
 | `ph-navigator-v2` | `planning/features_v1.1/aperture-psi-install/upstream-alignment.md` | Phase-07 GH-client mapping |
 
 `dwelling-zone-decoupling` spans three repos. This repo is the **primary** — it owns the
@@ -71,7 +53,7 @@ shared `honeybee_energy_ph/dwellings.py` helper and ships first; the others are 
 | Repo | Doc | Role |
 |------|-----|------|
 | `honeybee_ph` | [`refactor/dwelling-zone-decoupling.md`](refactor/dwelling-zone-decoupling.md) | Primary — shared helper + tests |
-| `honeybee_grasshopper_ph` | `planning/dwelling-zone-decoupling.md` | Root cause — the two `Room.zone` references |
+| `honeybee_grasshopper_ph` | `planning/refactor/dwelling-zone-decoupling.md` | Root cause — the two `Room.zone` references |
 | `PHX` | `planning/refactor/dwelling-zone-decoupling.md` | Downstream consumer — clearance + dedup |
 
 `space-from-room-factory` spans two repos. This repo is the **primary** — it gains the
