@@ -84,9 +84,11 @@ jobs:
       id-token: write
       pull-requests: read
     steps:
+      # -- The version commit and tag are pushed with a deploy key: the 'main: CI must pass' ruleset lets
+      # -- that key bypass the required checks. GitHub Actions' own token cannot bypass a repository ruleset.
       - uses: actions/checkout@v6
         with:
-          token: ${{ secrets.GITHUB_TOKEN }}
+          ssh-key: ${{ secrets.RELEASE_DEPLOY_KEY }}
           fetch-depth: 0
 
       - uses: actions/setup-python@v6
@@ -224,6 +226,16 @@ jobs:
       - name: Build package
         if: steps.bump_level.outputs.level != 'none' || steps.sync.outputs.unpublished_tag != ''
         run: python -m build
+
+      # -- A push made with the deploy key starts workflows, unlike the Actions token. Without the marker the
+      # -- version commit would run CI again and could displace a queued release.
+      - name: Check the version commit skips CI
+        if: steps.bump_level.outputs.level != 'none'
+        run: |
+          if ! git log -1 --format=%B | grep -qF '[skip ci]'; then
+            echo "::error::The version commit has no [skip ci] marker. Check 'message' under [tool.bumpversion] in pyproject.toml."
+            exit 1
+          fi
 
       - name: Push version commit and tag
         if: steps.bump_level.outputs.level != 'none'
