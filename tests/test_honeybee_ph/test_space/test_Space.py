@@ -554,3 +554,27 @@ def test_space_subclasses_from_dict_track_identifier_and_keep_empty_display_name
     source_dict["display_name"] = ""
     restored_empty = space_class.from_dict(source_dict)
     assert restored_empty.display_name == ""
+
+
+def test_Space_duplicate_shares_faces_and_keeps_edits_local():
+    """Copies share the immutable Face3D objects; changing a copy never reaches the original."""
+    hb_room = Room.from_box("SharedFaces")
+    original = space.Space.from_room(hb_room, avg_ceiling_height=2.5)
+    before = original.to_dict()
+
+    dup = original.duplicate()
+    vol, dup_vol = original.volumes[0], dup.volumes[0]
+    seg, dup_seg = original.floor_segments[0], dup.floor_segments[0]
+    assert dup_vol.geometry is not vol.geometry
+    assert all(a is b for a, b in zip(dup_vol.geometry, vol.geometry))
+    assert dup_vol.floor.geometry is vol.floor.geometry
+    assert dup_seg.geometry is seg.geometry
+
+    dup_vol.geometry.append(dup_vol.geometry[0].move(Vector3D(0, 0, 9)))
+    dup_vol.floor.geometry = dup_vol.floor.geometry.move(Vector3D(1, 0, 0))
+    dup_seg.geometry = dup_seg.geometry.move(Vector3D(1, 0, 0))
+    dup_seg.weighting_factor = 0.5
+    dup.duplicate().volumes[0].clear_volume_geometry()
+    dup_vol.clear_volume_geometry()
+
+    assert original.to_dict() == before

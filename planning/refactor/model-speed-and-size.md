@@ -1,7 +1,7 @@
 # Faster Grasshopper work and smaller HBJSON on large models
 
 - **DATE:** 2026-12-24, measured against 2.0.3
-- **STATUS:** Scoped. Nothing is implemented. Decisions are in section 5.
+- **STATUS:** B and C done with the benchmark work (#245); results in section 4. D to G not started. Decisions are in section 5.
 - **AUTHOR:** Claude, for Ed May
 - **ISSUE:** see the table below
 
@@ -150,6 +150,22 @@ be extrusions.
 3. **PR 2: E.** Tests: old files with the blank dicts still load; a non-zero `id_num` is still written.
 4. **PR 3: D**.
 5. **F**: PHX #414 and ph-navigator #142, then the canvas advice in honeybee_grasshopper_ph #149.
+
+**Results of 1 and 2 (#245).** The benchmark's new `spaces` case is the `thermal_bridges` Model (315 HB
+Rooms sharing 113 runs) with 630 Spaces and 2,000 context Shades. CPython 3.10, one machine, best of two runs:
+
+| `spaces` case | Before | After |
+|---|---|---|
+| Thermal Bridge moves, Model move | 35,595 | 113 |
+| Thermal Bridge moves, room-by-room copy | 35,595 | 113 |
+| Duplicate | 0.44 s | 0.24 s |
+| Move 10 m | 2.61 s | 0.66 s |
+| Room-by-room copy (duplicate, move, prefix) | 5.86 s | 0.80 s |
+| Chain of 12 duplicates | 5.57 s | 3.38 s |
+
+`to_dict()` of the loaded, duplicated, moved, rotated, reflected, scaled, prefixed, room-by-room and
+12-times-duplicated Model was byte-identical before and after (leaving out `team` and the energy
+properties, whose order varies between runs). The same checks pass in Rhino 8's IronPython 2.7.12.
 
 Compare outputs with a small tolerance or with areas already computed: a cached floor area can differ from a
 recomputed one in the last digit (75.0 against 74.99999999999999), with or without these changes. A new Model
