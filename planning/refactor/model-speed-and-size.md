@@ -1,7 +1,7 @@
 # Faster Grasshopper work and smaller HBJSON on large models
 
 - **DATE:** 2026-12-24, measured against 2.0.3
-- **STATUS:** Scoped. Nothing is implemented. The decisions in section 5 come first.
+- **STATUS:** Scoped. Nothing is implemented. Decisions are in section 5.
 - **AUTHOR:** Claude, for Ed May
 - **ISSUE:** see the table below
 
@@ -28,7 +28,7 @@ G has no issue. It waits for the next file format change.
 | F | Write context shading as `ShadeMesh` | PHX and PH-Navigator first, then the canvas | About 62 → 7 MB of shades at best | No, but cross-repo | Medium |
 | G | Stop writing derivable Space geometry | `honeybee_ph/space.py` | Multifamily 16.4 → 8.7 MB | **Yes** | Large |
 
-Recommended: do A today, then ship B and C together as one PR. E and D follow as separate PRs if approved.
+Recommended: do A today, then ship B and C together as one PR. E and D follow as separate PRs, both approved.
 F runs across three repositories, PHX first. Hold G until another reason to raise the file format appears.
 
 ## 2. What was measured
@@ -103,11 +103,11 @@ dicts must pass through `__copy__` and `to_dict` unread.
 | Lazy, carried through copies and saves | 0.47 s | 0.07 s | 0.16 s | 0.72 s |
 
 - A transform still has to build the faces, so a canvas that moves the Model gains nothing.
-- Invalid geometry would raise on first read instead of on load.
+- Invalid geometry will raise on first read instead of on load (accepted by Ed).
 
 ### E. Leave off blank Shade and Face properties
 
-This changes what is written, so it is a decision for Ed. Each Shade writes a `ph` and a `ph_hvac` dict that hold only a type and `id_num: 0`. The 2.0.3 reader loads
+This changes what 2.x writes, which Ed approved; `format_version` stays at 2. Each Shade writes a `ph` and a `ph_hvac` dict that hold only a type and `id_num: 0`. The 2.0.3 reader loads
 a Model without them on Shades and Faces, and writes the same file back (checked on the whole multifamily model). Before release, repeat that with
 2.0.0 and the current PHX, PH-Navigator and schema. **Do not** do this for Apertures: the released reader fails
 when their `ph` dict is missing.
@@ -147,8 +147,8 @@ be extrusions.
 2. **PR 1: B and C.** Tests: a copy edited afterwards leaves the original unchanged; HB Rooms moved together
    share one collection; a second move with a different vector is not served from the cache; Thermal Bridge
    transforms on the benchmark fall from rooms × runs to runs.
-3. **PR 2: E**, if approved. Tests: old files with the blank dicts still load; a non-zero `id_num` is still written.
-4. **PR 3: D**, if Ed accepts the later error.
+3. **PR 2: E.** Tests: old files with the blank dicts still load; a non-zero `id_num` is still written.
+4. **PR 3: D**.
 5. **F**: PHX #414 and ph-navigator #142, then the canvas advice in honeybee_grasshopper_ph #149.
 
 Compare outputs with a small tolerance or with areas already computed: a cached floor area can differ from a
@@ -161,9 +161,13 @@ its `RhinoDLR_Python.rhp/Lib` folder, this repository and the `.venv` site-packa
 `libMono.Unix.dylib` (the build for the machine's processor) beside the program, and resolve
 `System.CodeDom.dll` from the .NET SDK. Run one configuration per process, one process at a time.
 
-## 5. Decisions for Ed
+## 5. Decisions
 
-1. Go ahead with PR 1 (B and C, #245)?
-2. May 2.x stop writing blank Shade and Face properties (E, #247)?
-3. Is an error on first read, instead of on load, acceptable for D (#246)?
-4. When should F start? PHX #414 comes first.
+**Decided by Ed, 2026-12-24**
+
+- E: a 2.x release may stop writing blank Shade and Face properties (#247).
+- D: invalid volume geometry may raise on first read instead of on load (#246).
+
+**Open**
+
+- When to start the work. #245 comes first here, and PHX #414 comes first for F.
