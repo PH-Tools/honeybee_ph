@@ -5,7 +5,7 @@ STATUS: Complete
 AUTHOR: Codex with Ed May
 ISSUE: [GH #118](https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/118)
 
-The three prototype branches and linked worktrees were removed after the experiment. The verified local bundles preserve the exact commits below, including the tests and both Grasshopper samples. The branch name `codex/thermal-bridge-collections` identifies the saved ref inside each bundle. The prototype was never merged into main.
+The three prototype branches and linked worktrees were removed after the experiment. The prototype was never merged into main. Version 2.0.0 replaced it, and the local backup of its commits was deleted on 2026-12-24, so the commit IDs below are a record only and cannot be checked out.
 
 | Repository | Required base | Prototype head |
 |---|---|---|
@@ -13,46 +13,9 @@ The three prototype branches and linked worktrees were removed after the experim
 | honeybee_grasshopper_ph | `5d6282a2dcdb1299387e5cf6572414dabe19656c` | `a74a5186a3b61d2a3ca95a5966ba23d07641f539` |
 | PHX | `3d22a1073dfd793f47e6ca059e97f12a09015d89` | `eaadec3ccb97073d959d0e6c00253e1142d3f585` |
 
-## Recover and run
-
-Start in the original planning checkout. Locate `_private/prototype-snapshot/` beside `_private/MANIFEST.md` in this packet. The directory is ignored by Git. Transfer it separately if using another machine. Check the three files with `shasum -a 256 -c SHA256SUMS` in that directory. The public packet contains the design, results and commit IDs only.
-
-For each repository use a full clone containing its required base. Set `REPO` to the repository name in the table, `SNAPSHOT` to the absolute snapshot directory, `HEAD_SHA` to the corresponding prototype head and `PILOT` to a separate empty parent directory shared by the three restored worktrees. Run from the matching repository.
-
-```sh
-(
-  set -e
-  BUNDLE="$SNAPSHOT/$REPO.bundle"
-  git bundle verify "$BUNDLE"
-  git fetch "$BUNDLE" refs/heads/codex/thermal-bridge-collections
-  test "$(git rev-parse FETCH_HEAD)" = "$HEAD_SHA"
-  git worktree add --detach "$PILOT/$REPO" "$HEAD_SHA"
-)
-```
-
-For a source replay, set `PILOT` to the common directory and `HB_PY`, `GH_PY` and `PHX_PY` to absolute paths to the corresponding configured Python 3.10 interpreters. Check the origins printed before accepting results. Use a separate shell so this module path cannot affect a release or native install.
-
-```sh
-(
-  set -e
-  export PYTHONPATH="$PILOT/honeybee_ph:$PILOT/honeybee_grasshopper_ph:$PILOT/PHX"
-  cd "$PILOT/honeybee_ph"
-  "$HB_PY" -c 'import honeybee_ph as m; print(m.__file__)'
-  "$HB_PY" -m pytest tests/test_honeybee_ph/test_thermal_bridge_collection.py
-  cd "$PILOT/honeybee_grasshopper_ph"
-  "$GH_PY" -c 'import honeybee_ph_rhino as m; print(m.__file__)'
-  "$GH_PY" -m pytest tests/test_thermal_bridge_collections.py
-  cd "$PILOT/PHX"
-  "$PHX_PY" -c 'import PHX, honeybee_ph; print(PHX.__file__, honeybee_ph.__file__)'
-  "$PHX_PY" -m pytest tests/test_from_HBJSON/test_thermal_bridge_collections.py
-)
-```
-
-For native verification read `examples/README.md` at the GH head. Run `scripts/replay_thermal_bridge_prefixes.py` from Rhino 8 ScriptEditor in Python 3 in an isolated, empty process. It reads `examples/Thermal Bridges - Native.gh`, checks the digest and exercises the actual embedded scripts using a private IronPython engine. Merely opening the definition normally uses installed libraries. `Thermal Bridge Collections.gh` is the earlier worker harness. Do not equate those results. Never run developer diagnostics alongside a project. See the [host incident and remaining checks](NATIVE-REPLAY.md#grasshopper-data-trees).
-
 ## Read the implementation in this order
 
-| Repository | Location in the restored prototype | What to inspect |
+| Repository | Location in the prototype | What to inspect |
 |---|---|---|
 | Honeybee-PH | `honeybee_ph/thermal_bridge_collection.py` | `_SharedBridge` protects snapshots. `with_added`, `union` and `for_rooms` handle overlaps. `_Transformable` reuses results. `prefixed` derives deterministic run and membership identities. |
 | Honeybee-PH | `honeybee_ph/properties/room.py`, `model.py` and `honeybee_ph/bldg_segment.py` | Duplicate and transform hooks, abridged versus standalone output, legacy promotion, dictionary warnings, Model projections, conflict detection and rehydration. |
