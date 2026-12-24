@@ -207,8 +207,10 @@ def test_room_duplicate_rebinds_factory_space_host_and_children():
     assert duplicated_space.volumes[0] is not ph_space.volumes[0]
     assert duplicated_space.volumes[0].floor is not ph_space.volumes[0].floor
     assert duplicated_space.floor_segments[0] is not ph_space.floor_segments[0]
-    assert duplicated_space.floor_segments[0].geometry is not ph_space.floor_segments[0].geometry
-    assert duplicated_space.volumes[0].geometry[0] is not ph_space.volumes[0].geometry[0]
+    # -- Face3D is immutable, so copies share it (#245); each copy still has its own list.
+    assert duplicated_space.floor_segments[0].geometry is ph_space.floor_segments[0].geometry
+    assert duplicated_space.volumes[0].geometry is not ph_space.volumes[0].geometry
+    assert duplicated_space.volumes[0].geometry[0] is ph_space.volumes[0].geometry[0]
 
 
 def test_factory_space_dict_roundtrip_preserves_room_host_contract():

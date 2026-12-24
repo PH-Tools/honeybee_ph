@@ -149,8 +149,8 @@ class SpaceFloorSegment(_base._Base):
 
         new_obj.set_base_attrs_from_source(self)
 
-        if self.geometry is not None:
-            new_obj.geometry = self.duplicate_geometry()
+        # -- Ladybug geometry never changes after it is made, so copies share it, as Honeybee's Face does.
+        new_obj.geometry = self.geometry
 
         if self.reference_point is not None:
             new_obj.reference_point = self.reference_point.duplicate()
@@ -373,8 +373,7 @@ class SpaceFloor(_base._Base):
         new_floor = SpaceFloor()
 
         new_floor.set_base_attrs_from_source(self)
-        if self.geometry:
-            new_floor.geometry = copy(self.geometry)
+        new_floor.geometry = self.geometry  # -- Shared: Ladybug geometry never changes after it is made
 
         if _include_floor_segments:
             for seg in self.floor_segments:
@@ -628,8 +627,8 @@ class SpaceVolume(_base._Base):
         if _include_floor:
             new_volume.floor = self.floor.duplicate()
 
-        if self.geometry:
-            new_volume.geometry = [copy(geo) for geo in self.geometry]
+        # -- Each copy has its own list of the same faces: Ladybug geometry never changes after it is made.
+        new_volume.geometry = list(self.geometry)
 
         return new_volume
 
