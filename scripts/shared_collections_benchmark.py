@@ -20,8 +20,9 @@ Run it with the repository interpreter from the repository root:
 
     .venv/bin/python scripts/shared_collections_benchmark.py
 
-Results print as JSON. Record them in the shared collections v2 tracker, not
-here. Timings vary by machine; compare runs on the same machine only.
+Results print as JSON. Record them in the planning document or issue of the
+work they measure, not here. Timings vary by machine; compare runs on the same
+machine only.
 
 Umbrella: https://github.com/PH-Tools/honeybee_ph/issues/199
 """
