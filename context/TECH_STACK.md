@@ -51,7 +51,8 @@ Dev extras (`[project.optional-dependencies] dev`): `black`, `coverage`, `pytest
 - Every **shippable** push to `main` auto-releases a patch (`bump:minor`/`bump:major` PR labels raise the level). Pushes touching only `planning/`, `context/`, `docs/`, `tests/`, `.github/`, or markdown skip the release (gated in `ci.yml`, 2026-09-02).
 - **A release that failed at the PyPI upload:** its tag is already pushed. Re-run the failed job, or run the CI workflow by hand on `main`. The job finds that the latest tag is missing from PyPI (`.github/scripts/is_on_pypi.py`), builds that tag and uploads it, without a new version. Anything merged after the tag needs one more run.
 - A version bump also rewrites the version pill in `docs/index.md` (see the `[[tool.bumpversion.files]]` entries) — that is why `docs/index.md` carries the version string.
-- Tags: `v{version}`. Bump commits use `[skip ci]`.
+- Tags: `v{version}`. Bump commits carry `[skip ci]` (`message` under `[tool.bumpversion]`); the release job checks the marker before it pushes.
+- **`main` requires CI and allows auto-merge.** The ruleset *main: CI must pass* requires the `Tests`, `Lint` and `Downstream GH Smoke Tests` checks, so a PR can arm auto-merge and GitHub merges it once they pass. Repository admins (direct planning pushes) and the deploy key *Release bump (CI)* bypass it. The release job pushes the version commit and tag with that key (secret `RELEASE_DEPLOY_KEY`), because GitHub Actions' own token cannot bypass a repository ruleset. If the deploy key is removed, or the secret no longer matches it, releases fail at the job's first step (checkout). If the key is read-only or the ruleset stops listing deploy keys as a bypass, they fail at *Push version commit and tag*. Either way nothing reaches PyPI: fix the key or the ruleset, then run the CI workflow by hand on `main`.
 
 ## CI
 
