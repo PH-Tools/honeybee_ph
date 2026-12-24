@@ -102,6 +102,12 @@ class ThermalBridgeCollection(object):
     identifier is derived from the identifiers of its runs, so two collections with the
     same runs always have the same identifier.
 
+    A collection remembers the result of its last transform and of its last prefix, so
+    HB Rooms that share it and are moved or copied together share the result too, and
+    each run is transformed once instead of once per HB Room. Each memory holds one
+    result, which stays alive while this collection does. Neither is written by
+    to_dict(), copied by copy.deepcopy() or pickled.
+
     Arguments:
     ----------
         * bridges (Iterable[PhThermalBridge]): The Thermal Bridges in the set. A run
@@ -125,6 +131,20 @@ class ThermalBridgeCollection(object):
                 )
         self._items = items
         self._identifier = _derived_id("collection", *sorted(items)) if items else None
+        self._last_transform = None  # type: Optional[Tuple[str, Tuple[Any, ...], ThermalBridgeCollection]]
+        self._last_prefix = None  # type: Optional[Tuple[str, ThermalBridgeCollection]]
+
+    def __getstate__(self):
+        # type: () -> Dict[str, Any]
+        """Leave the remembered results out of copy.deepcopy() and pickling."""
+        state = dict(self.__dict__)
+        state["_last_transform"] = None
+        state["_last_prefix"] = None
+        return state
+
+    def __setstate__(self, state):
+        # type: (Dict[str, Any]) -> None
+        self.__dict__.update(state)
 
     # -------------------------------------------------------------------------
     # -- Read access
@@ -245,7 +265,9 @@ class ThermalBridgeCollection(object):
         # type: (str, Any) -> ThermalBridgeCollection
         """Return the collection with a Honeybee geometry transform applied to every run.
 
-        Identifiers are kept: a transform moves the same physical runs.
+        Identifiers are kept: a transform moves the same physical runs. A call with the
+        same method and arguments (compared by value) as the last call returns the same
+        collection, so HB Rooms transformed together keep sharing one.
 
         Arguments:
         ----------
@@ -260,7 +282,12 @@ class ThermalBridgeCollection(object):
             raise ValueError("Unknown Thermal Bridge transform: '{}'.".format(method))
         if not self:
             return self
-        return ThermalBridgeCollection(getattr(bridge, method)(*args) for bridge in self._items.values())
+        last = self._last_transform
+        if last is not None and last[0] == method and last[1] == args:
+            return last[2]
+        result = ThermalBridgeCollection(getattr(bridge, method)(*args) for bridge in self._items.values())
+        self._last_transform = (method, args, result)
+        return result
 
     def prefixed(self, prefix):
         # type: (str) -> ThermalBridgeCollection
@@ -269,6 +296,7 @@ class ThermalBridgeCollection(object):
         Every HB Room copied with the same prefix derives the same run identifiers, so
         runs shared before the copy stay shared after it. A blank prefix keeps the
         identifiers, for a copy that is a design option rather than a second building.
+        The same prefix as the last call returns the same collection.
 
         Arguments:
         ----------
@@ -282,12 +310,17 @@ class ThermalBridgeCollection(object):
             raise TypeError("Expected a text prefix for Thermal Bridges. Got: {!r}.".format(prefix))
         if not self or not prefix.strip():
             return self
+        last = self._last_prefix
+        if last is not None and last[0] == prefix:
+            return last[1]
         copies = []
         for bridge in self._items.values():
             placed = bridge.duplicate()
             placed.identifier = _derived_id("run", prefix, bridge.identifier)
             copies.append(placed)
-        return ThermalBridgeCollection(copies)
+        result = ThermalBridgeCollection(copies)
+        self._last_prefix = (prefix, result)
+        return result
 
     # -------------------------------------------------------------------------
     # -- Serialization

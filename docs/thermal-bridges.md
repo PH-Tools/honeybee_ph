@@ -55,6 +55,10 @@ passed in afterwards does not change the collection.
 - A collection's identifier is derived from the identifiers of its runs, so
   the same runs always give the same collection identifier.
 - Move, rotate, reflect, scale and unit conversion keep identifiers.
+- HB Rooms that share a collection and are moved, rotated, reflected, scaled
+  or prefixed together still share one collection afterwards, and each run is
+  transformed once rather than once per HB Room. A collection remembers its
+  last transform and its last prefix to do this; the memory is never saved.
 - `room.add_prefix(prefix)` (used by the HB Move component) makes a new
   physical copy: each run gets an identifier derived from the prefix and its
   current identifier. HB Rooms copied with the same prefix keep sharing their

@@ -1,6 +1,8 @@
 """Thermal Bridges shared between HB Rooms: the collection, HB Room and HB Model contracts."""
 
 import json
+import pickle
+from copy import deepcopy
 from uuid import uuid4
 
 import pytest
@@ -288,6 +290,75 @@ def test_units_and_a_partial_move_conflict():
     model.rooms[0].move(Vector3D(1, 0, 0))
     with pytest.raises(Exception, match="share the identifier"):
         model.to_dict()
+
+
+# -- Last transform and last prefix (#245) -----------------------------------------------------
+
+
+def test_last_transform_is_reused_for_equal_arguments_only():
+    source = ThermalBridgeCollection([bridge(), bridge("base")])
+    moved = source.transformed("move", Vector3D(1, 0, 0))
+
+    assert source.transformed("move", Vector3D(1, 0, 0)) is moved  # -- Equal, not the same, vector
+    other = source.transformed("move", Vector3D(0, 2, 0))
+    assert other is not moved and other["edge"].geometry.p1 == Point3D(0, 2, 0)
+    scaled = source.transformed("scale", 2, Point3D())
+    rotated = source.transformed("rotate_xy", 2, Point3D())
+    assert rotated is not scaled and rotated["edge"].geometry.p2.is_equivalent(
+        Point3D(3, 0, 0).rotate_xy(0.0349066, Point3D()), 1e-6
+    )
+    assert source.transformed("move", Vector3D(1, 0, 0)) is not moved  # -- One entry: the last call only
+    assert source["edge"].geometry.p1 == Point3D()
+
+
+def test_last_prefix_is_reused_for_the_same_prefix_only():
+    source = ThermalBridgeCollection([bridge(), bridge("base")])
+    copied = source.prefixed("B")
+
+    assert source.prefixed("B") is copied
+    assert source.prefixed("C") is not copied and set(source.prefixed("C")).isdisjoint(copied)
+    assert source.transformed("move", Vector3D(1, 0, 0)) is not copied  # -- Transform and prefix keep separate entries
+
+
+def test_last_entries_stay_out_of_to_dict_deepcopy_and_pickle():
+    source = ThermalBridgeCollection([bridge()])
+    written = source.to_dict()
+    moved = source.transformed("move", Vector3D(1, 0, 0))
+    copied = source.prefixed("B")
+
+    assert source.to_dict() == written
+    for clone in (deepcopy(source), pickle.loads(pickle.dumps(source))):
+        assert clone.to_dict() == written
+        assert clone.transformed("move", Vector3D(1, 0, 0)) is not moved
+        assert clone.prefixed("B") is not copied
+        assert clone.prefixed("B").to_dict() == copied.to_dict()
+
+
+def test_rooms_moved_together_share_one_collection_and_move_each_run_once(monkeypatch):
+    calls = []
+    original_move = PhThermalBridge.move
+    monkeypatch.setattr(PhThermalBridge, "move", lambda self, vec: calls.append(1) or original_move(self, vec))
+    model = four_rooms(overlap=True)
+
+    dest = model.duplicate()
+    dest.move(Vector3D(10, 0, 0))
+    a, b, c, d = [r.properties.ph.thermal_bridges for r in dest.rooms]
+    assert a is b is c and a is not d
+    assert len(calls) == 2 + 3  # -- Runs per distinct collection, not HB Rooms x runs
+
+    del calls[:]
+    copies = []
+    for room in model.rooms[:3]:  # -- As HB Move copies HB Rooms: duplicate, move, prefix, one at a time
+        new_room = room.duplicate()
+        new_room.move(Vector3D(20, 0, 0))
+        new_room.add_prefix("B")
+        copies.append(new_room.properties.ph.thermal_bridges)
+    assert copies[0] is copies[1] is copies[2] and len(calls) == 2
+
+    again = model.duplicate()
+    again.move(Vector3D(0, 5, 0))
+    assert again.rooms[0].properties.ph.thermal_bridges is not a
+    assert again.rooms[0].properties.ph.thermal_bridges["edge"].geometry.p1 == Point3D(0, 5, 0)
 
 
 # -- HB Room --------------------------------------------------------------------------------
