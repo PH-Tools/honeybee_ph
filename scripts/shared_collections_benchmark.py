@@ -6,13 +6,16 @@ Two synthetic Models, built from scratch on every run:
 * ``thermal_bridges``: 315 HB Rooms in one Building Segment sharing 113 runs.
 * ``no_thermal_bridges``: the same 315 HB Rooms with no runs, as a control.
 * ``hvac``: 100 HB Rooms sharing one each of the seven PH-HVAC categories.
+* ``spaces``: the ``thermal_bridges`` Model with two Spaces per HB Room (every
+  third floor segment has a hole) and 2,000 context Shades.
 
 For each, the script times build, serialization, JSON reload, duplicate, a
 10 m move and writing the moved copy, and reports raw and gzip HBJSON size,
 peak traced memory and the number of Thermal Bridge moves. The Thermal Bridge
-case also times reading the same Model as a v1 file, and copying it one HB Room
-at a time as the Grasshopper HB Move component does (duplicate, move, prefix),
-then writing the result.
+and Spaces cases also time reading the same Model as a v1 file, and copying it
+one HB Room at a time as the Grasshopper HB Move component does (duplicate,
+move, prefix), then writing the result. The Spaces case also times a chain of
+12 duplicates, as a canvas of Honeybee-PH components makes.
 Run it with the repository interpreter from the repository root:
 
     .venv/bin/python scripts/shared_collections_benchmark.py
@@ -36,11 +39,15 @@ from typing import Callable
 
 from honeybee.model import Model
 from honeybee.room import Room
+from honeybee.shade import Shade
+from ladybug_geometry.geometry3d.face import Face3D
 from ladybug_geometry.geometry3d.line import LineSegment3D
 from ladybug_geometry.geometry3d.pointvector import Point3D, Vector3D
+from ladybug_geometry.geometry3d.polyface import Polyface3D
 
 from honeybee_energy_ph.construction.thermal_bridge import PhThermalBridge
 from honeybee_ph.bldg_segment import BldgSegment
+from honeybee_ph.space import Space, SpaceFloor, SpaceFloorSegment, SpaceVolume
 from honeybee_ph.thermal_bridge_collection import ThermalBridgeCollection
 from honeybee_phhvac.heat_pumps import PhHeatPumpAnnual
 from honeybee_phhvac.heating import PhHeatingDirectElectric
@@ -99,6 +106,67 @@ def copy_room_by_room(model: Model) -> Model:
     return Model("copied", rooms)
 
 
+def _space(name: str, x: float, y: float, hole: bool) -> Space:
+    """A 2 x 4 m Space, 2.5 m high, at (x, y). A hole leaves out a 0.5 m square shaft."""
+    boundary = [Point3D(x, y, 0), Point3D(x + 2, y, 0), Point3D(x + 2, y + 4, 0), Point3D(x, y + 4, 0)]
+    holes = [
+        [
+            Point3D(x + 0.75, y + 1.75, 0),
+            Point3D(x + 0.75, y + 2.25, 0),
+            Point3D(x + 1.25, y + 2.25, 0),
+            Point3D(x + 1.25, y + 1.75, 0),
+        ]
+    ]
+    face = Face3D(boundary, holes=holes if hole else None)
+    segment = SpaceFloorSegment()
+    segment.geometry = face
+    segment.reference_point = Point3D(x + 0.25, y + 0.25, 0)
+    floor = SpaceFloor()
+    floor.geometry = face
+    floor.add_floor_segment(segment)
+    volume = SpaceVolume()
+    volume.avg_ceiling_height = 2.5
+    volume.floor = floor
+    volume.geometry = list(Polyface3D.from_offset_face(face, 2.5).faces)
+    new_space = Space()
+    new_space.name = name
+    new_space.add_new_volumes([volume])
+    return new_space
+
+
+def spaces_model(shade_count: int = 2000) -> Model:
+    """The Thermal Bridge Model with two Spaces per HB Room and a grid of context Shades."""
+    model = thermal_bridge_model()
+    for i, room in enumerate(model.rooms):
+        origin = room.geometry.min
+        for j in range(2):
+            room.properties.ph.add_new_space(
+                _space("S{}_{}".format(i, j), origin.x + 2 * j, origin.y, (2 * i + j) % 3 == 0)
+            )
+    model.add_shades(
+        [
+            Shade.from_vertices(
+                "Context{}".format(i),
+                [
+                    Point3D(5 * (i % 50), -20 - 5 * (i // 50), 0),
+                    Point3D(5 * (i % 50) + 4, -20 - 5 * (i // 50), 0),
+                    Point3D(5 * (i % 50) + 4, -20 - 5 * (i // 50), 6),
+                    Point3D(5 * (i % 50), -20 - 5 * (i // 50), 6),
+                ],
+            )
+            for i in range(shade_count)
+        ]
+    )
+    return model
+
+
+def duplicate_chain(model: Model, links: int = 12) -> Model:
+    """Duplicate the Model again and again, as a row of Honeybee-PH components does."""
+    for _ in range(links):
+        model = model.duplicate()
+    return model
+
+
 def hvac_model() -> Model:
     """100 HB Rooms sharing one each of the seven PH-HVAC categories."""
     ventilation = PhVentilationSystem()
@@ -150,7 +218,7 @@ def _counted_move(self, moving_vec3D):
 PhThermalBridge.move = _counted_move  # type: ignore[method-assign]
 
 
-def measure(build: Callable[[], Model], thermal_bridges: bool = False) -> dict:
+def measure(build: Callable[[], Model], thermal_bridges: bool = False, chain: bool = False) -> dict:
     """Time each boundary and trace peak memory across the whole sequence."""
     gc.collect()
     tracemalloc.start()
@@ -180,6 +248,8 @@ def measure(build: Callable[[], Model], thermal_bridges: bool = False) -> dict:
         copied, seconds["room_by_room_copy"] = _timed(lambda: copy_room_by_room(model))
         room_by_room_moves = _MOVES[0]
         _, seconds["room_by_room_to_dict"] = _timed(copied.to_dict)
+    if chain:
+        _, seconds["duplicate_chain_12"] = _timed(lambda: duplicate_chain(model))
     _, peak = tracemalloc.get_traced_memory()
     tracemalloc.stop()
     raw = text.encode("utf-8")
@@ -193,6 +263,9 @@ def measure(build: Callable[[], Model], thermal_bridges: bool = False) -> dict:
     }
     if thermal_bridges:
         result["room_by_room_thermal_bridge_moves"] = room_by_room_moves
+    if chain:
+        result["spaces"] = sum(len(room.properties.ph.spaces) for room in model.rooms)
+        result["shades"] = len(model.shades)
     return result
 
 
@@ -203,6 +276,7 @@ def main() -> None:
         "thermal_bridges": measure(thermal_bridge_model, thermal_bridges=True),
         "no_thermal_bridges": measure(lambda: thermal_bridge_model(0)),
         "hvac": measure(hvac_model),
+        "spaces": measure(spaces_model, thermal_bridges=True, chain=True),
     }
     print(json.dumps(results, indent=2))
 
