@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """Measure shared-resource cost for the shared collections v2 refactor.
 
-Two synthetic Models, built from scratch on every run:
+Synthetic Models, built from scratch on every run:
 
 * ``thermal_bridges``: 315 HB Rooms in one Building Segment sharing 113 runs.
 * ``no_thermal_bridges``: the same 315 HB Rooms with no runs, as a control.

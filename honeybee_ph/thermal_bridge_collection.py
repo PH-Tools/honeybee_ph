@@ -144,6 +144,8 @@ class ThermalBridgeCollection(object):
 
     def __setstate__(self, state):
         # type: (Dict[str, Any]) -> None
+        self._last_transform = None  # -- A pickle made before these entries existed has neither
+        self._last_prefix = None
         self.__dict__.update(state)
 
     # -------------------------------------------------------------------------

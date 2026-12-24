@@ -328,10 +328,21 @@ def test_last_entries_stay_out_of_to_dict_deepcopy_and_pickle():
 
     assert source.to_dict() == written
     for clone in (deepcopy(source), pickle.loads(pickle.dumps(source))):
+        assert clone._last_transform is None and clone._last_prefix is None
         assert clone.to_dict() == written
         assert clone.transformed("move", Vector3D(1, 0, 0)) is not moved
         assert clone.prefixed("B") is not copied
         assert clone.prefixed("B").to_dict() == copied.to_dict()
+
+
+def test_a_collection_pickled_before_the_last_entries_still_transforms_and_prefixes():
+    source = ThermalBridgeCollection([bridge()])
+    old_state = {"_items": source._items, "_identifier": source.identifier}
+    restored = ThermalBridgeCollection.__new__(ThermalBridgeCollection)
+    restored.__setstate__(old_state)
+
+    assert restored.transformed("move", Vector3D(1, 0, 0))["edge"].geometry.p1 == Point3D(1, 0, 0)
+    assert restored.prefixed("B").to_dict() == source.prefixed("B").to_dict()
 
 
 def test_rooms_moved_together_share_one_collection_and_move_each_run_once(monkeypatch):
