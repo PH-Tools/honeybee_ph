@@ -141,7 +141,7 @@ grows with distinct content, never with instance count.** Encode it:
 - [x] `python3 -m pytest`: 793 passed (was 768 pre-refactor; +25). All new code covered;
       repo-wide coverage baseline (76%) unchanged — the 100% `fail_under` gate predates this
       work and is not met by the existing codebase (CI runs plain pytest). `docs/nav.yml`
-      needs no entry (packages not yet in the autodoc nav — `DOCS_EXPANSION_PLAN.md`).
+      needs no entry (packages not yet in the autodoc nav — `planning/archive/docs-expansion-plan.md`).
 
 ## 5. Sequencing (cross-repo)
 
@@ -172,7 +172,7 @@ Branch: `refactor/aperture-psi-install`. One phase at a time; each phase ends gr
 | 2 | `AperturePsiInstalls` container + `AperturePhProperties.install_types` (§3.2), incl. `to_dict`/`from_dict`/`duplicate`/`apply_properties_from_dict` | Property round-trip tests; full-model HBJSON round-trip; old-HBJSON back-compat (`.get`) | ✅ 2026-08-12 |
 | 3 | Resolver module `honeybee_ph_utils/aperture_psi_install.py` (§3.3) | Precedence tests (slot/inherit/mixed/shade-construction); shared-construction no-duplication test | ✅ 2026-08-12 |
 | 4 | ISO 10077-1 integration (§3.4): aperture entry points use `resolve_effective_frame` | Zero-Ψ edge ⇒ zero install heat loss; unresolved paths byte-identical | ✅ 2026-08-12 |
-| 5 | Closeout: docs (hard rule 3), full suite green, §4 checklist swept | All §4 boxes checked. Note: `docs/nav.yml` needs no entry — `honeybee_ph_utils` / `honeybee_energy_ph` are not yet in the autodoc nav (see `docs/DOCS_EXPANSION_PLAN.md` workstream 3); docstrings written in AUTODOC format | ✅ 2026-08-12 |
+| 5 | Closeout: docs (hard rule 3), full suite green, §4 checklist swept | All §4 boxes checked. Note: `docs/nav.yml` needs no entry — `honeybee_ph_utils` / `honeybee_energy_ph` are not yet in the autodoc nav (see `planning/archive/docs-expansion-plan.md` workstream 3); docstrings written in AUTODOC format | ✅ 2026-08-12 |
 
 ## 8. Relationship to issue #51
 

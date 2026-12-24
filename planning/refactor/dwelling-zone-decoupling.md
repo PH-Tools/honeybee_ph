@@ -10,7 +10,7 @@ companion docs. See §6.
 shared grouping helper the other two repos will consume.
 
 **Companion docs (same slug in each repo):**
-- `honeybee_grasshopper_ph/planning/dwelling-zone-decoupling.md` — the GH components (root cause)
+- `honeybee_grasshopper_ph/planning/refactor/dwelling-zone-decoupling.md` — the GH components (root cause)
 - `PHX/planning/refactor/dwelling-zone-decoupling.md` — the downstream consumer
 
 ---
