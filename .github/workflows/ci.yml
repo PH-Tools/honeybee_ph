@@ -84,11 +84,11 @@ jobs:
       id-token: write
       pull-requests: read
     steps:
-      # -- The version commit and tag are pushed with a deploy key: the 'main: CI must pass' ruleset lets
-      # -- that key bypass the required checks. GitHub Actions' own token cannot bypass a repository ruleset.
+      # -- No credentials stay on the runner: dependencies, builds and tests run in this job. The push step
+      # -- alone uses the deploy key, and this public repository needs none to fetch.
       - uses: actions/checkout@v6
         with:
-          ssh-key: ${{ secrets.RELEASE_DEPLOY_KEY }}
+          persist-credentials: false
           fetch-depth: 0
 
       - uses: actions/setup-python@v6
@@ -239,7 +239,21 @@ jobs:
 
       - name: Push version commit and tag
         if: steps.bump_level.outputs.level != 'none'
-        run: git push --atomic origin main "v${{ steps.bump.outputs.new_version }}"
+        env:
+          RELEASE_DEPLOY_KEY: ${{ secrets.RELEASE_DEPLOY_KEY }}
+          TAG: v${{ steps.bump.outputs.new_version }}
+        run: |
+          # -- The 'main: CI must pass' ruleset lets the deploy key bypass the required checks. GitHub Actions'
+          # -- own token cannot bypass a repository ruleset.
+          if [ -z "$RELEASE_DEPLOY_KEY" ]; then
+            echo "::error::Secret RELEASE_DEPLOY_KEY is empty. Add a write deploy key to the repository and store its private key in that secret."
+            exit 1
+          fi
+          key="$RUNNER_TEMP/release_deploy_key"
+          trap 'rm -f "$key"' EXIT
+          (umask 077 && printf '%s\n' "$RELEASE_DEPLOY_KEY" > "$key")
+          export GIT_SSH_COMMAND="ssh -i $key -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new"
+          git push --atomic "git@${GITHUB_SERVER_URL#https://}:${GITHUB_REPOSITORY}.git" main "$TAG"
 
       - name: Publish to PyPI
         if: steps.bump_level.outputs.level != 'none' || steps.sync.outputs.unpublished_tag != ''
