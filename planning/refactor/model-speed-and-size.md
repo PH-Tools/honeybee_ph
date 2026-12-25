@@ -1,7 +1,7 @@
 # Faster Grasshopper work and smaller HBJSON on large models
 
 - **DATE:** 2026-12-24, measured against 2.0.3
-- **STATUS:** B and C done with the benchmark work (#245); results in section 4. D to G not started. Decisions are in section 5.
+- **STATUS:** B, C and the benchmark work done (#245). D done (#246). Results in section 4. E to G not started. Decisions are in section 5.
 - **AUTHOR:** Claude, for Ed May
 - **ISSUE:** see the table below
 
@@ -105,6 +105,15 @@ dicts must pass through `__copy__` and `to_dict` unread.
 - A transform still has to build the faces, so a canvas that moves the Model gains nothing.
 - Invalid geometry will raise on first read instead of on load (accepted by Ed).
 
+As built (#246), three details differ from the prototype:
+
+- **The dicts are not written back untouched.** Ladybug re-normalizes a face's plane each time it loads one, so
+  about 14% of synthetic faces changed in the last digit of the plane after one load and save. The save repeats
+  that arithmetic, without building the face, so the file is the same as before.
+- **A face is built during a save if Ladybug would change it**: no plane, a clockwise boundary, or close to zero
+  area. Honeybee-PH does not write such faces, but other tools may. Invalid geometry therefore also raises on save.
+- **A volume and its copies build their faces once between them**, on the first read by any copy.
+
 ### E. Leave off blank Shade and Face properties
 
 This changes what 2.x writes, which Ed approved; `format_version` stays at 2. Each Shade writes a `ph` and a `ph_hvac` dict that hold only a type and `id_num: 0`. The 2.0.3 reader loads
@@ -147,8 +156,8 @@ be extrusions.
 2. **PR 1: B and C.** Tests: a copy edited afterwards leaves the original unchanged; HB Rooms moved together
    share one collection; a second move with a different vector is not served from the cache; Thermal Bridge
    transforms on the benchmark fall from rooms × runs to runs.
-3. **PR 2: E.** Tests: old files with the blank dicts still load; a non-zero `id_num` is still written.
-4. **PR 3: D**.
+3. **E.** Tests: old files with the blank dicts still load; a non-zero `id_num` is still written.
+4. **D**: done in #246, ahead of E.
 5. **F**: PHX #414 and ph-navigator #142, then the canvas advice in honeybee_grasshopper_ph #149.
 
 **Results of 1 and 2 (#245).** The benchmark's new `spaces` case is the `thermal_bridges` Model (315 HB
@@ -170,6 +179,18 @@ properties, whose order varies between runs). The same checks pass in Rhino 8's 
 Compare outputs with a small tolerance or with areas already computed: a cached floor area can differ from a
 recomputed one in the last digit (75.0 against 74.99999999999999), with or without these changes. A new Model
 also gets a new `ProjectTeam` with random identifiers, so leave `team` out when comparing copies.
+
+**Results of D (#246).** 60 synthetic HB Rooms with 180 Spaces, best of 12 runs, CPU time, one process per version:
+
+| | IronPython before | after | CPython before | after |
+|---|---|---|---|---|
+| Load | 0.17 s | 0.13 s | 0.078 s | 0.053 s |
+| Load, duplicate and `to_dict` | 0.28 s | 0.23 s | 0.116 s | 0.093 s |
+| First move of the copy | 0.09 s | 0.14 s | 0.080 s | 0.114 s |
+
+The first move now builds the faces, so loading and then moving costs about the same as before. The new version
+wrote the same output as the old one for 420 synthetic volumes (missing planes, clockwise boundaries, holes,
+meshes, survey coordinates and invalid faces included) when saved, copied, read and transformed, in both Pythons.
 
 **Timing in IronPython without Rhino.** Build a small .NET console program that references `IronPython.dll`,
 `IronPython.Modules.dll`, `Microsoft.Scripting.dll` and `Microsoft.Dynamic.dll` from the Rhino 8 app bundle. Add
