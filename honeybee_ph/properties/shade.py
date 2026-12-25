@@ -38,6 +38,10 @@ class ShadePhProperties(object):
 
     def to_dict(self, abridged=False):
         # type: (bool) -> dict[str, dict]
+        # -- Blank properties write nothing inside a Model (#247).
+        if abridged and not self.id_num:
+            return {}
+
         d = {}
         t = "ShadePhProperties" if not abridged else "ShadePhPropertiesAbridged"
         d.update({"type": t})
