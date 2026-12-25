@@ -1,6 +1,7 @@
-"""The release job's push step: the deploy key reaches the push alone, and version commits skip CI."""
+"""The release job: what makes a run release, the deploy key reaches the push alone, and version commits skip CI."""
 
 import os
+import shutil
 import stat
 import subprocess
 import textwrap
@@ -78,3 +79,83 @@ def test_a_version_commit_without_the_marker_stops_the_release(tmp_path, message
         ["bash", "-e", "-c", _script("Check the version commit skips CI")], cwd=tmp_path, capture_output=True, text=True
     )
     assert (done.returncode == 0) == passes
+
+
+def _sync(tmp_path, commits, event="push", run_for=-1, tag="v1.0.0", diff_fails=False):
+    """Run the sync step after 'commits' (each a list of files) landed on a tagged main.
+
+    'run_for' picks the commit that started the run: 0 is the tagged one. Returns True if the run may release.
+    """
+    origin, runner, bin_dir = tmp_path / "origin", tmp_path / "runner", tmp_path / "bin"
+    user = ["-c", "user.name=a", "-c", "user.email=a@example.com", "-c", "commit.gpgsign=false"]
+
+    def commit(files):
+        for name in files:
+            (origin / name).parent.mkdir(parents=True, exist_ok=True)
+            (origin / name).write_text(name + str(len(shas)))
+        subprocess.run(["git", "add", "-A"], cwd=origin, check=True)
+        subprocess.run(["git", *user, "commit", "-q", "-m", "a change"], cwd=origin, check=True)
+        shas.append(subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=origin, text=True).strip())
+
+    shas = []
+    subprocess.run(["git", "init", "-q", "-b", "main", str(origin)], check=True)
+    commit(["honeybee_ph/model.py"])
+    if tag:
+        subprocess.run(["git", "tag", tag], cwd=origin, check=True)
+    subprocess.run(["git", "clone", "-q", str(origin), str(runner)], check=True)
+    for files in commits:
+        commit(files)
+    # -- A manual run asks PyPI for the latest tag. This stub answers that it is there.
+    bin_dir.mkdir()
+    (bin_dir / "python").write_text("#!/bin/sh\necho true\n")
+    (bin_dir / "python").chmod(0o755)
+    if diff_fails:
+        (bin_dir / "git").write_text(f'#!/bin/sh\n[ "$1" = diff ] && exit 128\nexec "{shutil.which("git")}" "$@"\n')
+        (bin_dir / "git").chmod(0o755)
+    outputs = tmp_path / "outputs"
+    env = dict(
+        os.environ,
+        PATH="{}:{}".format(bin_dir, os.environ["PATH"]),
+        GITHUB_SHA=shas[run_for],
+        GITHUB_EVENT_NAME=event,
+        GITHUB_RUN_ATTEMPT="1",
+        GITHUB_OUTPUT=str(outputs),
+    )
+    subprocess.run(["bash", "-e", "-c", _script("Sync to current main")], cwd=runner, env=env, check=True)
+    return "nothing_to_release=true" not in outputs.read_text().splitlines()
+
+
+@pytest.mark.parametrize(
+    "commits, releases",
+    [
+        (
+            [["honeybee_ph/new.py"], ["docs/guide.md", "tests/test_new.py"]],
+            True,
+        ),  # -- the code merge's own release failed
+        (
+            [
+                ["planning/a.txt", "context/a.txt"],
+                ["docs/a.png", ".github/a.yml", "tests/a.py", "honeybee_ph/README.md"],
+            ],
+            False,
+        ),
+        ([["honeybee_ph/docs/new.py"]], True),
+    ],
+)
+def test_a_push_releases_what_changed_since_the_latest_tag(tmp_path, commits, releases):
+    assert _sync(tmp_path, commits) == releases
+
+
+@pytest.mark.parametrize("run_for", [0, 1])
+def test_a_run_leaves_code_it_did_not_test_to_that_code_s_own_run(tmp_path, run_for):
+    assert not _sync(tmp_path, [["docs/guide.md"], ["honeybee_ph/new.py"]], run_for=run_for)
+
+
+@pytest.mark.parametrize("doubt", [{"tag": ""}, {"diff_fails": True}])
+def test_a_push_releases_when_the_comparison_is_not_possible(tmp_path, doubt):
+    assert _sync(tmp_path, [["docs/guide.md"]], **doubt)
+
+
+@pytest.mark.parametrize("run_for, releases", [(0, False), (1, True)])
+def test_a_manual_run_releases_any_commit_newer_than_the_tag(tmp_path, run_for, releases):
+    assert _sync(tmp_path, [["docs/guide.md"]], event="workflow_dispatch", run_for=run_for) == releases
