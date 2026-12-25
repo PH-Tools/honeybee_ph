@@ -4,7 +4,7 @@
 """HB-Shade Passive House (PH) Properties."""
 
 try:
-    from typing import Any
+    from typing import Any, Dict, Optional
 except ImportError:
     pass  # Python 2.7
 
@@ -38,6 +38,10 @@ class ShadePhProperties(object):
 
     def to_dict(self, abridged=False):
         # type: (bool) -> dict[str, dict]
+        # -- Blank properties write nothing inside a Model (#247).
+        if abridged and not self.id_num:
+            return {}
+
         d = {}
         t = "ShadePhProperties" if not abridged else "ShadePhPropertiesAbridged"
         d.update({"type": t})
@@ -54,3 +58,9 @@ class ShadePhProperties(object):
         new_prop.id_num = data.get("id_num", 0)
 
         return new_prop
+
+    def apply_properties_from_dict(self, data):
+        # type: (Optional[Dict[str, Any]]) -> None
+        # -- 'data' is None when the file has no 'ph' dict (#247).
+        self.id_num = (data or {}).get("id_num", 0)
+        return None

@@ -16,6 +16,10 @@ new files correctly.
 Honeybee-PH 2.x reads both formats and always writes format 2. The Python property is
 still `model.properties.ph.bldg_segments`.
 
+A Shade or Face whose `ph` and `ph_hvac` properties hold only default values writes
+neither dict, so both keys can be absent from its `properties`. A non-zero `id_num` is
+still written.
+
 ## "Saved by a newer version of Honeybee-PH"
 
 The file uses a later format than the installed version knows. Nothing was loaded and the
