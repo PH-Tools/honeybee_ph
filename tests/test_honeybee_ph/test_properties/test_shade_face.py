@@ -6,10 +6,10 @@
 from honeybee.model import Model
 from honeybee.room import Room
 from honeybee.shade import Shade
+from ladybug_geometry.geometry3d import Face3D, Point3D
 
 import honeybee_ph  # noqa: F401  -- registers the .ph properties
 import honeybee_phhvac  # noqa: F401  -- registers the .ph_hvac properties
-from ladybug_geometry.geometry3d import Face3D, Point3D
 
 
 def _build_model():
