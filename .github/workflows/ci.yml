@@ -106,8 +106,20 @@ jobs:
           git fetch --tags origin main
           git checkout -B main origin/main
           latest_tag="$(git describe --tags --abbrev=0 --match 'v*' 2>/dev/null || true)"
-          if [ -n "$latest_tag" ] && git merge-base --is-ancestor "$GITHUB_SHA" "$latest_tag"; then
-            echo "already_released=true" >> "$GITHUB_OUTPUT"
+          # -- A push releases if anything shippable changed between the latest tag and the pushed commit, whichever
+          # -- push brought it: the release of an earlier push may have failed because this one landed. Code that
+          # -- landed after this commit does not count: this run did not test it, and it has its own run.
+          # -- Without a tag, or if git diff fails, it releases. A manual run releases any commit newer than the tag.
+          nothing_to_release() {
+            [ -n "$latest_tag" ] || return 1
+            if git merge-base --is-ancestor "$GITHUB_SHA" "$latest_tag"; then return 0; fi
+            [ "$GITHUB_EVENT_NAME" = "push" ] || return 1
+            git diff --quiet --no-renames "$latest_tag" "$GITHUB_SHA" -- . \
+              ':(exclude)planning/' ':(exclude)context/' ':(exclude)docs/' ':(exclude).github/' ':(exclude)tests/' \
+              ':(exclude,icase)*.md' ':(exclude).gitignore'
+          }
+          if nothing_to_release; then
+            echo "nothing_to_release=true" >> "$GITHUB_OUTPUT"
           fi
           echo "latest_tag=$latest_tag" >> "$GITHUB_OUTPUT"
           echo "head_sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
@@ -126,41 +138,18 @@ jobs:
         id: bump_level
         uses: actions/github-script@v8
         env:
-          ALREADY_RELEASED: ${{ steps.sync.outputs.already_released }}
+          NOTHING_TO_RELEASE: ${{ steps.sync.outputs.nothing_to_release }}
           UNPUBLISHED_TAG: ${{ steps.sync.outputs.unpublished_tag }}
           LATEST_TAG: ${{ steps.sync.outputs.latest_tag }}
           HEAD_SHA: ${{ steps.sync.outputs.head_sha }}
         with:
           retries: 3
           script: |
-            // An earlier run already released this commit (it bumped from a later main), or
-            // left a tag that this run publishes instead of making a new version.
-            if (process.env.ALREADY_RELEASED === 'true' || process.env.UNPUBLISHED_TAG) {
+            // The sync step found nothing new to release, or a tag that this run publishes
+            // instead of making a new version.
+            if (process.env.NOTHING_TO_RELEASE === 'true' || process.env.UNPUBLISHED_TAG) {
               core.setOutput('level', 'none');
               return;
-            }
-            // No release when the push changed nothing shippable (planning
-            // docs, context, markdown, tests, CI config). On any doubt (compare
-            // fails, file list truncated) fall through to releasing. A manual
-            // run has no push range: it skips this check and takes its level
-            // from the labels below, like a push.
-            const NON_RELEASE = [/^planning\//, /^context\//, /^docs\//, /^\.github\//, /^tests\//, /\.md$/i, /^\.gitignore$/];
-            if (context.eventName === 'push') try {
-              const { data: cmp } = await github.rest.repos.compareCommits({
-                owner: context.repo.owner,
-                repo: context.repo.repo,
-                base: context.payload.before,
-                head: context.payload.after,
-              });
-              // A moved file counts under both names. GitHub lists 300 files at most.
-              const changed = cmp.files || [];
-              const files = changed.flatMap(f => [f.filename, f.previous_filename].filter(Boolean));
-              if (files.length > 0 && changed.length < 300 && files.every(f => NON_RELEASE.some(rx => rx.test(f)))) {
-                core.setOutput('level', 'none');
-                return;
-              }
-            } catch (e) {
-              core.info(`compare failed (${e.message}); defaulting to release`);
             }
             // This run releases every commit on main since the last tag, so the
             // level is the highest bump:* label among the PRs merged in that range

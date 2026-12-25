@@ -48,7 +48,7 @@ Dev extras (`[project.optional-dependencies] dev`): `black`, `coverage`, `pytest
 ## Versioning & release
 
 - Managed by **`bump-my-version`** (`[tool.bumpversion]`). Current version lives in `pyproject.toml` → `[project] version`.
-- Every **shippable** push to `main` auto-releases a patch (`bump:minor`/`bump:major` PR labels raise the level). Pushes touching only `planning/`, `context/`, `docs/`, `tests/`, `.github/`, or markdown skip the release (gated in `ci.yml`, 2026-09-02).
+- A push to `main` auto-releases a patch if anything shippable changed since the latest release tag, whichever push brought it (`bump:minor`/`bump:major` PR labels raise the level). Changes in `planning/`, `context/`, `docs/`, `tests/`, `.github/`, or markdown do not count (gated in `ci.yml`). A push that lands during a release makes that release's version push fail; the run of the later push then releases both changes, even if that push holds only docs.
 - **A release that failed at the PyPI upload:** its tag is already pushed. Re-run the failed job, or run the CI workflow by hand on `main`. The job finds that the latest tag is missing from PyPI (`.github/scripts/is_on_pypi.py`), builds that tag and uploads it, without a new version. Anything merged after the tag needs one more run.
 - A version bump also rewrites the version pill in `docs/index.md` (see the `[[tool.bumpversion.files]]` entries) — that is why `docs/index.md` carries the version string.
 - Tags: `v{version}`. Bump commits carry `[skip ci]` (`message` under `[tool.bumpversion]`); the release job checks the marker before it pushes.
