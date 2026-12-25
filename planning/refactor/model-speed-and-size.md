@@ -1,7 +1,7 @@
 # Faster Grasshopper work and smaller HBJSON on large models
 
 - **DATE:** 2026-12-24, measured against 2.0.3
-- **STATUS:** B, C and the benchmark work done (#245). D done (#246). Results in section 4. E to G not started. Decisions are in section 5.
+- **STATUS:** A done: the advice is on the [Quick Start page](https://passivehousetools.com/honeybee-ph/quick-start/) ([PR](https://github.com/PH-Tools/PH-Tools.github.io/pull/1)), and the example definition does not connect `indent_`. B, C and the benchmark work done (#245). D done (#246). Results in section 4. E to G not started. Decisions are in section 5.
 - **AUTHOR:** Claude, for Ed May
 - **ISSUE:** see the table below
 
