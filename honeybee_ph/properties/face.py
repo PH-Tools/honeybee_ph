@@ -72,4 +72,5 @@ class FacePhProperties(object):
         --------
             * None
         """
+        self.id_num = _face_prop_dict.get("id_num", 0)
         return None
