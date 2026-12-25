@@ -78,6 +78,7 @@ jobs:
     # -- One release at a time; a queued run bumps from the version the previous one pushed.
     concurrency:
       group: release
+      queue: max
       cancel-in-progress: false
     permissions:
       contents: write
@@ -102,6 +103,8 @@ jobs:
       # -- landed while this run was testing would otherwise reject the version push.
       - name: Sync to current main
         id: sync
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           git fetch --tags origin main
           git checkout -B main origin/main
@@ -123,7 +126,7 @@ jobs:
           fi
           echo "latest_tag=$latest_tag" >> "$GITHUB_OUTPUT"
           echo "head_sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
-          # -- An earlier run may have pushed the latest tag and then failed to upload it. A manual run or a
+          # -- An earlier run may have pushed the latest tag and then failed to upload it or to create its GitHub Release. A manual run or a
           # -- re-run then publishes that tag as it is, and releases nothing newer: start another run for that.
           # -- A normal push never looks, because PyPI can take a minute to list a version it just received.
           if [ -n "$latest_tag" ] && { [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ] || [ "$GITHUB_RUN_ATTEMPT" -gt 1 ]; }; then
@@ -131,7 +134,10 @@ jobs:
             if [ "$on_pypi" = "false" ]; then
               echo "::notice::$latest_tag is tagged but not on PyPI. This run publishes it, without a new version."
               echo "unpublished_tag=$latest_tag" >> "$GITHUB_OUTPUT"
-            fi
+            elif [ "$(python .github/scripts/has_github_release.py "$latest_tag")" = "false" ]; then
+            echo "::notice::$latest_tag is on PyPI but has no GitHub Release. This run creates it, without a new version."
+            echo "unpublished_tag=$latest_tag" >> "$GITHUB_OUTPUT"
+          fi
           fi
 
       - name: Determine version bump

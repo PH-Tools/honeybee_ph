@@ -15,6 +15,11 @@ ROOT = Path(__file__).resolve().parent.parent
 _spec = importlib.util.spec_from_file_location("is_on_pypi", ROOT / ".github" / "scripts" / "is_on_pypi.py")
 script = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(script)
+_release_spec = importlib.util.spec_from_file_location(
+    "has_github_release", ROOT / ".github" / "scripts" / "has_github_release.py"
+)
+release_script = importlib.util.module_from_spec(_release_spec)
+_release_spec.loader.exec_module(release_script)
 
 
 def _answer(monkeypatch, *types, status=200):
@@ -44,6 +49,33 @@ def test_a_pypi_outage_is_an_error_not_a_missing_version(monkeypatch):
         script.is_on_pypi("a-package", "2.0.1")
 
 
+def _release_answer(monkeypatch, status=200):
+    def urlopen(request, timeout):
+        assert request.full_url == "https://api.github.com/repos/owner/repo/releases/tags/v2.0.1"
+        assert request.get_header("Authorization") == "Bearer token"
+        if status != 200:
+            raise urllib.error.HTTPError(request.full_url, status, "", {}, None)
+        return io.StringIO("{}")
+
+    monkeypatch.setattr(release_script.urllib.request, "urlopen", urlopen)
+
+
+def test_a_tag_with_a_github_release_is_found(monkeypatch):
+    _release_answer(monkeypatch)
+    assert release_script.has_github_release("v2.0.1", "owner/repo", "token")
+
+
+def test_a_tag_without_a_github_release_is_not_found(monkeypatch):
+    _release_answer(monkeypatch, status=404)
+    assert not release_script.has_github_release("v2.0.1", "owner/repo", "token")
+
+
+def test_a_github_outage_is_an_error_not_a_missing_release(monkeypatch):
+    _release_answer(monkeypatch, status=503)
+    with pytest.raises(urllib.error.HTTPError):
+        release_script.has_github_release("v2.0.1", "owner/repo", "token")
+
+
 def _script(step_name):
     """The shell script of one step of the release job."""
     lines = (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8").splitlines()
@@ -60,20 +92,23 @@ def _git(*args, cwd):
 
 
 @pytest.mark.parametrize(
-    "event, attempt, answer, expected",
+    "event, attempt, answer, release, expected",
     [
-        ("push", 1, "false", ""),  # -- PyPI may not list a version it just received
-        ("push", 2, "false", "v2.0.1"),
-        ("workflow_dispatch", 1, "false", "v2.0.1"),
-        ("workflow_dispatch", 1, "true", ""),
-        ("workflow_dispatch", 1, None, "stops"),  # -- PyPI is down
+        ("push", 1, "false", "true", ""),  # -- PyPI may not list a version it just received
+        ("push", 2, "false", "true", "v2.0.1"),
+        ("workflow_dispatch", 1, "false", "true", "v2.0.1"),
+        ("workflow_dispatch", 1, "true", "true", ""),
+        # -- On PyPI but without a GitHub Release: the run creates it.
+        ("workflow_dispatch", 1, "true", "false", "v2.0.1"),
+        ("workflow_dispatch", 1, None, "true", "stops"),  # -- PyPI is down
     ],
 )
-def test_only_a_manual_run_or_a_re_run_finds_an_unpublished_tag(tmp_path, event, attempt, answer, expected):
+def test_only_a_manual_run_or_a_re_run_finds_an_unpublished_tag(tmp_path, event, attempt, answer, release, expected):
     origin, clone, output = tmp_path / "origin", tmp_path / "clone", tmp_path / "output"
     (origin / ".github/scripts").mkdir(parents=True)
     reply = "raise SystemExit(1)" if answer is None else f"print('{answer}')"
     (origin / ".github/scripts/is_on_pypi.py").write_text(reply)
+    (origin / ".github/scripts/has_github_release.py").write_text(f"print('{release}')")
     _git("init", "-q", "-b", "main", cwd=origin)
     _git("add", "-A", cwd=origin)
     _git("commit", "-q", "-m", "Bump version", cwd=origin)
