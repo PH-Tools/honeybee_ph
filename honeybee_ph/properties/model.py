@@ -416,6 +416,11 @@ class ModelPhProperties(object):
                 continue
             door.properties.ph.apply_properties_from_dict(dr_dict)
 
+        for shade, shd_dict in zip(self.host.shades, shd_ph_dicts):
+            if not shd_dict:
+                continue
+            shade.properties.ph.apply_properties_from_dict(shd_dict)
+
 
 def check_links_have_their_model_extension(data, extension, link_keys):
     # type: (Dict[str, Any], str, Tuple[str, ...]) -> None
