@@ -181,17 +181,23 @@ Compare outputs with a small tolerance or with areas already computed: a cached 
 recomputed one in the last digit (75.0 against 74.99999999999999), with or without these changes. A new Model
 also gets a new `ProjectTeam` with random identifiers, so leave `team` out when comparing copies.
 
-**Results of D (#246).** 60 synthetic HB Rooms with 180 Spaces, best of 12 runs, CPU time, one process per version:
+**Results of D (#246).** 540 synthetic Spaces on their own, CPU time, one process per version. IronPython is the
+middle of three runs, each the best of 15. CPython is one such run. The machine was busy, so read these as ratios:
 
 | | IronPython before | after | CPython before | after |
 |---|---|---|---|---|
-| Load | 0.17 s | 0.13 s | 0.078 s | 0.053 s |
-| Load, duplicate and `to_dict` | 0.28 s | 0.23 s | 0.116 s | 0.093 s |
-| First move of the copy | 0.09 s | 0.14 s | 0.080 s | 0.114 s |
+| Load | 0.25 s | 0.15 s | 0.19 s | 0.06 s |
+| Duplicate | 0.08 s | 0.07 s | 0.02 s | 0.02 s |
+| `to_dict` | 0.03 s | 0.06 s | 0.02 s | 0.07 s |
+| Total | 0.36 s | 0.28 s | 0.23 s | 0.15 s |
 
-The first move now builds the faces, so loading and then moving costs about the same as before. The new version
-wrote the same output as the old one for 420 synthetic volumes (missing planes, clockwise boundaries, holes,
-meshes, survey coordinates and invalid faces included) when saved, copied, read and transformed, in both Pythons.
+`to_dict` of unread faces is slower than before, because it repeats Ladybug's plane and winding arithmetic. On
+60 whole HB Rooms the total gain was between 0 and 8% in IronPython in the last runs, and 18% in CPython. The first
+move now builds the faces, so loading and then moving costs about the same as before.
+
+The new version wrote the same values as the old one for 420 synthetic volumes (missing planes, clockwise
+boundaries, holes, meshes, survey coordinates and invalid faces included) when saved, copied, read and
+transformed, in both Pythons.
 
 **Timing in IronPython without Rhino.** Build a small .NET console program that references `IronPython.dll`,
 `IronPython.Modules.dll`, `Microsoft.Scripting.dll` and `Microsoft.Dynamic.dll` from the Rhino 8 app bundle. Add
