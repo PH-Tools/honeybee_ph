@@ -189,6 +189,15 @@ def _zero_area(d):
     d.pop("holes", None)
 
 
+def _hole_on_a_boundary_of_many_vertices():
+    """Above 400 vertices, Ladybug merges holes another way, which fails if a hole lies on the boundary."""
+    side = [i / 51.0 for i in range(51)]
+    loop = [[v, 0, 0] for v in side] + [[1, v, 0] for v in side]
+    loop += [[1 - v, 1, 0] for v in side] + [[0, 1 - v, 0] for v in side]
+    plane = {"type": "Plane", "n": [0, 0, 1], "o": [0, 0, 0], "x": [1, 0, 0]}
+    return {"boundary": loop, "holes": [loop[::-1]], "plane": plane}
+
+
 @pytest.mark.parametrize("include_mesh", [False, True])
 @pytest.mark.parametrize(
     "edit",
@@ -223,6 +232,33 @@ def test_saving_writes_the_same_as_when_faces_were_built_on_load(edit, include_m
     assert json.dumps(written["geometry"], sort_keys=True) == json.dumps(expected, sort_keys=True)
 
 
+def test_saving_builds_only_the_faces_that_ladybug_would_change(faces_built):
+    volume_dict = _volume_dict()
+    _without_plane(volume_dict["geometry"][0])
+    _clockwise(volume_dict["geometry"][3])
+    expected = _as_loaded_before(volume_dict["geometry"])
+    del faces_built[:]
+
+    volume = space.SpaceVolume.from_dict(volume_dict)
+    assert volume.duplicate().to_dict()["geometry"] == expected
+    assert volume.to_dict()["geometry"] == expected
+    assert len(faces_built) == 2
+
+    assert [f.to_dict() for f in volume.geometry] == expected
+    assert len(faces_built) == len(expected)
+
+
+def test_saving_keeps_the_boundary_order_ladybug_gives_far_from_the_plane_origin():
+    # -- So far away, rounding makes Ladybug see this small square as clockwise
+    a, b = 5000000.0, 5000000.032
+    plane = {"type": "Plane", "n": [0, 0, 1], "o": [0, 0, 0], "x": [1, 0, 0]}
+    square = {"type": "Face3D", "boundary": [[a, a, 0], [b, a, 0], [b, b, 0], [a, b, 0]], "plane": plane}
+
+    written = space.SpaceVolume.from_dict(_volume_dict([square])).to_dict()["geometry"]
+
+    assert written == _as_loaded_before([square])
+
+
 def test_saving_whole_numbers_and_zero_area_faces_is_unchanged():
     plane = {"type": "Plane", "n": [0, 0, 1], "o": [0, 0, 0], "x": [1, 0, 0]}
     whole = {"type": "Face3D", "boundary": [[0, 0, 0], [4, 0, 0], [4, 4, 0]], "plane": plane}
@@ -242,6 +278,10 @@ def test_saving_whole_numbers_and_zero_area_faces_is_unchanged():
         {"boundary": None},
         {"plane": {"n": [0, 0, 1], "o": [0, 0, 0], "x": [0, 0, 1]}},
         {"holes": [[[0, 0, 0], [1, 0, 0]]]},
+        {"holes": False},
+        {"boundary": [{"0": 0, "1": 0, "2": 0}, [1, 0, 0], [1, 1, 0]]},
+        {"boundary": [[0, 0], [1, 0, 0], [1, 1, 0]]},
+        _hole_on_a_boundary_of_many_vertices(),
     ],
 )
 def test_invalid_geometry_loads_and_names_its_volume_when_read_or_saved(bad_values):
@@ -276,6 +316,7 @@ def test_volume_pickled_before_geometry_was_a_property_still_loads():
     faces = _faces()
     older_state = dict(vars(volume))
     older_state.pop("_geometry")
+    older_state.pop("_unread_faces", None)
     older_state["geometry"] = faces
 
     restored = space.SpaceVolume.__new__(space.SpaceVolume)

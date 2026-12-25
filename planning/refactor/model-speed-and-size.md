@@ -110,9 +110,10 @@ As built (#246), three details differ from the prototype:
 - **The dicts are not written back untouched.** Ladybug re-normalizes a face's plane each time it loads one, so
   about 14% of synthetic faces changed in the last digit of the plane after one load and save. The save repeats
   that arithmetic, without building the face, so the file is the same as before.
-- **A face is built during a save if Ladybug would change it**: no plane, a clockwise boundary, or close to zero
-  area. Honeybee-PH does not write such faces, but other tools may. Invalid geometry therefore also raises on save.
-- **A volume and its copies build their faces once between them**, on the first read by any copy.
+- **A single face is built during a save if Ladybug would change it or might reject it**: no plane, a clockwise
+  boundary, or holes on a face with more than 400 vertices. Files from Honeybee-PH rarely hold such faces, but
+  other tools may write them. Invalid geometry therefore also raises on save.
+- **A volume and its copies build each face once between them**, on the first read by any copy.
 
 ### E. Leave off blank Shade and Face properties
 
