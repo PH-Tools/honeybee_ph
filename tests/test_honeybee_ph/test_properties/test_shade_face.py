@@ -14,9 +14,7 @@ from ladybug_geometry.geometry3d import Face3D, Point3D
 
 def _build_model():
     room = Room.from_box("Test_Room", 5, 5, 3)
-    shade_geometry = Face3D(
-        [Point3D(0, 0, 4), Point3D(5, 0, 4), Point3D(5, 5, 4), Point3D(0, 5, 4)]
-    )
+    shade_geometry = Face3D([Point3D(0, 0, 4), Point3D(5, 0, 4), Point3D(5, 5, 4), Point3D(0, 5, 4)])
     shade = Shade("Test_Shade", shade_geometry)
     model = Model("Test_Model", [room], orphaned_shades=[shade])
     return model, room, shade
