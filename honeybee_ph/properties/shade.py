@@ -4,7 +4,7 @@
 """HB-Shade Passive House (PH) Properties."""
 
 try:
-    from typing import Any, Dict
+    from typing import Any, Dict, Optional
 except ImportError:
     pass  # Python 2.7
 
@@ -60,6 +60,7 @@ class ShadePhProperties(object):
         return new_prop
 
     def apply_properties_from_dict(self, data):
-        # type: (Dict[str, Any]) -> None
-        self.id_num = data.get("id_num", 0)
+        # type: (Optional[Dict[str, Any]]) -> None
+        # -- 'data' is None when the file has no 'ph' dict (#247).
+        self.id_num = (data or {}).get("id_num", 0)
         return None
