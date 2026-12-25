@@ -38,6 +38,10 @@ class FacePhProperties(object):
 
     def to_dict(self, abridged=False):
         # type: (bool) -> dict[str, dict]
+        # -- Blank properties write nothing inside a Model (#247).
+        if abridged and not self.id_num:
+            return {}
+
         d = {}
         t = "FacePhProperties" if not abridged else "FacePhPropertiesAbridged"
         d.update({"type": t})
