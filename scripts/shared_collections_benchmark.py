@@ -15,7 +15,8 @@ peak traced memory and the number of Thermal Bridge moves. The Thermal Bridge
 and Spaces cases also time reading the same Model as a v1 file, and copying it
 one HB Room at a time as the Grasshopper HB Move component does (duplicate,
 move, prefix), then writing the result. The Spaces case also times a chain of
-12 duplicates, as a canvas of Honeybee-PH components makes.
+12 duplicates, as a canvas of Honeybee-PH components makes, and loading,
+duplicating and writing a Model whose Space volume faces nothing reads.
 Run it with the repository interpreter from the repository root:
 
     .venv/bin/python scripts/shared_collections_benchmark.py
@@ -251,6 +252,9 @@ def measure(build: Callable[[], Model], thermal_bridges: bool = False, chain: bo
         _, seconds["room_by_room_to_dict"] = _timed(copied.to_dict)
     if chain:
         _, seconds["duplicate_chain_12"] = _timed(lambda: duplicate_chain(model))
+        loaded = Model.from_dict(json.loads(text))  # -- Timed above as 'from_dict'
+        loaded_copy, seconds["loaded_duplicate"] = _timed(loaded.duplicate)
+        _, seconds["loaded_to_dict"] = _timed(loaded_copy.to_dict)
     _, peak = tracemalloc.get_traced_memory()
     tracemalloc.stop()
     raw = text.encode("utf-8")

@@ -3,8 +3,8 @@
 
 """PH 'Space' and Related Sub-object Classes (FloorSegments, etc)."""
 
-from copy import copy
-from math import isinf, isnan, radians
+from copy import copy, deepcopy
+from math import isinf, isnan, radians, sqrt
 from numbers import Real
 
 try:
@@ -546,6 +546,101 @@ class SpaceFloor(_base._Base):
         return str(self)
 
 
+def _floats(_values):
+    # type: (Any) -> Tuple[float, float, float]
+    """Return exactly three numbers as floats, or raise a TypeError or ValueError."""
+    x, y, z = _values
+    return (float(x), float(y), float(z))
+
+
+def _unit_vector(_values):
+    # type: (Any) -> Tuple[float, float, float]
+    """Normalize a vector with the same steps as Ladybug, so that the last digit also matches."""
+    x, y, z = _floats(_values)
+    length = sqrt(x**2 + y**2 + z**2)
+    return (x / length, y / length, z / length)
+
+
+class _UnreadFace(object):
+    """One face of a loaded SpaceVolume, held as plain numbers until something reads it.
+
+    A volume and all of its copies share these, so each face is built at most once.
+    That is safe because nothing outside can reach the numbers: the input is copied,
+    and to_dict() returns new lists and dicts every time.
+    """
+
+    def __init__(self, _face_dict):
+        # type: (Dict[str, Any]) -> None
+        self._numbers = self._hold(_face_dict)  # type: Any
+        self._source = deepcopy(_face_dict) if self._numbers is None else None
+        self._face = None  # type: Optional[LBFace3D]
+
+    @staticmethod
+    def _hold(_face_dict):
+        # type: (Dict[str, Any]) -> Any
+        """Return (boundary, (n, o, x), holes) as tuples, or None if anything is missing or of another kind."""
+        try:
+            plane, holes = _face_dict["plane"], _face_dict.get("holes")
+            return (
+                tuple([(pt[0], pt[1], pt[2]) for pt in _face_dict["boundary"]]),
+                tuple([(v[0], v[1], v[2]) for v in (plane["n"], plane["o"], plane["x"])]),
+                () if holes is None else tuple([tuple([(pt[0], pt[1], pt[2]) for pt in hole]) for hole in holes]),
+            )
+        except (AttributeError, IndexError, KeyError, TypeError):
+            return None
+
+    def face(self):
+        # type: () -> LBFace3D
+        """Return the face, building it on the first call."""
+        if self._face is None:
+            source = self._source
+            if self._numbers is not None:
+                boundary, (n, o, x), holes = self._numbers
+                source = {"boundary": boundary, "plane": {"n": n, "o": o, "x": x}, "holes": holes}
+            self._face = LBFace3D.from_dict(source)
+        return self._face
+
+    def to_dict(self):
+        # type: () -> Dict[str, Any]
+        """Return the face's dict, building the face only if Ladybug would change or might reject the numbers."""
+        if self._face is None and self._numbers is not None:
+            try:
+                return self._numbers_to_dict(*self._numbers)
+            except (AttributeError, TypeError, ValueError, ZeroDivisionError, OverflowError):
+                pass
+        return self.face().to_dict()
+
+    @staticmethod
+    def _numbers_to_dict(_boundary, _plane, _holes):
+        # type: (Any, Any, Any) -> Dict[str, Any]
+        """Return what Face3D.to_dict() would write. Raises an error if the face has to be built first."""
+        n, o, x = _unit_vector(_plane[0]), _floats(_plane[1]), _unit_vector(_plane[2])
+        boundary = [_floats(pt) for pt in _boundary]
+        holes = [[_floats(pt) for pt in hole] for hole in _holes]
+
+        if min([len(loop) for loop in [boundary] + holes]) < 3:
+            raise ValueError("Ladybug rejects a boundary or hole with fewer than 3 vertices.")
+        if not abs(n[0] * x[0] + n[1] * x[1] + n[2] * x[2]) < 1e-2:
+            raise ValueError("Ladybug rejects a plane whose X-axis and normal are not orthogonal.")
+        if holes and len(boundary) + sum([len(hole) for hole in holes]) > LBFace3D.HOLE_VERTEX_THRESHOLD:
+            raise ValueError("Ladybug can fail to merge the holes of a face with this many vertices.")
+
+        # -- Ladybug reverses a clockwise boundary. Use its own steps, so that rounding gives the same answer.
+        y = (n[1] * x[2] - n[2] * x[1], -n[0] * x[2] + n[2] * x[0], n[0] * x[1] - n[1] * x[0])
+        offsets = [(pt[0] - o[0], pt[1] - o[1], pt[2] - o[2]) for pt in boundary]
+        flat = [(x[0] * a + x[1] * b + x[2] * c, y[0] * a + y[1] * b + y[2] * c) for a, b, c in offsets]
+        double_area = 0
+        for i, pt in enumerate(flat):
+            double_area += flat[i - 1][0] * pt[1] - flat[i - 1][1] * pt[0]
+        if double_area < 0:
+            raise ValueError("Ladybug reverses a clockwise boundary.")
+
+        face_dict = {"type": "Face3D", "boundary": boundary, "plane": {"type": "Plane", "n": n, "o": o, "x": x}}
+        if holes:
+            face_dict["holes"] = holes
+        return face_dict
+
+
 class SpaceVolume(_base._Base):
     """A 3D volume within a PH Space, defined by a floor and ceiling height.
 
@@ -557,14 +652,53 @@ class SpaceVolume(_base._Base):
         avg_ceiling_height (float): Average clear ceiling height in the same
             coordinate units as the Space geometry. Default: 2.5.
         floor (SpaceFloor): The floor level for this volume.
-        geometry (List[LBFace3D]): The enclosing 3D face geometry.
+        geometry (List[LBFace3D]): The enclosing 3D face geometry. A volume loaded
+            with from_dict() builds its faces the first time this is read, and
+            raises a ValueError then if they are not valid.
     """
 
     def __init__(self):
         super(SpaceVolume, self).__init__()
         self.avg_ceiling_height = 2.5
         self.floor = SpaceFloor()
-        self.geometry = []  # type: List[LBFace3D]
+        self._geometry = []  # type: List[LBFace3D]
+        self._unread_faces = ()  # type: Tuple[_UnreadFace, ...]
+
+    def __setstate__(self, state):
+        # type: (Dict[str, Any]) -> None
+        self.__dict__.update(state)
+        if "geometry" in state:  # -- A pickle made before 'geometry' was a property
+            self.geometry = self.__dict__.pop("geometry")
+
+    @property
+    def geometry(self):
+        # type: () -> List[LBFace3D]
+        """The enclosing 3D face geometry, as an editable list. Loaded faces are built on the first read."""
+        if self._unread_faces:
+            self.geometry = self._from_unread_faces(_UnreadFace.face)
+        return self._geometry
+
+    @geometry.setter
+    def geometry(self, _faces):
+        # type: (List[LBFace3D]) -> None
+        self._geometry = _faces
+        self._unread_faces = ()
+
+    def _from_unread_faces(self, _method):
+        # type: (Callable[[_UnreadFace], Any]) -> List[Any]
+        """Call one _UnreadFace method on every unread face. An error names this volume and the face."""
+        results = []
+        for i, unread_face in enumerate(self._unread_faces):
+            try:
+                results.append(_method(unread_face))
+            except Exception as e:
+                raise ValueError(
+                    "The geometry of SpaceVolume '{}' (identifier: {}) is not valid. "
+                    "Could not build face {} of {}: {}: {}".format(
+                        self.display_name, self.identifier, i + 1, len(self._unread_faces), e.__class__.__name__, e
+                    )
+                )
+        return results
 
     @property
     def net_volume(self):
@@ -628,7 +762,9 @@ class SpaceVolume(_base._Base):
             new_volume.floor = self.floor.duplicate()
 
         # -- Each copy has its own list of the same faces: Ladybug geometry never changes after it is made.
-        new_volume.geometry = list(self.geometry)
+        # -- Faces that nothing has read yet stay unread in the copy.
+        new_volume._geometry = list(self._geometry)
+        new_volume._unread_faces = self._unread_faces
 
         return new_volume
 
@@ -646,6 +782,11 @@ class SpaceVolume(_base._Base):
 
         d["avg_ceiling_height"] = self.avg_ceiling_height
         d["floor"] = self.floor.to_dict(include_mesh)
+
+        if self._unread_faces and not include_mesh:
+            d["geometry"] = self._from_unread_faces(_UnreadFace.to_dict)
+            return d
+
         d["geometry"] = []
         for geom in self.geometry:
             g_dict = geom.to_dict()  # type: dict[str, Any]
@@ -666,9 +807,7 @@ class SpaceVolume(_base._Base):
         new_obj.avg_ceiling_height = _input_dict.get("avg_ceiling_height")
         new_obj.floor = SpaceFloor.from_dict(_input_dict.get("floor", {}))
 
-        geom_list = _input_dict.get("geometry", [])
-        for geom_dict in geom_list:
-            new_obj.geometry.append(LBFace3D.from_dict(geom_dict))
+        new_obj._unread_faces = tuple([_UnreadFace(d) for d in _input_dict.get("geometry", [])])
 
         return new_obj
 
