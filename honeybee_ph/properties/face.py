@@ -4,7 +4,7 @@
 """HB-Face Passive House (PH) Properties."""
 
 try:
-    from typing import Any, Dict
+    from typing import Any, Dict, Optional
 except ImportError:
     pass  # Python 2.7
 
@@ -60,7 +60,7 @@ class FacePhProperties(object):
         return new_prop
 
     def apply_properties_from_dict(self, _face_prop_dict):
-        # type: (Dict[str, Any]) -> None
+        # type: (Optional[Dict[str, Any]]) -> None
         """Apply properties from an FacePhPropertiesAbridged dictionary.
 
         Arguments:
@@ -72,5 +72,6 @@ class FacePhProperties(object):
         --------
             * None
         """
-        self.id_num = _face_prop_dict.get("id_num", 0)
+        # -- '_face_prop_dict' is None when the file has no 'ph' dict (#247).
+        self.id_num = (_face_prop_dict or {}).get("id_num", 0)
         return None
