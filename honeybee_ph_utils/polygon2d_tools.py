@@ -247,7 +247,7 @@ class _Outline(object):
         if not self.is_near_any(points):
             return False
         # -- Ladybug adds no vertex within the tolerance of one which is there already
-        limit = (self.tolerance * 0.9) ** 2
+        limit = (self.tolerance * 0.999) ** 2
         clear_points = [self.point_by_label[k] for k in self.clear_labels]
         return self.is_near_any(
             [(x, y) for x, y in points if not any((x - a) ** 2 + (y - b) ** 2 <= limit for a, b in clear_points)]
@@ -259,7 +259,8 @@ class _Outline(object):
         if _other.is_near_any([self.point_by_label[k] for k in self.unique_labels - _other.clear_labels]):
             return _other.polygon.snap_to_polygon(self.polygon, self.tolerance)
         shared = self.unique_labels & _other.clear_labels
-        if all(self.point_by_label[k] == _other.point_by_label[k] for k in shared):
+        # -- Look at every vertex: two of them can have the same label
+        if all(p == _other.point_by_label[k] for k, p in zip(self.labels, self.points) if k in shared):
             return self.polygon
         points = [_other.point_by_label[k] if k in shared else p for k, p in zip(self.labels, self.points)]
         return Polygon2D([Point2D(x, y) for x, y in points])

@@ -133,6 +133,17 @@ def test_faces_shifted_by_the_tolerance_are_merged():
     assert [p.area for p in merged] == pytest.approx([0.0500035])
 
 
+def test_two_vertices_of_one_face_at_the_same_place_are_both_snapped():
+    """The two differ by a rounding error, but are rounded to different coordinates if they are not snapped."""
+    a, b = -0.5000050001, -0.5000049999
+    points = [
+        [(1, 0), (0, a), (0, -1), (1, -1)],
+        [(0, b), (-1, 0), (-1, -1), (0, -1), (0, a), (-0.5, -0.7), (-0.5, -0.3)],
+    ]
+    merged = polygon2d_tools.merge_lbt_face_polygons(_faces(points), TOLERANCE)
+    assert sorted(p.area for p in merged) == pytest.approx([0.1, 1.5], abs=1e-4)
+
+
 def test_outline_is_kept_if_joining_the_halves_leaves_a_gap():
     """Rows about as thin as the tolerance, where Ladybug's union depends on the order of the polygons."""
     rows = [(0, 0.0015), (0.005, 0.0012), (0.01, 0.0019), (0.015, 0.00101)]
@@ -166,7 +177,7 @@ def test_merge_2000_triangles_in_seconds(points, outlines, area, caplog):
     assert not caplog.records  # -- Not the fallback
 
 
-@pytest.mark.parametrize("gap", [0, TOLERANCE / 10])
+@pytest.mark.parametrize("gap", [0, TOLERANCE * 0.1, TOLERANCE * 0.95])
 def test_only_the_triangles_of_a_fan_which_matter_are_compared(gap, monkeypatch):
     """The bounds of all the triangles overlap at the center, so 200 of them make 19,900 pairs."""
     calls = []
