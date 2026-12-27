@@ -14,6 +14,12 @@ from honeybee_ph_utils import polygon2d_tools
 TOLERANCE = 0.001
 
 
+@pytest.fixture(autouse=True)
+def _split_small_groups_too(monkeypatch):
+    """Small groups normally go to Ladybug. Here they do not, so that they test the split union."""
+    monkeypatch.setattr(polygon2d_tools, "_MAX_POLYGONS_FOR_LADYBUG", 0)
+
+
 def _tiles(_columns, _rows, _is_gap=lambda column, row: False):
     """Two triangles for each cell of a grid."""
     return [
@@ -189,6 +195,14 @@ def test_only_the_triangles_of_a_fan_which_matter_are_compared(gap, monkeypatch)
 
     assert len(calls) <= 400
     assert [p.area for p in merged] == pytest.approx([200 / 2 * 1000**2 * sin(2 * pi / 200)], rel=1e-5)
+
+
+def test_small_groups_go_straight_to_ladybug(monkeypatch):
+    monkeypatch.undo()
+    monkeypatch.setattr(polygon2d_tools, "_preprocess_polygons", lambda *args: pytest.fail("not Ladybug's own union"))
+
+    merged = polygon2d_tools.merge_lbt_face_polygons(_faces(_tiles(10, 5)), TOLERANCE)
+    assert [p.area for p in merged] == pytest.approx([50])
 
 
 @pytest.mark.parametrize("missing", ["ladybug_geometry.util.rounding_tolerance", "ladybug_geometry.boolean._combine"])

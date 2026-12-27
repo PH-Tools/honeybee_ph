@@ -33,7 +33,10 @@ logger = logging.getLogger(__name__)
 # -- rounding error of any coordinate a building model would have.
 _ROUNDING_MARGIN = 1e-6
 
-# -- A group with no more polygons than this is joined one by one, just as Ladybug does it.
+# -- A group with no more polygons than this goes straight to Ladybug, which needs less than a second for it.
+_MAX_POLYGONS_FOR_LADYBUG = 100
+
+# -- In a larger group, a part with no more polygons than this is joined one by one.
 _MAX_POLYGONS_PER_UNION = 16
 
 
@@ -414,10 +417,14 @@ def _boolean_union_all(_polygon2Ds, _tolerance):
     # type: (List[Polygon2D], float) -> List[Polygon2D]
     """Return the same outlines as Polygon2D.boolean_union_all(), but much faster for a large group.
 
+    A group of _MAX_POLYGONS_FOR_LADYBUG or fewer polygons is passed on to Ladybug.
+
     Ladybug adds the polygons one by one to an outline which keeps growing, so its time grows with about the cube
-    of their number. For more than _MAX_POLYGONS_PER_UNION polygons which overlap (and do not only touch), an
-    outline can start at another vertex, and the outlines can be in another order.
+    of their number. In a larger group, polygons which overlap (and do not only touch) can give an outline which
+    starts at another vertex, or outlines in another order.
     """
+    if len(_polygon2Ds) <= _MAX_POLYGONS_FOR_LADYBUG:
+        return Polygon2D.boolean_union_all(_polygon2Ds, _tolerance)
     try:
         bool_polygons = _preprocess_polygons(_polygon2Ds, _tolerance)
         if not bool_polygons:
