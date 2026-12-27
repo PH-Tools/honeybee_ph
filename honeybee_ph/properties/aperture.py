@@ -247,9 +247,10 @@ class AperturePhProperties(object):
         """
 
         self.id_num = _aperture_prop_dict.get("id_num", 0)
-        self.winter_shading_factor = _aperture_prop_dict["winter_shading_factor"]
-        self.summer_shading_factor = _aperture_prop_dict["summer_shading_factor"]
-        self.variant_type = _aperture_prop_dict["variant_type"]
+        # -- Use get: an Aperture outside an HB Room was not read before 2.0.8, so its dict may be incomplete (#255).
+        self.winter_shading_factor = _aperture_prop_dict.get("winter_shading_factor", 0.75)
+        self.summer_shading_factor = _aperture_prop_dict.get("summer_shading_factor", 0.75)
+        self.variant_type = _aperture_prop_dict.get("variant_type", "_unnamed_type_")
 
         # Use get to ensure backwards compatibility for now
         self.install_depth = _aperture_prop_dict.get("install_depth", 0.1016)  # default = 4in.

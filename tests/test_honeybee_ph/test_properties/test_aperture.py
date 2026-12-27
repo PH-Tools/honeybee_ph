@@ -215,11 +215,17 @@ def test_model_round_trip_keeps_the_ph_values_of_every_aperture():
         assert ap2.properties.ph.to_dict() == ap.properties.ph.to_dict()
 
 
-def test_model_loads_apertures_without_a_ph_dict():
+@pytest.mark.parametrize("ph_dict", [None, {}, {"type": "AperturePhPropertiesAbridged"}])
+def test_model_loads_apertures_with_a_missing_or_incomplete_ph_dict(ph_dict):
     d1 = _model_with_apertures_in_and_out_of_a_room().to_dict()
-    del d1["rooms"][0]["faces"][1]["apertures"][0]["properties"]["ph"]
-    del d1["orphaned_faces"][0]["apertures"][0]["properties"]["ph"]
-    del d1["orphaned_apertures"][0]["properties"]["ph"]
+    for ap_dict in (
+        d1["rooms"][0]["faces"][1]["apertures"][0],
+        d1["orphaned_faces"][0]["apertures"][0],
+        d1["orphaned_apertures"][0],
+    ):
+        del ap_dict["properties"]["ph"]
+        if ph_dict is not None:
+            ap_dict["properties"]["ph"] = ph_dict
 
     model = Model.from_dict(d1)
 
