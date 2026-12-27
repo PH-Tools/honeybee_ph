@@ -132,3 +132,22 @@ def test_co_planar_sort_tests_few_pairs_of_parallel_faces(monkeypatch):
 
     assert len(face_tools.sort_hb_faces_by_co_planar(shades, TOLERANCE, ANGLE_TOLERANCE)) == 1_000
     assert len(calls) < 1_000
+
+
+def test_connected_groups_keep_the_neighbor_of_a_warped_face_with_a_hole():
+    """Ladybug moves the vertices of a face with holes onto its plane, so they can lie outside its min and max."""
+    # -- The plane is z = -x. The boundary is up to 1.2 mm off it, the hole is on it.
+    boundary = [(0.0011, 0, 0), (1.0011, 0, -0.9988), (1.0011, 1, -1), (0.0011, 1, 0.0012)]
+    hole = [(0.25, 0.25, -0.25), (0.75, 0.25, -0.75), (0.75, 0.75, -0.75), (0.25, 0.75, -0.25)]
+    plane = Plane(Vector3D(1, 0, 1), Point3D(0, 0, 0))
+    warped = Shade("shade_warped", Face3D([Point3D(*p) for p in boundary], plane, holes=[[Point3D(*p) for p in hole]]))
+    x = min(v.x for v in warped.vertices)
+    corner = next(v for v in warped.vertices if v.x == x)
+    # -- 0.8 mm from the moved vertex, and further than the tolerance outside the face's own min
+    neighbor = _shade("neighbor", [(x - 0.0008, corner.y, corner.z), (-1, corner.y, 1), (-1, corner.y + 1, 1)])
+
+    assert neighbor.geometry.max.x < warped.geometry.min.x - TOLERANCE
+    assert _names(_plain_find_connected([warped, neighbor])) == [["shade_warped", "shade_neighbor"]]
+    assert _names(face_tools.find_connected_HB_Faces([warped, neighbor], TOLERANCE)) == [
+        ["shade_warped", "shade_neighbor"]
+    ]

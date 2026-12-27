@@ -31,7 +31,8 @@ except ImportError:
 
 logger = logging.getLogger(__name__)
 
-# -- Added to each search distance below. Larger than any rounding error, so that no match is missed.
+# -- Added to each search distance below, so that no match is missed. Larger than the rounding error of any
+# -- coordinate a building model would have (it was checked up to 1e9 model units from the origin).
 _ROUNDING_MARGIN = 1e-6
 
 
@@ -201,6 +202,17 @@ def hb_faces_are_touching(_face_2, _face_1, _tolerance):
     return False
 
 
+def _vertex_bounds(_hb_face):
+    # type: (face.Face) -> List[Tuple[float, float]]
+    """Return the (min, max) of an HB-Face's vertices in x, y and z.
+
+    Face3D.min and .max are not the same: for a face with holes, Ladybug moves the vertices onto the
+    face's plane, but measures .min and .max from the boundary as it was before.
+    """
+    vertices = _hb_face.vertices
+    return [(min(c), max(c)) for c in ([v.x for v in vertices], [v.y for v in vertices], [v.z for v in vertices])]
+
+
 class _VertexIndex(object):
     """Finds the few HB-Faces which might touch another, without testing them all.
 
@@ -212,8 +224,7 @@ class _VertexIndex(object):
         # type: (List[face.Face], float) -> None
         self.hb_faces = _hb_faces
         self.tolerance = _tolerance
-        boxes = [(f.geometry.min, f.geometry.max) for f in _hb_faces]
-        sizes = [max(high.x - low.x, high.y - low.y, high.z - low.z) for low, high in boxes]
+        sizes = [max(c_max - c_min for c_min, c_max in _vertex_bounds(f)) for f in _hb_faces]
         # -- About the size of one face, so that a typical search covers only a few cells
         self.cell_size = max(sum(sizes) / max(len(sizes), 1), _tolerance) or 1.0
         self.cells = defaultdict(set)  # type: Dict[Tuple[int, int, int], Set[int]]
@@ -227,10 +238,8 @@ class _VertexIndex(object):
         # -- The touching test flattens a face onto its plane, so allow for vertices which are not on it.
         plane = _hb_face.geometry.plane
         reach = self.tolerance + _ROUNDING_MARGIN + max(plane.distance_to_point(v) for v in _hb_face.vertices)
-        low, high = _hb_face.geometry.min, _hb_face.geometry.max
         x_cells, y_cells, z_cells = [
-            _cell_range(c_min - reach, c_max + reach, self.cell_size)
-            for c_min, c_max in ((low.x, high.x), (low.y, high.y), (low.z, high.z))
+            _cell_range(c_min - reach, c_max + reach, self.cell_size) for c_min, c_max in _vertex_bounds(_hb_face)
         ]
         numbers = set()  # type: Set[int]
         if len(x_cells) * len(y_cells) * len(z_cells) < len(self.cells):
