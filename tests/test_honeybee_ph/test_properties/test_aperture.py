@@ -1,4 +1,9 @@
 import pytest
+from honeybee.aperture import Aperture
+from honeybee.face import Face
+from honeybee.model import Model
+from honeybee.room import Room
+from ladybug_geometry.geometry3d import Face3D, Point3D
 
 from honeybee_energy_ph.construction.window import PhApertureInstallType
 from honeybee_ph.properties import aperture
@@ -176,3 +181,47 @@ def test_hb_aperture_duplicate_carries_install_types():
 
 
 # TODO: Test with spaces, scale, ...
+
+
+# -----------------------------------------------------------------------------
+# -- Loading an HB Model
+
+
+def _model_with_apertures_in_and_out_of_a_room():
+    def _geometry(z):
+        return Face3D([Point3D(0, 0, z), Point3D(5, 0, z), Point3D(5, 5, z), Point3D(0, 5, z)])
+
+    room = Room.from_box("Test_Room", 5, 5, 3)
+    room.faces[1].apertures_by_ratio(0.3)
+    orphaned_face = Face("Orphaned_Face", _geometry(6))
+    orphaned_face.apertures_by_ratio(0.3)
+    orphaned_aperture = Aperture("Orphaned_Aperture", _geometry(9))
+    return Model("Test_Model", [room], orphaned_faces=[orphaned_face], orphaned_apertures=[orphaned_aperture])
+
+
+def test_model_round_trip_keeps_the_ph_values_of_every_aperture():
+    model = _model_with_apertures_in_and_out_of_a_room()
+    assert len(model.apertures) == 3
+    for i, ap in enumerate(model.apertures, start=1):
+        ap.properties.ph.id_num = i
+        ap.properties.ph.winter_shading_factor = i / 10
+        ap.properties.ph.install_types.top = _install_type("Install_{}".format(i), i / 100)
+
+    d1 = model.to_dict()
+    model2 = Model.from_dict(d1)
+
+    for ap, ap2 in zip(model.apertures, model2.apertures):
+        assert ap2.identifier == ap.identifier
+        assert ap2.properties.ph.to_dict() == ap.properties.ph.to_dict()
+
+
+def test_model_loads_apertures_without_a_ph_dict():
+    d1 = _model_with_apertures_in_and_out_of_a_room().to_dict()
+    del d1["rooms"][0]["faces"][1]["apertures"][0]["properties"]["ph"]
+    del d1["orphaned_faces"][0]["apertures"][0]["properties"]["ph"]
+    del d1["orphaned_apertures"][0]["properties"]["ph"]
+
+    model = Model.from_dict(d1)
+
+    default = aperture.AperturePhProperties(_host=None).to_dict()
+    assert [ap.properties.ph.to_dict() for ap in model.apertures] == [default] * 3

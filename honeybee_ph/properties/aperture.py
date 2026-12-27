@@ -243,10 +243,10 @@ class AperturePhProperties(object):
 
         Arguments:
         ----------
-            * _aperture_prop_dict (dict): An AperturePhPropertiesAbridged dictionary loaded from
-                the Aperture object itself. Unabridged.
+            * _aperture_prop_dict (dict): The Aperture's 'ph' dictionary from an HB Model.
         """
 
+        self.id_num = _aperture_prop_dict.get("id_num", 0)
         self.winter_shading_factor = _aperture_prop_dict["winter_shading_factor"]
         self.summer_shading_factor = _aperture_prop_dict["summer_shading_factor"]
         self.variant_type = _aperture_prop_dict["variant_type"]
