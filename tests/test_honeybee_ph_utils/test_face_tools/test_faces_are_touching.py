@@ -1,9 +1,10 @@
+import math
 import random
 
 import pytest
 from honeybee.face import Face
 from honeybee.shade import Shade
-from ladybug_geometry.geometry3d import Face3D, Point3D
+from ladybug_geometry.geometry3d import Face3D, Point3D, Vector3D
 
 from honeybee_ph_utils import face_tools
 
@@ -55,7 +56,7 @@ def _touching(_shade_1, _shade_2):
 
 
 @pytest.mark.parametrize("start", range(4))
-@pytest.mark.parametrize("gap, expected", [(0, True), (0.0005, True), (0.002, False)])
+@pytest.mark.parametrize("gap, expected", [(0, True), (0.0005, True), (0.001, True), (0.00101, False)])
 @pytest.mark.parametrize("side", ["left", "right", "bottom", "top"])
 def test_faces_which_meet_along_part_of_an_edge(side, gap, expected, start):
     large = _rectangle(0, 0, 10, 10, start)
@@ -64,11 +65,38 @@ def test_faces_which_meet_along_part_of_an_edge(side, gap, expected, start):
     assert _touching(large, _rectangle(x, y, 1, 1)) == expected
 
 
-def test_faces_which_cross_are_touching():
-    assert _touching(_rectangle(0, 4, 10, 1), _rectangle(4, 0, 1, 10))
+@pytest.mark.parametrize("height, expected", [(0, True), (0.001, True), (0.00101, False)])
+def test_faces_which_cross_are_touching(height, expected):
+    crossing = _rectangle(4, 0, 1, 10).geometry.move(Vector3D(0, 0, height))
+
+    assert _touching(_rectangle(0, 4, 10, 1), Shade("crossing", crossing)) == expected
 
 
-@pytest.mark.parametrize("x, expected", [(4, False), (2.002, False), (2.0005, True), (2, True)])
+@pytest.mark.parametrize("flip", [False, True])
+def test_faces_exactly_the_tolerance_apart_are_touching(flip):
+    # -- Without an allowance for rounding, the answer depends on the direction of the edges
+    points = [Point3D(*p) for p in [(0, 0), (4, -3), (25, 25), (21, 28)]]
+    face = Shade("face", Face3D(points[::-1] if flip else points))
+    triangle = Shade("triangle", Face3D([Point3D(*p) for p in [(5.125, 7.875), (4.125, 8.875), (4.125, 7.875)]]))
+
+    assert face_tools.hb_faces_are_touching(face, triangle, 0.625)
+    assert face_tools.hb_faces_are_touching(triangle, face, 0.625)
+
+
+def test_detailed_face_inside_another_is_found_with_few_comparisons(monkeypatch):
+    def circle(_radius):
+        angles = [2 * math.pi * i / 500 for i in range(500)]
+        return Shade("circle", Face3D([Point3D(_radius * math.cos(a), _radius * math.sin(a)) for a in angles]))
+
+    calls = []
+    are_coincident = face_tools.points_are_coincident
+    monkeypatch.setattr(face_tools, "points_are_coincident", lambda *args: calls.append(1) or are_coincident(*args))
+
+    assert _touching(circle(10), circle(1))
+    assert len(calls) < 1_000
+
+
+@pytest.mark.parametrize("x, expected", [(4, False), (2.00101, False), (2.001, True), (2, True)])
 def test_face_in_a_hole_touches_only_at_the_edge_of_the_hole(x, expected):
     large = _rectangle(0, 0, 10, 10, _hole=(2, 2, 6, 6))
 

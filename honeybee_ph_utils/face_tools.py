@@ -211,21 +211,6 @@ def _is_inside_polygon(_x, _y, _vertices):
     return inside
 
 
-def _has_vertex_on(_hb_face, _other, _tolerance):
-    # type: (face.Face, face.Face, float) -> bool
-    """Return True if any vertex of the other HB-Face is inside the first one, or at one of its vertices."""
-    plane = _hb_face.geometry.plane
-    polygon_vertices = _hb_face.geometry.polygon2d.vertices
-    for v in _other.vertices:
-        if plane.distance_to_point(v) <= _tolerance:
-            v_2d = plane.xyz_to_xy(v)
-            if _is_inside_polygon(v_2d.x, v_2d.y, polygon_vertices):
-                return True
-        if any([points_are_coincident(v, v2, _tolerance) for v2 in _hb_face.vertices]):
-            return True
-    return False
-
-
 def _edges(_hb_face):
     # type: (face.Face) -> List[_Edge]
     """Return the start and end of each edge of an HB-Face, with the edges of its holes."""
@@ -249,6 +234,37 @@ def _bounds_overlap(_bounds_1, _bounds_2, _distance):
         if min_1 > max_2 + _distance or min_2 > max_1 + _distance:
             return False
     return True
+
+
+def _face_bounds(_hb_face, _tolerance):
+    # type: (face.Face, float) -> _Bounds
+    """Return the (min, max) of an HB-Face in x, y and z, with a margin which includes all that it can touch."""
+    # -- Take the vertices and the edges. For a face with holes, Ladybug moves the vertices onto the face's
+    # -- plane, but not the edges.
+    points = [(v.x, v.y, v.z) for v in _hb_face.vertices]
+    points.extend(p for edge in _edges(_hb_face) for p in edge)
+    # -- The touching test flattens a face onto its plane, so allow for vertices which are not on it.
+    plane = _hb_face.geometry.plane
+    margin = _tolerance + 2 * _ROUNDING_MARGIN + max(plane.distance_to_point(v) for v in _hb_face.vertices)
+    return tuple((c_min - margin, c_max + margin) for c_min, c_max in _bounds(points))  # type: ignore
+
+
+def _has_vertex_on(_hb_face, _other, _tolerance):
+    # type: (face.Face, face.Face, float) -> bool
+    """Return True if any vertex of the other HB-Face is inside the first one, or at one of its vertices."""
+    plane = _hb_face.geometry.plane
+    polygon_vertices = _hb_face.geometry.polygon2d.vertices
+    (min_x, max_x), (min_y, max_y), (min_z, max_z) = _face_bounds(_hb_face, _tolerance)
+    for v in _other.vertices:
+        if not (min_x <= v.x <= max_x and min_y <= v.y <= max_y and min_z <= v.z <= max_z):
+            continue  # -- Quicker than comparing it with each vertex of a detailed face
+        if plane.distance_to_point(v) <= _tolerance:
+            v_2d = plane.xyz_to_xy(v)
+            if _is_inside_polygon(v_2d.x, v_2d.y, polygon_vertices):
+                return True
+        if any([points_are_coincident(v, v2, _tolerance) for v2 in _hb_face.vertices]):
+            return True
+    return False
 
 
 def _point_is_near_edge(_point, _edge, _tolerance):
@@ -309,10 +325,12 @@ def hb_faces_are_touching(_face_2, _face_1, _tolerance):
 
     Faces are touching if a vertex of either one is on the other, or if any of their edges meet or cross.
     """
+    # -- Faces exactly the tolerance apart are touching, whichever way the distance is rounded
+    tolerance = _tolerance + _ROUNDING_MARGIN
     return (
-        _has_vertex_on(_face_2, _face_1, _tolerance)
-        or _has_vertex_on(_face_1, _face_2, _tolerance)
-        or _have_touching_edges(_face_1, _face_2, _tolerance)
+        _has_vertex_on(_face_2, _face_1, tolerance)
+        or _has_vertex_on(_face_1, _face_2, tolerance)
+        or _have_touching_edges(_face_1, _face_2, tolerance)
     )
 
 
@@ -326,7 +344,7 @@ class _BoundsIndex(object):
 
     def __init__(self, _hb_faces, _tolerance):
         # type: (List[face.Face], float) -> None
-        self.bounds = [self._face_bounds(f, _tolerance) for f in _hb_faces]
+        self.bounds = [_face_bounds(f, _tolerance) for f in _hb_faces]
         # -- Each grid is numbered by the power of 2 which is its cell size
         self.grid_numbers = [math.frexp(max(b_max - b_min for b_min, b_max in b))[1] for b in self.bounds]
         self.grids = {}  # type: Dict[int, Dict[Tuple[int, int, int], List[int]]]
@@ -334,19 +352,6 @@ class _BoundsIndex(object):
             grid = self.grids.setdefault(grid_number, defaultdict(list))
             for cell in self._cells(i, grid_number):
                 grid[cell].append(i)
-
-    @staticmethod
-    def _face_bounds(_hb_face, _tolerance):
-        # type: (face.Face, float) -> _Bounds
-        """Return the (min, max) of an HB-Face in x, y and z, with a margin which includes all that it can touch."""
-        # -- Take the vertices and the edges. For a face with holes, Ladybug moves the vertices onto the face's
-        # -- plane, but not the edges.
-        points = [(v.x, v.y, v.z) for v in _hb_face.vertices]
-        points.extend(p for edge in _edges(_hb_face) for p in edge)
-        # -- The touching test flattens a face onto its plane, so allow for vertices which are not on it.
-        plane = _hb_face.geometry.plane
-        margin = _tolerance + _ROUNDING_MARGIN + max(plane.distance_to_point(v) for v in _hb_face.vertices)
-        return tuple((c_min - margin, c_max + margin) for c_min, c_max in _bounds(points))  # type: ignore
 
     def _cells(self, _number, _grid_number):
         # type: (int, int) -> List[Tuple[int, int, int]]
