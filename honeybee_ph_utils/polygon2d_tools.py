@@ -9,16 +9,18 @@ from collections import defaultdict
 from copy import copy
 
 try:
-    from typing import Dict, List, Optional, Set, Tuple
+    from typing import Callable, Dict, List, Tuple
 except ImportError:
     pass  # Python 2.7
 
 try:
     from ladybug_geometry import boolean
+    from ladybug_geometry.geometry2d.line import LineSegment2D
     from ladybug_geometry.geometry2d.pointvector import Point2D, Vector2D
     from ladybug_geometry.geometry2d.polygon import Polygon2D
     from ladybug_geometry.geometry3d.face import Face3D
     from ladybug_geometry.geometry3d.plane import Plane
+    from ladybug_geometry.intersection2d import closest_point2d_on_line2d
 except ImportError as e:
     raise ImportError("Failed to import ladybug_geometry: " + str(e))
 
@@ -38,6 +40,9 @@ _MAX_POLYGONS_FOR_LADYBUG = 100
 
 # -- In a larger group, a part with no more polygons than this is joined one by one.
 _MAX_POLYGONS_PER_UNION = 16
+
+# -- For an outline with no more vertices than this, it is quicker to look at all of them.
+_MAX_VERTICES_IN_ONE_SLICE = 8
 
 
 def counterclockwise_angle_between_2_Planes(_plane1, _plane2, _tolerance):
@@ -181,101 +186,283 @@ class _VertexLabels(object):
         return _x, _y
 
 
+class _Vertex(object):
+    """A vertex of an _Outline, and the edge from it to the next vertex."""
+
+    __slots__ = ("x", "y", "label", "next", "position")
+
+    def __init__(self, _x, _y, _labels):
+        # type: (float, float, _VertexLabels) -> None
+        self.x = _x
+        self.y = _y
+        self.label = _labels.get(_x, _y)
+        self.next = self  # type: _Vertex
+        self.position = 0
+
+    def distance_to(self, _x, _y):
+        # type: (float, float) -> float
+        """Return the distance from the vertex to a point."""
+        return math.sqrt((self.x - _x) ** 2 + (self.y - _y) ** 2)
+
+    def edge_is_within(self, _distance, _x, _y):
+        # type: (float, float, float) -> bool
+        """Return True if the edge comes within the distance of a point. Only exact to about a rounding error."""
+        dx, dy = self.next.x - self.x, self.next.y - self.y
+        length_squared = dx * dx + dy * dy
+        along = ((_x - self.x) * dx + (_y - self.y) * dy) / length_squared if length_squared else 0.0
+        along = max(0.0, min(1.0, along))
+        return (self.x + along * dx - _x) ** 2 + (self.y + along * dy - _y) ** 2 <= _distance**2
+
+    def closest_on_edge(self, _x, _y):
+        # type: (float, float) -> Tuple[Point2D, float]
+        """Return the closest point on the edge to a point, and its distance, both exactly as Ladybug finds them."""
+        point = Point2D(_x, _y)
+        edge = LineSegment2D.from_end_points(Point2D(self.x, self.y), Point2D(self.next.x, self.next.y))
+        closest = closest_point2d_on_line2d(point, edge)
+        return closest, closest.distance_to_point(point)
+
+
 class _Outline(object):
-    """A Polygon2D, and what is needed to find quickly whether another one can change it."""
+    """The outline of a Polygon2D, which finds the vertices and edges near a point without looking at all of them.
+
+    The outline is cut into slices across its longer direction, and each slice has a list of the edges in it. An
+    edge is known by its first vertex, so a slice also has all the vertices in it.
+    """
 
     def __init__(self, _polygon2D, _labels, _tolerance):
         # type: (Polygon2D, _VertexLabels, float) -> None
-        self.polygon = _polygon2D
+        self.labels = _labels
         self.tolerance = _tolerance
         # -- Ladybug compares the x and y of two vertices, so they can be a little further apart than the tolerance
         self.reach = _tolerance * 1.5 + _ROUNDING_MARGIN
-        self.points = [(v.x, v.y) for v in _polygon2D.vertices]
-        self.labels = [_labels.get(x, y) for x, y in self.points]
-        self.point_by_label = dict(zip(self.labels, self.points))
-        self.unique_labels = set(self.labels)
-        xs, ys = [p[0] for p in self.points], [p[1] for p in self.points]
+        vertices = [_Vertex(v.x, v.y, _labels) for v in _polygon2D.vertices]
+        for i, vertex in enumerate(vertices):
+            vertices[i - 1].next = vertex
+        self.first = vertices[0]
+        self.update_slices()
+
+    @property
+    def vertices(self):
+        # type: () -> List[_Vertex]
+        """All the vertices, in order."""
+        vertices = [self.first]
+        while vertices[-1].next is not self.first:
+            vertices.append(vertices[-1].next)
+        return vertices
+
+    # -------------------------------------------------------------------------
+    # -- Finding the vertices and edges near a point
+
+    def update_slices(self):
+        # type: () -> None
+        """Sort the edges into new slices. Needed once an edge is moved, or once many vertices are added."""
+        vertices = self.vertices
+        self.count = self.sliced_count = len(vertices)
+        xs, ys = [v.x for v in vertices], [v.y for v in vertices]
         self.bounds = (min(xs), min(ys), max(xs), max(ys))
-        self._edges = None  # type: Optional[List[Tuple[float, float, float, float, float]]]
-        self._clear_labels = None  # type: Optional[Set[Tuple[float, float]]]
-
-    @property
-    def edges(self):
-        # type: () -> List[Tuple[float, float, float, float, float]]
-        """The start (x, y), the direction (x, y) and the squared length of each edge."""
-        if self._edges is None:
-            self._edges = []
-            for (x1, y1), (x2, y2) in zip(self.points, self.points[1:] + self.points[:1]):
-                self._edges.append((x1, y1, x2 - x1, y2 - y1, (x2 - x1) ** 2 + (y2 - y1) ** 2))
-        return self._edges
-
-    @property
-    def clear_labels(self):
-        # type: () -> Set[Tuple[float, float]]
-        """The labels of the vertices with no other part of the outline near them, except their own two edges.
-
-        A vertex of another polygon at the same place can only be snapped to this vertex, and adds no vertex.
-        """
-        if self._clear_labels is None:
-            self._clear_labels = set()
-            count = len(self.points)
-            limit = (self.tolerance + self.reach) ** 2
-            for i, (x, y) in enumerate(self.points):
-                others = [k for k in range(count) if k != i and k != (i - 1) % count]
-                neighbors = (self.points[i - 1], self.points[(i + 1) % count])
-                if all((x - n[0]) ** 2 + (y - n[1]) ** 2 > limit for n in neighbors) and not any(
-                    _squared_distance(x, y, self.edges[k]) <= limit for k in others
-                ):
-                    self._clear_labels.add(self.labels[i])
-        return self._clear_labels
-
-    def is_near_any(self, _points):
-        # type: (List[Tuple[float, float]]) -> bool
-        """Return True if any of the points is within reach of an edge."""
-        if not _points:
-            return False
         x_min, y_min, x_max, y_max = self.bounds
-        reach, limit = self.reach, self.reach**2
-        for x, y in _points:
-            if x < x_min - reach or x > x_max + reach or y < y_min - reach or y > y_max + reach:
+        self.axis = 0 if x_max - x_min >= y_max - y_min else 1
+        # -- One slice is quicker for a simple outline
+        number = 1 if self.count <= _MAX_VERTICES_IN_ONE_SLICE else int(4 * math.sqrt(self.count))
+        self.slices = [[] for _ in range(number)]  # type: List[List[_Vertex]]
+        self.slice_width = max(x_max - x_min, y_max - y_min) / number or 1.0
+        self.slices_start = self.bounds[self.axis]  # -- The bounds can change later
+        for i, vertex in enumerate(vertices):
+            vertex.position = i
+            self.add_to_slices(vertex)
+        # -- The vertices with no other part of the outline near them, except their own two edges. A vertex of
+        # -- another polygon at the same place can only be snapped to this vertex, and adds no vertex.
+        self.clear = dict((v.label, v) for v in vertices if self.is_clear(v))  # type: Dict[Tuple, _Vertex]
+
+    def slice_range(self, _start, _end):
+        # type: (float, float) -> range
+        """Return the numbers of the slices from one distance along the outline to another."""
+        low, last = self.slices_start, len(self.slices) - 1
+        first_slice = int((_start - low) / self.slice_width)
+        last_slice = int((_end - low) / self.slice_width)
+        return range(max(0, min(first_slice, last)), max(0, min(last_slice, last)) + 1)
+
+    def edge_slices(self, _vertex):
+        # type: (_Vertex) -> range
+        """Return the numbers of the slices with the edge which starts at a vertex."""
+        a, b = (_vertex.x, _vertex.next.x) if self.axis == 0 else (_vertex.y, _vertex.next.y)
+        return self.slice_range(min(a, b), max(a, b))
+
+    def add_to_slices(self, _vertex):
+        # type: (_Vertex) -> None
+        for i in self.edge_slices(_vertex):
+            self.slices[i].append(_vertex)
+
+    def between(self, _bounds, _distance):
+        # type: (Tuple[float, float, float, float], float) -> List[_Vertex]
+        """Return each vertex whose edge might come within the distance of the bounds. Do not change the list."""
+        if len(self.slices) == 1:
+            return self.slices[0]
+        numbers = self.slice_range(_bounds[self.axis] - _distance, _bounds[self.axis + 2] + _distance)
+        if len(numbers) == 1:
+            return self.slices[numbers[0]]
+        found = {}  # type: Dict[_Vertex, None]
+        for i in numbers:
+            found.update(dict.fromkeys(self.slices[i]))
+        return list(found)
+
+    def near(self, _x, _y, _distance):
+        # type: (float, float, float) -> List[_Vertex]
+        """Return each vertex whose edge might come within the distance of a point. Do not change the list."""
+        return self.between((_x, _y, _x, _y), _distance)
+
+    def is_clear(self, _vertex):
+        # type: (_Vertex) -> bool
+        """Return True if no other part of the outline is near a vertex, except its own two edges."""
+        distance = self.tolerance + self.reach
+        x, y = _vertex.x, _vertex.y
+        for other in self.near(x, y, distance):
+            if other is _vertex:
+                if other.next.distance_to(x, y) <= distance:
+                    return False
+            elif other.next is _vertex:
+                if other.distance_to(x, y) <= distance:
+                    return False
+            elif other.edge_is_within(distance, x, y):
+                return False
+        return True
+
+    # -------------------------------------------------------------------------
+    # -- Adding vertices where another outline touches an edge
+
+    def vertices_near(self, _other):
+        # type: (_Outline) -> List[_Vertex]
+        """Return the vertices near the bounds of another outline, without those it already has."""
+        x_min, y_min, x_max, y_max = _other.bounds
+        reach, clear = self.reach, _other.clear
+        x_min, y_min, x_max, y_max = x_min - reach, y_min - reach, x_max + reach, y_max + reach
+        return [
+            v
+            for v in self.between(_other.bounds, reach)
+            if v.label not in clear and x_min <= v.x <= x_max and y_min <= v.y <= y_max
+        ]
+
+    def find_new_vertices(self, _vertices):
+        # type: (List[_Vertex]) -> Dict[_Vertex, List[Point2D]]
+        """Return the points which vertices of another outline add to each edge."""
+        new = {}  # type: Dict[_Vertex, List[Point2D]]
+        for v in _vertices:
+            near = self.near(v.x, v.y, self.reach)
+            edges = [e for e in near if e.edge_is_within(self.reach, v.x, v.y)]
+            # -- Ladybug adds no vertex within the tolerance of one which is there already
+            limit = self.tolerance * 0.999
+            if not edges or any(e.distance_to(v.x, v.y) <= limit and e.label in self.clear for e in near):
                 continue
-            if any(_squared_distance(x, y, edge) <= limit for edge in self.edges):
-                return True
-        return False
+            for edge in edges:
+                point, distance = edge.closest_on_edge(v.x, v.y)
+                if distance <= self.tolerance and all(
+                    other.distance_to(point.x, point.y) > self.tolerance
+                    for other in self.near(point.x, point.y, self.reach)
+                ):
+                    new.setdefault(edge, []).append(point)
+        return new
 
-    def can_get_vertex_from(self, _other):
-        # type: (_Outline) -> bool
-        """Return True if a vertex of the other outline might be added to an edge of this one."""
-        points = [_other.point_by_label[k] for k in _other.unique_labels - self.clear_labels]
-        if not self.is_near_any(points):
+    def add_vertices(self, _new_vertices):
+        # type: (Dict[_Vertex, List[Point2D]]) -> None
+        """Add the points found by find_new_vertices(), in order along each edge."""
+        for edge, points in _new_vertices.items():
+            points.sort(key=lambda p: edge.distance_to(p.x, p.y))
+
+            old_slices, end, last = set(self.edge_slices(edge)), edge.next, edge
+            added = []
+            for point in points:
+                vertex = _Vertex(point.x, point.y, self.labels)
+                last.next, vertex.next, last = vertex, end, vertex
+                added.append(vertex)
+            for i in old_slices.difference(self.edge_slices(edge)):
+                self.slices[i].remove(edge)
+            for vertex in added:
+                x_min, y_min, x_max, y_max = self.bounds
+                x, y = vertex.x, vertex.y
+                self.bounds = (min(x_min, x), min(y_min, y), max(x_max, x), max(y_max, y))
+                self.add_to_slices(vertex)
+            self.count += len(added)
+            for vertex in added:
+                self.update_clear(vertex)
+        if self.count > 2 * self.sliced_count:
+            self.update_slices()
+
+    def update_clear(self, _vertex):
+        # type: (_Vertex) -> None
+        """Test the vertices near a new one again."""
+        distance = self.tolerance + self.reach
+        for v in self.near(_vertex.x, _vertex.y, distance):
+            if v is _vertex or v.distance_to(_vertex.x, _vertex.y) <= distance * 1.01:
+                if self.is_clear(v):
+                    self.clear[v.label] = v
+                elif self.clear.get(v.label) is v:
+                    del self.clear[v.label]
+
+    # -------------------------------------------------------------------------
+    # -- Moving vertices onto another outline
+
+    def snap_to(self, _other):
+        # type: (_Outline) -> None
+        """Move the same vertices to the same place as _other.polygon.snap_to_polygon(self.polygon)."""
+        x_min, y_min, x_max, y_max = _other.bounds
+        reach, clear = self.reach, _other.clear
+        x_min, y_min, x_max, y_max = x_min - reach, y_min - reach, x_max + reach, y_max + reach
+        moves = []  # type: List[Tuple[_Vertex, float, float]]
+        for v in self.between(_other.bounds, reach):
+            target = clear.get(v.label)
+            if target is not None:
+                if target.x != v.x or target.y != v.y:
+                    moves.append((v, target.x, target.y))
+            elif x_min <= v.x <= x_max and y_min <= v.y <= y_max:
+                point = _other.snapped_point(v.x, v.y)
+                if point is not None:
+                    moves.append((v, point.x, point.y))
+        for v, x, y in moves:
+            self.move_vertex(v, x, y)
+
+    def snapped_point(self, _x, _y):
+        # type: (float, float) -> Point2D | None
+        """Return the point of this outline to which Ladybug snaps a point, or None. A vertex goes before an edge."""
+        near = self.near(_x, _y, self.reach)
+        tolerance = self.tolerance
+        vertices = [v for v in near if abs(_x - v.x) <= tolerance and abs(_y - v.y) <= tolerance]
+        if vertices:
+            first = min(vertices, key=lambda v: v.position)
+            return Point2D(first.x, first.y)
+        edges = [e for e in near if e.edge_is_within(self.reach, _x, _y)]
+        for edge in sorted(edges, key=lambda e: e.position):
+            point, distance = edge.closest_on_edge(_x, _y)
+            if distance <= tolerance:
+                return point
+        return None
+
+    def move_vertex(self, _vertex, _x, _y):
+        # type: (_Vertex, float, float) -> None
+        """Move a vertex. The edges need update_slices() before they are used again, but the vertices do not."""
+        old_x, old_y = _vertex.x, _vertex.y
+        _vertex.x, _vertex.y, _vertex.label = _x, _y, self.labels.get(_x, _y)
+        x_min, y_min, x_max, y_max = self.bounds
+        if old_x in (x_min, x_max) or old_y in (y_min, y_max):
+            vertices = self.vertices
+            xs, ys = [v.x for v in vertices], [v.y for v in vertices]
+            self.bounds = (min(xs), min(ys), max(xs), max(ys))
+        else:
+            self.bounds = (min(x_min, _x), min(y_min, _y), max(x_max, _x), max(y_max, _y))
+        distance = _x if self.axis == 0 else _y
+        for i in self.slice_range(distance, distance):
+            if _vertex not in self.slices[i]:
+                self.slices[i].append(_vertex)
+
+
+def _bounds_overlap(_bounds_1, _bounds_2, _tolerance):
+    # type: (Tuple[float, float, float, float], Tuple[float, float, float, float], float) -> bool
+    """Return the same as Polygon2D.overlapping_bounding_rect(), to the last digit."""
+    for i in (0, 1):
+        width_1, width_2 = _bounds_1[i + 2] - _bounds_1[i], _bounds_2[i + 2] - _bounds_2[i]
+        center_1, center_2 = (_bounds_1[i] + _bounds_1[i + 2]) / 2, (_bounds_2[i] + _bounds_2[i + 2]) / 2
+        if abs(center_1 - center_2) - (0.5 * width_1) - (0.5 * width_2) > _tolerance:
             return False
-        # -- Ladybug adds no vertex within the tolerance of one which is there already
-        limit = (self.tolerance * 0.999) ** 2
-        clear_points = [self.point_by_label[k] for k in self.clear_labels]
-        return self.is_near_any(
-            [(x, y) for x, y in points if not any((x - a) ** 2 + (y - b) ** 2 <= limit for a, b in clear_points)]
-        )
-
-    def snapped_to(self, _other):
-        # type: (_Outline) -> Polygon2D
-        """Return the same as _other.polygon.snap_to_polygon(self.polygon)."""
-        if _other.is_near_any([self.point_by_label[k] for k in self.unique_labels - _other.clear_labels]):
-            return _other.polygon.snap_to_polygon(self.polygon, self.tolerance)
-        shared = self.unique_labels & _other.clear_labels
-        # -- Look at every vertex: two of them can have the same label
-        if all(p == _other.point_by_label[k] for k, p in zip(self.labels, self.points) if k in shared):
-            return self.polygon
-        points = [_other.point_by_label[k] if k in shared else p for k, p in zip(self.labels, self.points)]
-        return Polygon2D([Point2D(x, y) for x, y in points])
-
-
-def _squared_distance(_x, _y, _edge):
-    # type: (float, float, Tuple[float, float, float, float, float]) -> float
-    """Return the squared distance from a point to an edge of an _Outline."""
-    x1, y1, dx, dy, length_squared = _edge
-    along = ((_x - x1) * dx + (_y - y1) * dy) / length_squared if length_squared else 0.0
-    along = max(0.0, min(1.0, along))
-    return (x1 + along * dx - _x) ** 2 + (y1 + along * dy - _y) ** 2
+    return True
 
 
 def _later_neighbors(_outlines, _index):
@@ -314,23 +501,24 @@ def _preprocess_polygons(_polygon2Ds, _tolerance):
     outlines = [_Outline(p, labels, _tolerance) for p in polygons]
 
     # -- The order matters in both loops: each change to a polygon is seen by the pairs which follow.
-    for i in range(len(outlines)):
+    for i, a in enumerate(outlines):
         for j in _later_neighbors(outlines, i):
-            a, b = outlines[i], outlines[j]
-            if a.can_get_vertex_from(b) or b.can_get_vertex_from(a):
-                polygon_a, polygon_b = Polygon2D.intersect_segments(a.polygon, b.polygon, _tolerance)
-                outlines[i] = _Outline(polygon_a, labels, _tolerance)
-                outlines[j] = _Outline(polygon_b, labels, _tolerance)
-    for i in range(len(outlines)):
+            b = outlines[j]
+            vertices_a, vertices_b = a.vertices_near(b), b.vertices_near(a)
+            if vertices_a or vertices_b:
+                new_a, new_b = a.find_new_vertices(vertices_b), b.find_new_vertices(vertices_a)
+                if (new_a or new_b) and _bounds_overlap(a.bounds, b.bounds, _tolerance):
+                    a.add_vertices(new_a)
+                    b.add_vertices(new_b)
+    for i, a in enumerate(outlines):
+        a.update_slices()
         for j in _later_neighbors(outlines, i):
-            polygon = outlines[j].snapped_to(outlines[i])
-            if polygon is not outlines[j].polygon:
-                outlines[j] = _Outline(polygon, labels, _tolerance)
+            outlines[j].snap_to(a)
 
     digits, base = rounding_tolerance(_tolerance / 100.0)
     return [
         boolean.BooleanPolygon(
-            [[(base * round(x / base, digits), base * round(y / base, digits)) for x, y in o.points]]
+            [[(base * round(v.x / base, digits), base * round(v.y / base, digits)) for v in o.vertices]]
         )
         for o in outlines
     ]
@@ -360,13 +548,71 @@ def _are_closed(_segments, _tolerance):
     return True
 
 
+class _EventList(getattr(boolean, "_LinkedList", object)):  # -- It is private, and this module must load without it
+    """Ladybug's sorted list of the ends of segments, which finds the place of a new one sooner.
+
+    Ladybug looks for each place from the start of the list. While the segments are loaded, this list looks from
+    the last one added, since the next one is often close to it. The order of the list is the same.
+    """
+
+    def __init__(self, _tolerance):
+        # type: (float) -> None
+        boolean._LinkedList.__init__(self)
+        self.root = self._LinkedList__root  # type: ignore
+        self.last_added = self.root
+        self.is_loading = True
+        # -- Ladybug sorts by x, and by y if the x of two points differs by less than the tolerance
+        self.margin = _tolerance * 100.0
+
+    def getHead(self):
+        # type: () -> boolean._Node
+        self.is_loading = False  # -- The first ones are removed from now on, and new ones belong near the start
+        return self.root.next
+
+    def insertBefore(self, _node, _check):
+        # type: (boolean._Node, Callable[[boolean._Node], bool]) -> None
+        previous = self.root
+        if self.is_loading:
+            x, y = _node.pt.x, _node.pt.y
+            previous = self.last_added
+            while previous is not self.root and not (
+                previous.pt.x < x - self.margin or (previous.pt.x == x and previous.pt.y < y - self.margin)
+            ):
+                previous = previous.previous
+        following = previous.next
+        while following is not None and not _check(following):
+            previous, following = following, following.next
+        previous.next, _node.previous, _node.next = _node, previous, following
+        if following is not None:
+            following.previous = _node
+        self.last_added = _node
+
+
+def _get_segments(_bool_polygon, _tolerance):
+    # type: (boolean.BooleanPolygon, float) -> boolean._PolySegments
+    """Return the same as boolean._segments()."""
+    intersecter = boolean._RegionIntersecter(_tolerance)
+    intersecter._Intersecter__eventRoot = _EventList(_tolerance)
+    for region in _bool_polygon.regions:
+        intersecter.addRegion(region)
+    return boolean._PolySegments(intersecter.calculate(False), False)
+
+
+def _join(_segments_1, _segments_2, _tolerance):
+    # type: (boolean._PolySegments, boolean._PolySegments, float) -> boolean._PolySegments
+    """Return the segments around the union of two sets of segments, as boolean._combine() finds them."""
+    intersecter = boolean._SegmentIntersecter(_tolerance)
+    intersecter._Intersecter__eventRoot = _EventList(_tolerance)
+    segments = intersecter.calculate(_segments_1.segments, False, _segments_2.segments, False)
+    return boolean._select_union(boolean._CombinedPolySegments(segments, False, False))
+
+
 def _union_one_by_one(_bool_polygons, _tolerance):
     # type: (List[boolean.BooleanPolygon], float) -> boolean._PolySegments
     """Return the segments around the union of the polygons, found as boolean.union_all() does."""
-    union = boolean._segments(_bool_polygons[0], _tolerance)
+    union = _get_segments(_bool_polygons[0], _tolerance)
     for polygon in _bool_polygons[1:]:
-        segments = boolean._segments(polygon, _tolerance)
-        union = boolean._select_union(boolean._combine(union, segments, _tolerance))
+        union = _join(union, _get_segments(polygon, _tolerance), _tolerance)
     return union
 
 
@@ -390,12 +636,7 @@ def _union_halves(_bool_polygons, _tolerance):
         _union_segments([_bool_polygons[i] for i in sorted(half)], _tolerance)
         for half in (order[:middle], order[middle:])
     ]
-
-    # -- Ladybug looks for the place of each new segment from the start of a sorted list. Adding the last ones
-    # -- first keeps that search short.
-    for half in (low, high):
-        half.segments.sort(key=lambda s: (s.start.x, s.start.y), reverse=True)
-    return boolean._select_union(boolean._combine(high, low, _tolerance))
+    return _join(low, high, _tolerance)
 
 
 def _union_segments(_bool_polygons, _tolerance):
