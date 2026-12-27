@@ -1,7 +1,7 @@
 # Faster Grasshopper work and smaller HBJSON on large models
 
 - **DATE:** 2026-12-24, measured against 2.0.3
-- **STATUS:** A done: the advice is on the [Quick Start page](https://passivehousetools.com/honeybee-ph/quick-start/) ([PR](https://github.com/PH-Tools/PH-Tools.github.io/pull/1)), and the example definition does not connect `indent_`. B, C and the benchmark work done (#245). D done (#246). Results in section 4. E to G not started. Decisions are in section 5.
+- **STATUS:** A done: the advice is on the [Quick Start page](https://passivehousetools.com/honeybee-ph/quick-start/) ([PR](https://github.com/PH-Tools/PH-Tools.github.io/pull/1)), and the example definition does not connect `indent_`. B, C and the benchmark work done (#245). D done (#246). E done (#247). Results in section 4. F and G not started. Decisions are in section 5.
 - **AUTHOR:** Claude, for Ed May
 - **ISSUE:** see the table below
 
@@ -118,8 +118,8 @@ As built (#246), three details differ from the prototype:
 ### E. Leave off blank Shade and Face properties
 
 This changes what 2.x writes, which Ed approved; `format_version` stays at 2. Each Shade writes a `ph` and a `ph_hvac` dict that hold only a type and `id_num: 0`. The 2.0.3 reader loads
-a Model without them on Shades and Faces, and writes the same file back (checked on the whole multifamily model). Before release, repeat that with
-2.0.0 and the current PHX, PH-Navigator and schema. **Do not** do this for Apertures: the released reader fails
+a Model without them on Shades and Faces, and writes the same file back (checked on the whole multifamily model). 2.0.0 and the current PHX, PH-Navigator and
+schema read it too (section 4). **Do not** do this for Apertures: the released reader fails
 when their `ph` dict is missing.
 
 Honeybee-REVIVE writes the same kind of blank dict, about 6% of the shade-heavy file. That is a change in
@@ -157,7 +157,7 @@ be extrusions.
 2. **PR 1: B and C.** Tests: a copy edited afterwards leaves the original unchanged; HB Rooms moved together
    share one collection; a second move with a different vector is not served from the cache; Thermal Bridge
    transforms on the benchmark fall from rooms × runs to runs.
-3. **E.** Tests: old files with the blank dicts still load; a non-zero `id_num` is still written.
+3. **E**: done in #247, by [PR #253](https://github.com/PH-Tools/honeybee_ph/pull/253).
 4. **D**: done in #246, ahead of E.
 5. **F**: PHX #414 and ph-navigator #142, then the canvas advice in honeybee_grasshopper_ph #149.
 
@@ -198,6 +198,12 @@ move now builds the faces, so loading and then moving costs about the same as be
 The new version wrote the same values as the old one for 420 synthetic volumes (missing planes, clockwise
 boundaries, holes, meshes, survey coordinates and invalid faces included) when saved, copied, read and
 transformed, in both Pythons.
+
+**Results of E (#247).** Four test models were each saved with and without the blank dicts. Honeybee-PH 2.0.0
+and 2.0.6 load both files as the same Model. PHX writes the same WUFI XML and METr JSON content from both,
+PH-Navigator extracts the same viewer data, and both pass `honeybee-ph-schema`. The work also fixed the loader:
+the `id_num` of a Shade or Face was written but never read back. Apertures outside an HB Room still lose their
+`ph` values on load ([#255](https://github.com/PH-Tools/honeybee_ph/issues/255)).
 
 **Timing in IronPython without Rhino.** Build a small .NET console program that references `IronPython.dll`,
 `IronPython.Modules.dll`, `Microsoft.Scripting.dll` and `Microsoft.Dynamic.dll` from the Rhino 8 app bundle. Add
