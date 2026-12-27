@@ -1,4 +1,11 @@
+import copy
+
 import pytest
+from honeybee.aperture import Aperture
+from honeybee.face import Face
+from honeybee.model import Model
+from honeybee.room import Room
+from ladybug_geometry.geometry3d import Face3D, Point3D
 
 from honeybee_energy_ph.construction.window import PhApertureInstallType
 from honeybee_ph.properties import aperture
@@ -176,3 +183,105 @@ def test_hb_aperture_duplicate_carries_install_types():
 
 
 # TODO: Test with spaces, scale, ...
+
+
+# -----------------------------------------------------------------------------
+# -- Loading an HB Model
+
+
+def _model_with_apertures_in_and_out_of_a_room():
+    def _geometry(z):
+        return Face3D([Point3D(0, 0, z), Point3D(5, 0, z), Point3D(5, 5, z), Point3D(0, 5, z)])
+
+    room = Room.from_box("Test_Room", 5, 5, 3)
+    room.faces[1].apertures_by_ratio(0.3)
+    orphaned_face = Face("Orphaned_Face", _geometry(6))
+    orphaned_face.apertures_by_ratio(0.3)
+    orphaned_aperture = Aperture("Orphaned_Aperture", _geometry(9))
+    return Model("Test_Model", [room], orphaned_faces=[orphaned_face], orphaned_apertures=[orphaned_aperture])
+
+
+def _aperture_dicts(model_dict):
+    """The dict of each Aperture: in the HB Room, in the orphaned Face, and orphaned."""
+    return [
+        model_dict["rooms"][0]["faces"][1]["apertures"][0],
+        model_dict["orphaned_faces"][0]["apertures"][0],
+        model_dict["orphaned_apertures"][0],
+    ]
+
+
+def test_model_round_trip_keeps_the_ph_values_of_every_aperture():
+    model = _model_with_apertures_in_and_out_of_a_room()
+    assert len(model.apertures) == 3
+    for i, ap in enumerate(model.apertures, start=1):
+        ap.properties.ph.id_num = i
+        ap.properties.ph.winter_shading_factor = i / 10
+        ap.properties.ph.install_types.top = _install_type("Install_{}".format(i), i / 100)
+
+    d1 = model.to_dict()
+    model2 = Model.from_dict(d1)
+
+    for ap, ap2 in zip(model.apertures, model2.apertures):
+        assert ap2.identifier == ap.identifier
+        assert ap2.properties.ph.to_dict() == ap.properties.ph.to_dict()
+
+
+@pytest.mark.parametrize("ph_dict", [None, {}, {"type": "AperturePhPropertiesAbridged"}])
+def test_model_loads_apertures_with_a_missing_or_incomplete_ph_dict(ph_dict):
+    d1 = _model_with_apertures_in_and_out_of_a_room().to_dict()
+    for ap_dict in _aperture_dicts(d1):
+        del ap_dict["properties"]["ph"]
+        if ph_dict is not None:
+            ap_dict["properties"]["ph"] = ph_dict
+
+    model = Model.from_dict(d1)
+
+    default = aperture.AperturePhProperties(_host=None).to_dict()
+    assert [ap.properties.ph.to_dict() for ap in model.apertures] == [default] * 3
+
+
+_SHADING_KEYS = ["d_hori", "h_hori", "d_reveal", "o_reveal", "d_over", "o_over"]
+_INSTALL_TYPE_DEFAULTS = {
+    "id_num": 0,
+    "identifier": "_unnamed_install_type_",
+    "display_name": "Mid-wall",  # -- The identifier, when there is no display_name
+    "user_data": {},
+    "psi_install": 0.0,
+    "source": "",
+}
+
+
+@pytest.mark.parametrize(
+    "group, key, default",
+    [("shading_dims", k, None) for k in _SHADING_KEYS]
+    + [("install_types", k, v) for k, v in sorted(_INSTALL_TYPE_DEFAULTS.items())],
+)
+def test_model_loads_apertures_with_an_incomplete_nested_ph_dict(group, key, default):
+    model = _model_with_apertures_in_and_out_of_a_room()
+    for ap in model.apertures:
+        ap.properties.ph.shading_dimensions = aperture.ShadingDimensions()
+        for i, k in enumerate(_SHADING_KEYS, start=1):
+            setattr(ap.properties.ph.shading_dimensions, k, i / 10)
+        install_type = _install_type("Mid-wall", 0.05)
+        install_type.id_num = 7
+        install_type.display_name = "Mid-wall (display)"
+        install_type.source = "Test"
+        install_type.user_data = {"note": "Test"}
+        ap.properties.ph.install_types.top = install_type
+
+    def _nested(ph_dict):
+        return ph_dict["shading_dims"] if group == "shading_dims" else ph_dict["install_types"]["top"]
+
+    expected = [copy.deepcopy(ap.properties.ph.to_dict()["ph"]) for ap in model.apertures]
+    for ph_dict in expected:
+        _nested(ph_dict)[key] = default
+
+    d1 = model.to_dict()
+    for ap_dict in _aperture_dicts(d1):
+        del _nested(ap_dict["properties"]["ph"])[key]
+
+    apertures = Model.from_dict(d1).apertures
+
+    # -- Only the missing value takes its default, and the Aperture can still be duplicated.
+    assert [ap.properties.ph.to_dict()["ph"] for ap in apertures] == expected
+    assert [ap.duplicate().properties.ph.to_dict()["ph"] for ap in apertures] == expected

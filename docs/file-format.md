@@ -18,7 +18,8 @@ still `model.properties.ph.bldg_segments`.
 
 Inside an HB Model, a Shade or Face whose `ph` and `ph_hvac` properties hold only default
 values writes neither dict, so both keys can be absent from its `properties`. A non-zero
-`id_num` is still written, in `ph`. Every Aperture still needs its `ph` dict.
+`id_num` is still written, in `ph`. An Aperture always writes its `ph` dict,
+because versions up to 2.0.7 cannot load an HB Room's Aperture without it.
 
 ## "Saved by a newer version of Honeybee-PH"
 

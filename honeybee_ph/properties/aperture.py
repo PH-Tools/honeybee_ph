@@ -140,12 +140,13 @@ class ShadingDimensions(object):
         # type: (Dict) -> ShadingDimensions
         new_obj = cls()
 
-        new_obj.d_hori = _input_dict["d_hori"]
-        new_obj.h_hori = _input_dict["h_hori"]
-        new_obj.d_reveal = _input_dict["d_reveal"]
-        new_obj.o_reveal = _input_dict["o_reveal"]
-        new_obj.d_over = _input_dict["d_over"]
-        new_obj.o_over = _input_dict["o_over"]
+        # -- Use get: an Aperture outside an HB Room was not read before 2.0.8, so its dict may be incomplete (#255).
+        new_obj.d_hori = _input_dict.get("d_hori", None)
+        new_obj.h_hori = _input_dict.get("h_hori", None)
+        new_obj.d_reveal = _input_dict.get("d_reveal", None)
+        new_obj.o_reveal = _input_dict.get("o_reveal", None)
+        new_obj.d_over = _input_dict.get("d_over", None)
+        new_obj.o_over = _input_dict.get("o_over", None)
 
         return new_obj
 
@@ -243,13 +244,14 @@ class AperturePhProperties(object):
 
         Arguments:
         ----------
-            * _aperture_prop_dict (dict): An AperturePhPropertiesAbridged dictionary loaded from
-                the Aperture object itself. Unabridged.
+            * _aperture_prop_dict (dict): The Aperture's 'ph' dictionary from an HB Model.
         """
 
-        self.winter_shading_factor = _aperture_prop_dict["winter_shading_factor"]
-        self.summer_shading_factor = _aperture_prop_dict["summer_shading_factor"]
-        self.variant_type = _aperture_prop_dict["variant_type"]
+        self.id_num = _aperture_prop_dict.get("id_num", 0)
+        # -- Use get: an Aperture outside an HB Room was not read before 2.0.8, so its dict may be incomplete (#255).
+        self.winter_shading_factor = _aperture_prop_dict.get("winter_shading_factor", 0.75)
+        self.summer_shading_factor = _aperture_prop_dict.get("summer_shading_factor", 0.75)
+        self.variant_type = _aperture_prop_dict.get("variant_type", "_unnamed_type_")
 
         # Use get to ensure backwards compatibility for now
         self.install_depth = _aperture_prop_dict.get("install_depth", 0.1016)  # default = 4in.

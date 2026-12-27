@@ -396,19 +396,13 @@ class ModelPhProperties(object):
             room.properties.ph.thermal_bridges = collection
             room.properties.ph.ph_foundations = foundations  # -- Read-only, shared by the HB Rooms linking to it
 
-        apertures = []
-        faces = []
-        for hb_room in self.host.rooms:
-            for face in hb_room.faces:
-                faces.append(face)
-                for aperture in face.apertures:
-                    apertures.append(aperture)
-        faces.extend(self.host.orphaned_faces)  # -- After the HB Room Faces, the same order as 'face_ph_dicts'
-
-        for face, face_dict in zip(faces, face_ph_dicts):
+        # -- The Model lists its Faces, Apertures, Doors and Shades in the same order as their dicts.
+        for face, face_dict in zip(self.host.faces, face_ph_dicts):
             face.properties.ph.apply_properties_from_dict(face_dict)
 
-        for aperture, ap_dict in zip(apertures, ap_ph_dicts):
+        for aperture, ap_dict in zip(self.host.apertures, ap_ph_dicts):
+            if not ap_dict:
+                continue
             aperture.properties.ph.apply_properties_from_dict(ap_dict)
 
         # -- A Door in HBJSON from before Doors had .ph properties has no dict: it keeps the defaults.
