@@ -100,15 +100,19 @@ def _git(*args, cwd):
         ("workflow_dispatch", 1, "true", "true", ""),
         # -- On PyPI but without a GitHub Release: the run creates it.
         ("workflow_dispatch", 1, "true", "false", "v2.0.1"),
+        ("push", 2, "true", "false", "v2.0.1"),
+        ("push", 1, "true", "false", ""),
         ("workflow_dispatch", 1, None, "true", "stops"),  # -- PyPI is down
+        ("workflow_dispatch", 1, "true", None, "stops"),  # -- GitHub is down
+        ("push", 2, "true", None, "stops"),
     ],
 )
 def test_only_a_manual_run_or_a_re_run_finds_an_unpublished_tag(tmp_path, event, attempt, answer, release, expected):
     origin, clone, output = tmp_path / "origin", tmp_path / "clone", tmp_path / "output"
     (origin / ".github/scripts").mkdir(parents=True)
-    reply = "raise SystemExit(1)" if answer is None else f"print('{answer}')"
-    (origin / ".github/scripts/is_on_pypi.py").write_text(reply)
-    (origin / ".github/scripts/has_github_release.py").write_text(f"print('{release}')")
+    for name, value in (("is_on_pypi.py", answer), ("has_github_release.py", release)):
+        reply = "raise SystemExit(1)" if value is None else f"print('{value}')"
+        (origin / ".github/scripts" / name).write_text(reply)
     _git("init", "-q", "-b", "main", cwd=origin)
     _git("add", "-A", cwd=origin)
     _git("commit", "-q", "-m", "Bump version", cwd=origin)
