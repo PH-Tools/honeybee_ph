@@ -452,27 +452,24 @@ def merge_lbt_face_polygons(_lbt_face3Ds, _tolerance):
 
     Returns:
     --------
-        * List[Polygon2D]: Merged polygons in the first face's plane space. If the union fails, the polygon of
-            each face, in that same space. Empty if the faces cannot be merged: when they are not all in one
-            plane, or when no more than one of them is wider than the tolerance.
+        * List[Polygon2D]: Merged polygons in the first face's plane space. Empty if the faces cannot be merged:
+            when the union fails, when their normals are not equal, or when no more than one of them is wider
+            than the tolerance. The caller should then use the faces as they are.
     """
 
     reference_plane = _lbt_face3Ds[0].plane
 
-    # -------------------------------------------------------------------------
-    # -- Get all the LBT-Face3D Polygon2Ds in the same Plane-space
-    translated_polygon2Ds = []  # type: List[Polygon2D]
     try:
+        # ---------------------------------------------------------------------
+        # -- Get all the LBT-Face3D Polygon2Ds in the same Plane-space
+        translated_polygon2Ds = []  # type: List[Polygon2D]
         for polygon2D, plane in zip(get_lbt_Face3D_polygon2Ds(_lbt_face3Ds), get_lbt_Face3D_planes(_lbt_face3Ds)):
             translated_polygon2Ds.append(translate_polygon2D(polygon2D, plane, reference_plane, _tolerance))
-    except Exception as e:
-        logger.debug("Cannot merge {} faces which are not in one plane: {}".format(len(_lbt_face3Ds), e))
-        return []
 
-    # -------------------------------------------------------------------------
-    # -- Try and merge all the new Polygon2Ds together into a single one.
-    try:
+        # ---------------------------------------------------------------------
+        # -- Try and merge all the new Polygon2Ds together into a single one.
         return _boolean_union_all(translated_polygon2Ds, _tolerance)
     except Exception as e:
-        logger.debug("Union of {} polygons failed: {}".format(len(translated_polygon2Ds), e))
-        return translated_polygon2Ds
+        # -- Do not return the polygons of the faces: one inside another would look like a hole in it.
+        logger.debug("Cannot merge {} faces: {}".format(len(_lbt_face3Ds), e))
+        return []
