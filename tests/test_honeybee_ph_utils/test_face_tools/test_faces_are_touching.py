@@ -19,3 +19,11 @@ def test_are_touching_false():
 
     # Check that the faces are not touching
     assert face_tools.hb_faces_are_touching(face1, face2, 0.01) == False
+
+
+def test_are_touching_in_both_directions_if_only_one_has_a_vertex_on_the_other():
+    large = Face.from_vertices("large", [(0, 0, 0), (10, 0, 0), (10, 10, 0), (0, 10, 0)])
+    small = Face.from_vertices("small", [(9.5, 4, 0), (10.5, 4, 0), (10.5, 5, 0), (9.5, 5, 0)])
+
+    assert face_tools.hb_faces_are_touching(large, small, 0.01)
+    assert face_tools.hb_faces_are_touching(small, large, 0.01)

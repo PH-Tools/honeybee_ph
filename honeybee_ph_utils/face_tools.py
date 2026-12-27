@@ -190,16 +190,24 @@ def points_are_coincident(_pt1, _pt2, _tolerance):
     return _pt1.distance_to_point(_pt2) < _tolerance
 
 
-def hb_faces_are_touching(_face_2, _face_1, _tolerance):
+def _has_vertex_on(_hb_face, _other, _tolerance):
     # type: (face.Face, face.Face, float) -> bool
-    """Return True if the faces are 'touching' one another within the tolerance."""
-
-    for v in _face_1.vertices:
-        if _face_2.geometry.is_point_on_face(v, _tolerance):
+    """Return True if any vertex of the other HB-Face is on the first one, or at one of its vertices."""
+    for v in _other.vertices:
+        if _hb_face.geometry.is_point_on_face(v, _tolerance):
             return True
-        elif any([points_are_coincident(v, v2, _tolerance) for v2 in _face_2.vertices]):
+        elif any([points_are_coincident(v, v2, _tolerance) for v2 in _hb_face.vertices]):
             return True
     return False
+
+
+def hb_faces_are_touching(_face_2, _face_1, _tolerance):
+    # type: (face.Face, face.Face, float) -> bool
+    """Return True if the faces are 'touching' one another within the tolerance, in either order.
+
+    Faces are touching if either one has a vertex on the other.
+    """
+    return _has_vertex_on(_face_2, _face_1, _tolerance) or _has_vertex_on(_face_1, _face_2, _tolerance)
 
 
 def _vertex_bounds(_hb_face):
@@ -214,15 +222,14 @@ def _vertex_bounds(_hb_face):
 
 
 class _VertexIndex(object):
-    """Finds the few HB-Faces which might touch another, without testing them all.
+    """Finds the few HB-Faces which might have a vertex on another, without testing them all.
 
-    The vertices of the HB-Faces are stored in the cells of a 3D grid. The search may return HB-Faces which do
-    not touch, but never leaves out one which does: hb_faces_are_touching() always makes the decision.
+    The vertices of the HB-Faces are stored in the cells of a 3D grid. The search may return HB-Faces without a
+    vertex on the one given, but never leaves out one which has: _has_vertex_on() always makes the decision.
     """
 
     def __init__(self, _hb_faces, _tolerance):
         # type: (List[face.Face], float) -> None
-        self.hb_faces = _hb_faces
         self.tolerance = _tolerance
         sizes = [max(c_max - c_min for c_min, c_max in _vertex_bounds(f)) for f in _hb_faces]
         # -- About the size of one face, so that a typical search covers only a few cells
@@ -233,8 +240,8 @@ class _VertexIndex(object):
                 self.cells[tuple(int(math.floor(c / self.cell_size)) for c in (v.x, v.y, v.z))].add(i)
 
     def possible_neighbors(self, _hb_face):
-        # type: (face.Face) -> List[face.Face]
-        """Return the HB-Faces with a vertex on or near the one given, in their original order."""
+        # type: (face.Face) -> Set[int]
+        """Return the numbers of the HB-Faces with a vertex on or near the one given."""
         # -- The touching test flattens a face onto its plane, so allow for vertices which are not on it.
         plane = _hb_face.geometry.plane
         reach = self.tolerance + _ROUNDING_MARGIN + max(plane.distance_to_point(v) for v in _hb_face.vertices)
@@ -251,12 +258,15 @@ class _VertexIndex(object):
             for (x, y, z), cell_numbers in self.cells.items():
                 if x_cells[0] <= x <= x_cells[-1] and y_cells[0] <= y <= y_cells[-1] and z_cells[0] <= z <= z_cells[-1]:
                     numbers.update(cell_numbers)
-        return [self.hb_faces[i] for i in sorted(numbers)]
+        return numbers
 
 
 def find_connected_HB_Faces(_hb_faces, _tolerance):
     # type: (List[face.Face], float) -> List[List[face.Face]]
-    """Find groups of connected (touching) HB-Faces using depth-first search.
+    """Find groups of connected (touching) HB-Faces.
+
+    The groups do not depend on the order of the faces. They are returned in the order of their first face, and
+    the faces of each group are in the order they were given.
 
     Arguments:
     ----------
@@ -270,29 +280,35 @@ def find_connected_HB_Faces(_hb_faces, _tolerance):
     logger.debug("find_connected_HB_Faces(_hb_faces=[{}], _tolerance={:.4f})".format(len(_hb_faces), _tolerance))
 
     index = _VertexIndex(_hb_faces, _tolerance)
-    visited = set()  # type: Set[face.Face]
+    links = list(range(len(_hb_faces)))  # -- Each face links to an earlier face of its group, the first to itself
+
+    def first_of_group(_i):
+        # type: (int) -> int
+        while links[_i] != _i:
+            links[_i] = links[links[_i]]  # -- Shorten the way for the next search
+            _i = links[_i]
+        return _i
+
+    for i, hb_face in enumerate(_hb_faces):
+        # -- Only finds the faces with a vertex on this one. If it is the other way around, the pair is found from
+        # -- the other face. So all touching pairs are found, whatever the order of the faces.
+        first = first_of_group(i)
+        for j in index.possible_neighbors(hb_face):
+            if links[j] == first:
+                continue  # -- Already in the same group, as most are if many faces meet at one point
+            other_first = first_of_group(j)
+            if other_first != first and _has_vertex_on(hb_face, _hb_faces[j], _tolerance):
+                first, other_first = min(first, other_first), max(first, other_first)
+                links[other_first] = first
+
     components = []  # type: List[List[face.Face]]
-
-    for hb_face in _hb_faces:
-        if hb_face in visited:
-            continue
-
-        # -- Follow the touching faces as deep as they go, then step back. The path is kept in a list and not
-        # -- in recursive calls, since a long run of touching faces would reach Python's recursion limit.
-        visited.add(hb_face)
-        component = [hb_face]
-        path = [(hb_face, iter(index.possible_neighbors(hb_face)))]
-        while path:
-            node, neighbors = path[-1]
-            for neighbor in neighbors:
-                if neighbor not in visited and hb_faces_are_touching(node, neighbor, _tolerance):
-                    visited.add(neighbor)
-                    component.append(neighbor)
-                    path.append((neighbor, iter(index.possible_neighbors(neighbor))))
-                    break
-            else:
-                path.pop()
-        components.append(component)
+    component_numbers = {}  # type: Dict[int, int]
+    for i, hb_face in enumerate(_hb_faces):
+        first = first_of_group(i)
+        if first == i:
+            component_numbers[i] = len(components)
+            components.append([])
+        components[component_numbers[first]].append(hb_face)
 
     logger.debug("Returning: [{}] Groups".format(len(components)))
     return components
