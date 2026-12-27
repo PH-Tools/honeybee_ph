@@ -205,6 +205,22 @@ def test_clean_up_matches_ladybug_for_a_gap_equal_to_the_tolerance():
     ]
 
 
+def test_clean_up_sees_a_vertex_two_tolerances_from_the_other_polygon(monkeypatch):
+    """A notch ends just above the lower edge, so Ladybug adds no vertex to the edge there."""
+    monkeypatch.setattr(polygon2d_tools, "_MAX_VERTICES_IN_ONE_SLICE", 0)
+    points = [
+        [(0, 0), (10, 0), (10, 5), (6, 5), (5, 0.95 * TOLERANCE), (4, 5), (0, 5)],
+        [(5, -0.9 * TOLERANCE), (4, -2), (6, -2)],
+    ]
+    polygons = [Polygon2D([Point2D(*v) for v in p]) for p in points]
+
+    expected = Polygon2D.preprocess_polygons_for_boolean(polygons, TOLERANCE)
+    result = polygon2d_tools._preprocess_polygons(polygons, TOLERANCE)
+    assert [[(p.x, p.y) for p in b.regions[0]] for b in result] == [
+        [(p.x, p.y) for p in b.regions[0]] for b in expected
+    ]
+
+
 def test_clean_up_matches_ladybug_for_vertices_at_the_same_distance_along_an_edge():
     """Two vertices are added to the first edge of the triangle. Ladybug's order for them depends on the outline."""
     points = [

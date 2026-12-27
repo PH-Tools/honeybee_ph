@@ -354,10 +354,11 @@ class _Outline(object):
         if len(self.slices) == 1:
             return self.vertices
         x_min, y_min, x_max, y_max = _other.bounds
-        reach = self.reach
-        x_min, y_min, x_max, y_max = x_min - reach, y_min - reach, x_max + reach, y_max + reach
+        # -- Ladybug adds no vertex within the tolerance of another one, which can be further away than the reach
+        distance = self.tolerance + self.reach
+        x_min, y_min, x_max, y_max = x_min - distance, y_min - distance, x_max + distance, y_max + distance
         part = set(self.outermost)
-        for v in self.between(_other.bounds, reach):
+        for v in self.between(_other.bounds, distance):
             end = v.next
             if (
                 min(v.x, end.x) <= x_max
