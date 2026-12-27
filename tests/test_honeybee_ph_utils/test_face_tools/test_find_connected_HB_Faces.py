@@ -43,3 +43,20 @@ def test_find_connected_HB_Faces_two_connected_faces():
         [face1, face2],
         [face3],
     ]
+
+
+def test_find_connected_HB_Faces_small_face_over_the_edge_of_a_large_one():
+    large = Face.from_vertices("large", [(0, 0, 0), (10, 0, 0), (10, 10, 0), (0, 10, 0)])
+    small = Face.from_vertices("small", [(9.5, 4, 0), (10.5, 4, 0), (10.5, 5, 0), (9.5, 5, 0)])
+
+    assert find_connected_HB_Faces([large, small], 0.01) == [[large, small]]
+    assert find_connected_HB_Faces([small, large], 0.01) == [[small, large]]
+
+
+def test_find_connected_HB_Faces_keeps_the_input_order():
+    # -- 'a' touches only 'c', which touches 'b'
+    a = Face.from_vertices("a", [(0, 0, 0), (1, 0, 0), (1, 1, 0), (0, 1, 0)])
+    b = Face.from_vertices("b", [(2, 0, 0), (3, 0, 0), (3, 1, 0), (2, 1, 0)])
+    c = Face.from_vertices("c", [(1, 0, 0), (2, 0, 0), (2, 1, 0), (1, 1, 0)])
+
+    assert find_connected_HB_Faces([a, b, c], 0.01) == [[a, b, c]]

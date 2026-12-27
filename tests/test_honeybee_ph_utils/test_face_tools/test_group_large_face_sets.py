@@ -1,6 +1,7 @@
 """Large groups of faces, and a check that the indexed searches return what a plain search returns."""
 
 import random
+from itertools import combinations
 from math import radians
 
 import pytest
@@ -35,21 +36,17 @@ def _plain_sort_by_co_planar(_faces):
 
 
 def _plain_find_connected(_faces):
-    """Recursive depth-first search which tests every face."""
-    visited, components = set(), []
-
-    def visit(_face, _component):
-        visited.add(_face)
-        _component.append(_face)
-        for other in _faces:
-            if other not in visited and face_tools.hb_faces_are_touching(_face, other, TOLERANCE):
-                visit(other, _component)
-
-    for f in _faces:
-        if f not in visited:
-            components.append([])
-            visit(f, components[-1])
-    return components
+    """Test every pair of faces, and join the groups of the two if they touch."""
+    groups = [[f] for f in _faces]
+    for a, b in combinations(_faces, 2):
+        if face_tools.hb_faces_are_touching(a, b, TOLERANCE):
+            group_a, group_b = [next(g for g in groups if f in g) for f in (a, b)]
+            if group_a is not group_b:
+                groups.remove(group_b)
+                group_a.extend(group_b)
+    order = [f.identifier for f in _faces]
+    groups = [sorted(g, key=lambda f: order.index(f.identifier)) for g in groups]
+    return sorted(groups, key=lambda g: order.index(g[0].identifier))
 
 
 def _random_co_planar_candidates(_random, _origin):
@@ -95,20 +92,35 @@ def test_face_which_matches_two_groups_joins_the_earlier_one():
     ]
 
 
-@pytest.mark.parametrize("seed", range(12))
-def test_connected_groups_match_a_plain_search(seed):
-    """Rectangles of mixed sizes, some of them not quite planar, in a random order."""
-    rand = random.Random(seed)
+def _random_rectangles(_random):
+    """Rectangles of mixed sizes, some of them not quite planar, and some long ones which cross others."""
     shades = []
     for i in range(120):
-        x, y = rand.randrange(40), rand.randrange(40)
-        w, d = rand.choice([(1, 1), (2, 1), (1, 3), (12, 9)] if i % 20 == 0 else [(1, 1), (2, 1), (1, 3)])
-        z = rand.choice([0, 0, 0.0005, 0.2])
+        x, y = _random.randrange(40), _random.randrange(40)
+        w, d = _random.choice([(12, 9), (15, 0.5), (0.5, 15)] if i % 20 == 0 else [(1, 1), (2, 1), (1, 3)])
+        z = _random.choice([0, 0, 0.0005, 0.2])
         shades.append(_shade(i, [(x, y, 0), (x + w, y, 0), (x + w, y + d, z), (x, y + d, 0)]))
+    return shades
+
+
+@pytest.mark.parametrize("seed", range(12))
+def test_connected_groups_match_a_plain_search(seed):
+    shades = _random_rectangles(random.Random(seed))
     expected = _plain_find_connected(shades)
 
     assert 1 < len(expected) < len(shades)
     assert _names(face_tools.find_connected_HB_Faces(shades, TOLERANCE)) == _names(expected)
+
+
+@pytest.mark.parametrize("seed", range(12))
+def test_connected_groups_do_not_depend_on_the_order_of_the_faces(seed):
+    rand = random.Random(seed)
+    shades = _random_rectangles(rand)
+    groups = face_tools.find_connected_HB_Faces(shades, TOLERANCE)
+    rand.shuffle(shades)
+    shuffled_groups = face_tools.find_connected_HB_Faces(shades, TOLERANCE)
+
+    assert {frozenset(g) for g in _names(shuffled_groups)} == {frozenset(g) for g in _names(groups)}
 
 
 def test_group_several_thousand_touching_faces():
