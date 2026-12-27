@@ -403,6 +403,7 @@ class ModelPhProperties(object):
                 faces.append(face)
                 for aperture in face.apertures:
                     apertures.append(aperture)
+        faces.extend(self.host.orphaned_faces)  # -- After the HB Room Faces, the same order as 'face_ph_dicts'
 
         for face, face_dict in zip(faces, face_ph_dicts):
             face.properties.ph.apply_properties_from_dict(face_dict)

@@ -40,12 +40,7 @@ class FacePhHvacProperties(object):
         if abridged:
             return {}
 
-        d = {}
-        if abridged == False:
-            d["type"] = "FacePhHvacProperties"
-        else:
-            d["type"] = "FacePhHvacPropertiesAbridged"
-        return {"ph_hvac": d}
+        return {"ph_hvac": {"type": "FacePhHvacProperties"}}
 
     @classmethod
     def from_dict(cls, _dict, host):

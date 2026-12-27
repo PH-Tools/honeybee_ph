@@ -61,6 +61,16 @@ class ShadePhProperties(object):
 
     def apply_properties_from_dict(self, data):
         # type: (Optional[Dict[str, Any]]) -> None
+        """Apply properties from a ShadePhPropertiesAbridged dictionary.
+
+        Arguments:
+        ----------
+            * data (Optional[dict]): The Shade's 'ph' dictionary from an HB Model, or None.
+
+        Returns:
+        --------
+            * None
+        """
         # -- 'data' is None when the file has no 'ph' dict (#247).
         self.id_num = (data or {}).get("id_num", 0)
         return None
