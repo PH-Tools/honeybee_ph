@@ -93,11 +93,11 @@ def test_face_which_matches_two_groups_joins_the_earlier_one():
 
 
 def _random_rectangles(_random):
-    """Rectangles of mixed sizes, some of them not quite planar."""
+    """Rectangles of mixed sizes, some of them not quite planar, and some long ones which cross others."""
     shades = []
     for i in range(120):
         x, y = _random.randrange(40), _random.randrange(40)
-        w, d = _random.choice([(1, 1), (2, 1), (1, 3), (12, 9)] if i % 20 == 0 else [(1, 1), (2, 1), (1, 3)])
+        w, d = _random.choice([(12, 9), (15, 0.5), (0.5, 15)] if i % 20 == 0 else [(1, 1), (2, 1), (1, 3)])
         z = _random.choice([0, 0, 0.0005, 0.2])
         shades.append(_shade(i, [(x, y, 0), (x + w, y, 0), (x + w, y + d, z), (x, y + d, 0)]))
     return shades

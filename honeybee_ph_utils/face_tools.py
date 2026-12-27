@@ -9,12 +9,15 @@ import math
 from collections import defaultdict
 
 try:
-    from typing import Dict, List, Sequence, Set, Tuple, TypeVar, Union
+    from typing import Dict, Iterable, List, Sequence, Set, Tuple, TypeVar, Union
 except ImportError:
     pass  # IronPython 2.7
 
 try:
     T = TypeVar("T", bound="Union[face.Face, shade.Shade]")
+    _XYZ = Tuple[float, float, float]
+    _Edge = Tuple[_XYZ, _XYZ]
+    _Bounds = Tuple[Tuple[float, float], Tuple[float, float], Tuple[float, float]]
 except Exception:
     pass  # IronPython 2.7
 
@@ -190,14 +193,113 @@ def points_are_coincident(_pt1, _pt2, _tolerance):
     return _pt1.distance_to_point(_pt2) < _tolerance
 
 
+def _is_inside_polygon(_x, _y, _vertices):
+    # type: (float, float, Sequence[pointvector.Point2D]) -> bool
+    """Return True if a point is inside a polygon. It may be either for a point exactly on the outline.
+
+    Ladybug's Polygon2D.is_point_inside() is not used, since it can return True for a point far outside of the
+    polygon, if the ray which it follows from the point goes exactly through a vertex.
+    """
+    inside = False
+    previous = _vertices[-1]
+    for v in _vertices:
+        # -- Each vertex is either above the point or not, so an edge is never counted twice at its vertex
+        if (v.y > _y) != (previous.y > _y):
+            if _x < v.x + (previous.x - v.x) * (_y - v.y) / (previous.y - v.y):
+                inside = not inside
+        previous = v
+    return inside
+
+
 def _has_vertex_on(_hb_face, _other, _tolerance):
     # type: (face.Face, face.Face, float) -> bool
-    """Return True if any vertex of the other HB-Face is on the first one, or at one of its vertices."""
+    """Return True if any vertex of the other HB-Face is inside the first one, or at one of its vertices."""
+    plane = _hb_face.geometry.plane
+    polygon_vertices = _hb_face.geometry.polygon2d.vertices
     for v in _other.vertices:
-        if _hb_face.geometry.is_point_on_face(v, _tolerance):
+        if plane.distance_to_point(v) <= _tolerance:
+            v_2d = plane.xyz_to_xy(v)
+            if _is_inside_polygon(v_2d.x, v_2d.y, polygon_vertices):
+                return True
+        if any([points_are_coincident(v, v2, _tolerance) for v2 in _hb_face.vertices]):
             return True
-        elif any([points_are_coincident(v, v2, _tolerance) for v2 in _hb_face.vertices]):
-            return True
+    return False
+
+
+def _edges(_hb_face):
+    # type: (face.Face) -> List[_Edge]
+    """Return the start and end of each edge of an HB-Face, with the edges of its holes."""
+    geometry = _hb_face.geometry
+    segments = list(geometry.boundary_segments)
+    for hole in geometry.hole_segments or ():
+        segments.extend(hole)
+    return [((s.p1.x, s.p1.y, s.p1.z), (s.p2.x, s.p2.y, s.p2.z)) for s in segments]
+
+
+def _bounds(_points):
+    # type: (Iterable[_XYZ]) -> _Bounds
+    """Return the (min, max) of some points in x, y and z."""
+    return tuple((min(c), max(c)) for c in zip(*_points))  # type: ignore
+
+
+def _bounds_overlap(_bounds_1, _bounds_2, _distance):
+    # type: (_Bounds, _Bounds, float) -> bool
+    """Return True if two boxes overlap, or are no further apart than the distance in x, y and z."""
+    for (min_1, max_1), (min_2, max_2) in zip(_bounds_1, _bounds_2):
+        if min_1 > max_2 + _distance or min_2 > max_1 + _distance:
+            return False
+    return True
+
+
+def _point_is_near_edge(_point, _edge, _tolerance):
+    # type: (_XYZ, _Edge, float) -> bool
+    """Return True if a point is within the tolerance of an edge."""
+    (x, y, z), ((x1, y1, z1), (x2, y2, z2)) = _point, _edge
+    ux, uy, uz = x2 - x1, y2 - y1, z2 - z1
+    wx, wy, wz = x - x1, y - y1, z - z1
+    length_squared = ux * ux + uy * uy + uz * uz
+    t = (wx * ux + wy * uy + wz * uz) / length_squared if length_squared else 0.0
+    t = max(0.0, min(1.0, t))
+    dx, dy, dz = wx - t * ux, wy - t * uy, wz - t * uz
+    return dx * dx + dy * dy + dz * dz <= _tolerance * _tolerance
+
+
+def _edges_cross(_edge_1, _edge_2, _tolerance):
+    # type: (_Edge, _Edge, float) -> bool
+    """Return True if two edges pass each other within the tolerance, somewhere between their ends."""
+    (x1, y1, z1), (x2, y2, z2) = _edge_1
+    (x3, y3, z3), (x4, y4, z4) = _edge_2
+    ux, uy, uz = x2 - x1, y2 - y1, z2 - z1
+    vx, vy, vz = x4 - x3, y4 - y3, z4 - z3
+    wx, wy, wz = x3 - x1, y3 - y1, z3 - z1
+    nx, ny, nz = uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx
+    n_squared = nx * nx + ny * ny + nz * nz
+    if n_squared == 0.0:
+        return False  # -- Parallel: if they are near each other, one of their ends is
+    s = (wy * vz - wz * vy) * nx + (wz * vx - wx * vz) * ny + (wx * vy - wy * vx) * nz
+    t = (wy * uz - wz * uy) * nx + (wz * ux - wx * uz) * ny + (wx * uy - wy * ux) * nz
+    if not (0.0 <= s <= n_squared and 0.0 <= t <= n_squared):
+        return False
+    distance = wx * nx + wy * ny + wz * nz  # -- Multiplied by the length of n
+    return distance * distance <= _tolerance * _tolerance * n_squared
+
+
+def _have_touching_edges(_hb_face_1, _hb_face_2, _tolerance):
+    # type: (face.Face, face.Face, float) -> bool
+    """Return True if any edge of one HB-Face is within the tolerance of any edge of the other."""
+    edges_1, edges_2 = _edges(_hb_face_1), _edges(_hb_face_2)
+    # -- Leave out the edges which are not near the other face, since each edge is compared with each other one
+    bounds_1, bounds_2 = [_bounds([p for edge in edges for p in edge]) for edges in (edges_1, edges_2)]
+    edges_1 = [(e, b) for e, b in ((e, _bounds(e)) for e in edges_1) if _bounds_overlap(b, bounds_2, _tolerance)]
+    edges_2 = [(e, b) for e, b in ((e, _bounds(e)) for e in edges_2) if _bounds_overlap(b, bounds_1, _tolerance)]
+    for edge_1, edge_bounds_1 in edges_1:
+        for edge_2, edge_bounds_2 in edges_2:
+            if _bounds_overlap(edge_bounds_1, edge_bounds_2, _tolerance) and (
+                any(_point_is_near_edge(p, edge_2, _tolerance) for p in edge_1)
+                or any(_point_is_near_edge(p, edge_1, _tolerance) for p in edge_2)
+                or _edges_cross(edge_1, edge_2, _tolerance)
+            ):
+                return True
     return False
 
 
@@ -205,59 +307,65 @@ def hb_faces_are_touching(_face_2, _face_1, _tolerance):
     # type: (face.Face, face.Face, float) -> bool
     """Return True if the faces are 'touching' one another within the tolerance, in either order.
 
-    Faces are touching if either one has a vertex on the other.
+    Faces are touching if a vertex of either one is on the other, or if any of their edges meet or cross.
     """
-    return _has_vertex_on(_face_2, _face_1, _tolerance) or _has_vertex_on(_face_1, _face_2, _tolerance)
+    return (
+        _has_vertex_on(_face_2, _face_1, _tolerance)
+        or _has_vertex_on(_face_1, _face_2, _tolerance)
+        or _have_touching_edges(_face_1, _face_2, _tolerance)
+    )
 
 
-def _vertex_bounds(_hb_face):
-    # type: (face.Face) -> List[Tuple[float, float]]
-    """Return the (min, max) of an HB-Face's vertices in x, y and z.
+class _BoundsIndex(object):
+    """Finds the few HB-Faces which might touch another, without testing them all.
 
-    Face3D.min and .max are not the same: for a face with holes, Ladybug moves the vertices onto the
-    face's plane, but measures .min and .max from the boundary as it was before.
-    """
-    vertices = _hb_face.vertices
-    return [(min(c), max(c)) for c in ([v.x for v in vertices], [v.y for v in vertices], [v.z for v in vertices])]
-
-
-class _VertexIndex(object):
-    """Finds the few HB-Faces which might have a vertex on another, without testing them all.
-
-    The vertices of the HB-Faces are stored in the cells of a 3D grid. The search may return HB-Faces without a
-    vertex on the one given, but never leaves out one which has: _has_vertex_on() always makes the decision.
+    The box around each HB-Face is stored in the cells of a 3D grid. There is one grid for each size of face, with
+    cells at least as large as the face, so that a box is never in more than 8 cells. The search may return HB-Faces
+    which do not touch, but never leaves out one which does: hb_faces_are_touching() always makes the decision.
     """
 
     def __init__(self, _hb_faces, _tolerance):
         # type: (List[face.Face], float) -> None
-        self.tolerance = _tolerance
-        sizes = [max(c_max - c_min for c_min, c_max in _vertex_bounds(f)) for f in _hb_faces]
-        # -- About the size of one face, so that a typical search covers only a few cells
-        self.cell_size = max(sum(sizes) / max(len(sizes), 1), _tolerance) or 1.0
-        self.cells = defaultdict(set)  # type: Dict[Tuple[int, int, int], Set[int]]
-        for i, hb_face in enumerate(_hb_faces):
-            for v in hb_face.vertices:
-                self.cells[tuple(int(math.floor(c / self.cell_size)) for c in (v.x, v.y, v.z))].add(i)
+        self.bounds = [self._face_bounds(f, _tolerance) for f in _hb_faces]
+        # -- Each grid is numbered by the power of 2 which is its cell size
+        self.grid_numbers = [math.frexp(max(b_max - b_min for b_min, b_max in b))[1] for b in self.bounds]
+        self.grids = {}  # type: Dict[int, Dict[Tuple[int, int, int], List[int]]]
+        for i, grid_number in enumerate(self.grid_numbers):
+            grid = self.grids.setdefault(grid_number, defaultdict(list))
+            for cell in self._cells(i, grid_number):
+                grid[cell].append(i)
 
-    def possible_neighbors(self, _hb_face):
-        # type: (face.Face) -> Set[int]
-        """Return the numbers of the HB-Faces with a vertex on or near the one given."""
+    @staticmethod
+    def _face_bounds(_hb_face, _tolerance):
+        # type: (face.Face, float) -> _Bounds
+        """Return the (min, max) of an HB-Face in x, y and z, with a margin which includes all that it can touch."""
+        # -- Take the vertices and the edges. For a face with holes, Ladybug moves the vertices onto the face's
+        # -- plane, but not the edges.
+        points = [(v.x, v.y, v.z) for v in _hb_face.vertices]
+        points.extend(p for edge in _edges(_hb_face) for p in edge)
         # -- The touching test flattens a face onto its plane, so allow for vertices which are not on it.
         plane = _hb_face.geometry.plane
-        reach = self.tolerance + _ROUNDING_MARGIN + max(plane.distance_to_point(v) for v in _hb_face.vertices)
-        x_cells, y_cells, z_cells = [
-            _cell_range(c_min - reach, c_max + reach, self.cell_size) for c_min, c_max in _vertex_bounds(_hb_face)
-        ]
+        margin = _tolerance + _ROUNDING_MARGIN + max(plane.distance_to_point(v) for v in _hb_face.vertices)
+        return tuple((c_min - margin, c_max + margin) for c_min, c_max in _bounds(points))  # type: ignore
+
+    def _cells(self, _number, _grid_number):
+        # type: (int, int) -> List[Tuple[int, int, int]]
+        """Return the cells of a grid which the box of an HB-Face is in."""
+        cell_size = 2.0**_grid_number
+        x_cells, y_cells, z_cells = [_cell_range(b_min, b_max, cell_size) for b_min, b_max in self.bounds[_number]]
+        return [(x, y, z) for x in x_cells for y in y_cells for z in z_cells]
+
+    def possible_neighbors(self, _number):
+        # type: (int) -> Set[int]
+        """Return the numbers of the HB-Faces which might touch the one given, except those in a finer grid.
+
+        So a pair of HB-Faces is found from the smaller one, or from both if they are in the same grid.
+        """
         numbers = set()  # type: Set[int]
-        if len(x_cells) * len(y_cells) * len(z_cells) < len(self.cells):
-            for x in x_cells:
-                for y in y_cells:
-                    for z in z_cells:
-                        numbers.update(self.cells.get((x, y, z), ()))
-        else:  # -- A face much larger than the others: quicker to look through the cells in use.
-            for (x, y, z), cell_numbers in self.cells.items():
-                if x_cells[0] <= x <= x_cells[-1] and y_cells[0] <= y <= y_cells[-1] and z_cells[0] <= z <= z_cells[-1]:
-                    numbers.update(cell_numbers)
+        for grid_number, grid in self.grids.items():
+            if grid_number >= self.grid_numbers[_number]:
+                for cell in self._cells(_number, grid_number):
+                    numbers.update(grid.get(cell, ()))
         return numbers
 
 
@@ -279,7 +387,7 @@ def find_connected_HB_Faces(_hb_faces, _tolerance):
     """
     logger.debug("find_connected_HB_Faces(_hb_faces=[{}], _tolerance={:.4f})".format(len(_hb_faces), _tolerance))
 
-    index = _VertexIndex(_hb_faces, _tolerance)
+    index = _BoundsIndex(_hb_faces, _tolerance)
     links = list(range(len(_hb_faces)))  # -- Each face links to an earlier face of its group, the first to itself
 
     def first_of_group(_i):
@@ -290,14 +398,14 @@ def find_connected_HB_Faces(_hb_faces, _tolerance):
         return _i
 
     for i, hb_face in enumerate(_hb_faces):
-        # -- Only finds the faces with a vertex on this one. If it is the other way around, the pair is found from
-        # -- the other face. So all touching pairs are found, whatever the order of the faces.
         first = first_of_group(i)
-        for j in index.possible_neighbors(hb_face):
+        for j in index.possible_neighbors(i):
             if links[j] == first:
                 continue  # -- Already in the same group, as most are if many faces meet at one point
+            if not _bounds_overlap(index.bounds[i], index.bounds[j], 0.0):
+                continue
             other_first = first_of_group(j)
-            if other_first != first and _has_vertex_on(hb_face, _hb_faces[j], _tolerance):
+            if other_first != first and hb_faces_are_touching(hb_face, _hb_faces[j], _tolerance):
                 first, other_first = min(first, other_first), max(first, other_first)
                 links[other_first] = first
 
