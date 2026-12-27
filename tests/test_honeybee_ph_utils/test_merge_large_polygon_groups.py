@@ -205,6 +205,41 @@ def test_clean_up_matches_ladybug_for_a_gap_equal_to_the_tolerance():
     ]
 
 
+def test_clean_up_matches_ladybug_for_vertices_at_the_same_distance_along_an_edge():
+    """Two vertices are added to the first edge of the triangle. Ladybug's order for them depends on the outline."""
+    points = [
+        [(0, 0), (10, 1), (0, 1)],
+        [(0.011685, 0.0020775), (0.011865, 0.0002775), (4, -1), (4, 2)],
+    ]
+    polygons = [Polygon2D([Point2D(*v) for v in p]) for p in points]
+
+    expected = Polygon2D.preprocess_polygons_for_boolean(polygons, TOLERANCE)
+    result = polygon2d_tools._preprocess_polygons(polygons, TOLERANCE)
+    assert [[(p.x, p.y) for p in b.regions[0]] for b in result] == [
+        [(p.x, p.y) for p in b.regions[0]] for b in expected
+    ]
+
+
+def test_no_outline_is_lost_where_edges_cross_at_nearly_the_same_x():
+    """Ladybug sorts points by y if their x is nearly equal, so its list is not strictly sorted by x here."""
+
+    def _rectangle(x1, y1, x2, y2):
+        return [(x1, y1), (x2, y1), (x2, y2), (x1, y2)]
+
+    points = []
+    for y, k in [(0, 0.15), (10, 0.075)]:
+        points.append(_rectangle(-1, y, 1, y + 0.3))
+        points.append([(0, y - k), (0.00001, y + 1 - k), (-2, y + 1 - k), (-2, y - k)])
+    points += [_rectangle(0, 20, 1, 21), _rectangle(-1, 30, 0, 31)]
+    points += [_rectangle(100 + i, 0, 101 + i, 1) for i in range(95)]
+    polygons = [Polygon2D([Point2D(*v) for v in p]) for p in points]
+
+    expected = Polygon2D.boolean_union_all(polygons, TOLERANCE)
+    result = polygon2d_tools._boolean_union_all(polygons, TOLERANCE)
+    assert len(result) == 5
+    assert sorted(p.area for p in result) == pytest.approx(sorted(p.area for p in expected))
+
+
 def test_faces_shifted_by_the_tolerance_are_merged():
     corners = [(4.0015, 0), (3.0008, 0.02), (4.0005, 0.01), (3.0005, 0.01), (3.0015, 0)]
     merged = polygon2d_tools.merge_lbt_face_polygons(_faces(_rectangles(corners, 0.01)), TOLERANCE)
@@ -256,16 +291,18 @@ def test_merge_2000_triangles_in_seconds(points, outlines, area, caplog):
 
 
 @pytest.mark.parametrize("gap", [0, TOLERANCE * 0.1, TOLERANCE * 0.95])
-def test_only_the_triangles_of_a_fan_which_matter_are_compared(gap, monkeypatch):
+def test_only_the_triangles_of_a_fan_which_matter_are_compared(gap, monkeypatch, caplog):
     """The bounds of all the triangles overlap at the center, so 200 of them make 19,900 pairs."""
     calls = []
-    original = polygon2d_tools._Vertex.closest_on_edge
-    monkeypatch.setattr(polygon2d_tools._Vertex, "closest_on_edge", lambda *args: calls.append(1) or original(*args))
+    for name in ("intersect_segments", "snap_to_polygon"):
+        original = getattr(Polygon2D, name)
+        monkeypatch.setattr(Polygon2D, name, lambda *args, _original=original: calls.append(1) or _original(*args))
 
     merged = polygon2d_tools.merge_lbt_face_polygons(_faces(_fan(200, gap)), TOLERANCE)
 
-    assert len(calls) <= 800
+    assert len(calls) <= 400
     assert [p.area for p in merged] == pytest.approx([200 / 2 * 1000**2 * sin(2 * pi / 200)], rel=1e-5)
+    assert not caplog.records  # -- Not the fallback
 
 
 @pytest.mark.parametrize("height", [0, 0.3])
