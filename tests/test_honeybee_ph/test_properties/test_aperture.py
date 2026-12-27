@@ -226,6 +226,22 @@ def test_model_round_trip_keeps_the_ph_values_of_every_aperture():
         assert ap2.properties.ph.to_dict() == ap.properties.ph.to_dict()
 
 
+def test_applying_blank_properties_clears_existing_shading_dimensions_and_install_types():
+    model = _model_with_apertures_in_and_out_of_a_room()
+    blank = model.to_dict()
+    for ap in model.apertures:
+        ap.properties.ph.shading_dimensions = aperture.ShadingDimensions()
+        ap.properties.ph.shading_dimensions.d_over = 0.7
+        ap.properties.ph.install_types.top = _install_type("Buried Head", 0.05)
+
+    model.properties.ph.apply_properties_from_dict(blank)
+
+    for ap in model.apertures:
+        assert ap.properties.ph.shading_dimensions is None
+        assert ap.properties.ph.install_types.any_assigned is False
+    assert model.to_dict() == blank
+
+
 @pytest.mark.parametrize("ph_dict", [None, {}, {"type": "AperturePhPropertiesAbridged"}])
 def test_model_loads_apertures_with_a_missing_or_incomplete_ph_dict(ph_dict):
     d1 = _model_with_apertures_in_and_out_of_a_room().to_dict()

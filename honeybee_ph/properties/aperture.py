@@ -256,9 +256,12 @@ class AperturePhProperties(object):
         # Use get to ensure backwards compatibility for now
         self.install_depth = _aperture_prop_dict.get("install_depth", 0.1016)  # default = 4in.
 
+        # -- to_dict() leaves out 'shading_dims' and 'install_types' when they are not set, so a missing key clears them.
         shading_dim_dict = _aperture_prop_dict.get("shading_dims", None)
         if shading_dim_dict:
             self.shading_dimensions = ShadingDimensions.from_dict(shading_dim_dict)
+        else:
+            self.shading_dimensions = None
 
         self.default_monthly_shading_correction_factor = _aperture_prop_dict.get(
             "default_monthly_shading_correction_factor", 1.0
@@ -268,5 +271,7 @@ class AperturePhProperties(object):
         install_types_dict = _aperture_prop_dict.get("install_types", None)
         if install_types_dict:
             self.install_types = AperturePsiInstalls.from_dict(install_types_dict)
+        else:
+            self.install_types = AperturePsiInstalls()
 
         return None
