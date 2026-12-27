@@ -146,9 +146,34 @@ def test_a_push_releases_what_changed_since_the_latest_tag(tmp_path, commits, re
     assert _sync(tmp_path, commits) == releases
 
 
-@pytest.mark.parametrize("run_for", [0, 1])
-def test_a_run_leaves_code_it_did_not_test_to_that_code_s_own_run(tmp_path, run_for):
-    assert not _sync(tmp_path, [["docs/guide.md"], ["honeybee_ph/new.py"]], run_for=run_for)
+@pytest.mark.parametrize("event", ["push", "workflow_dispatch"])
+@pytest.mark.parametrize(
+    "commits, run_for, releases",
+    [
+        ([["docs/guide.md"], ["honeybee_ph/new.py"]], 0, False),
+        ([["docs/guide.md"], ["honeybee_ph/new.py"]], 1, False),
+        # -- Unreleased code, a docs push, then newer code: the newest run releases all of it.
+        ([["honeybee_ph/a.py"], ["docs/guide.md"], ["honeybee_ph/b.py"]], 2, False),
+        ([["honeybee_ph/a.py"], ["docs/guide.md"], ["honeybee_ph/b.py"]], 3, True),
+        # -- Two code pushes.
+        ([["honeybee_ph/a.py"], ["honeybee_ph/b.py"]], 1, False),
+        ([["honeybee_ph/a.py"], ["honeybee_ph/b.py"]], 2, True),
+        ([["honeybee_ph/a.py"], ["docs/guide.md"]], 1, True),  # -- docs are not in the package: nothing to wait for
+    ],
+)
+def test_a_run_leaves_code_it_did_not_test_to_that_code_s_own_run(tmp_path, event, commits, run_for, releases):
+    assert _sync(tmp_path, commits, event=event, run_for=run_for) == releases
+
+
+def test_a_run_releases_nothing_if_it_cannot_compare_with_newer_commits(tmp_path):
+    assert not _sync(tmp_path, [["honeybee_ph/a.py"], ["docs/guide.md"]], run_for=1, diff_fails=True)
+
+
+def test_every_waiting_release_run_is_kept():
+    """A run that leaves newer code to its own run needs that run to still be there."""
+    lines = (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8").splitlines()
+    start = lines.index("    concurrency:", lines.index("  bump-and-release:")) + 1
+    assert "      queue: max" in lines[start : lines.index("    permissions:", start)]
 
 
 @pytest.mark.parametrize("doubt", [{"tag": ""}, {"diff_fails": True}])

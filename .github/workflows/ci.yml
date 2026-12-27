@@ -111,16 +111,23 @@ jobs:
           git checkout -B main origin/main
           latest_tag="$(git describe --tags --abbrev=0 --match 'v*' 2>/dev/null || true)"
           # -- A push releases if anything shippable changed between the latest tag and the pushed commit, whichever
-          # -- push brought it: the release of an earlier push may have failed because this one landed. Code that
-          # -- landed after this commit does not count: this run did not test it, and it has its own run.
-          # -- Without a tag, or if git diff fails, it releases. A manual run releases any commit newer than the tag.
-          nothing_to_release() {
-            [ -n "$latest_tag" ] || return 1
-            if git merge-base --is-ancestor "$GITHUB_SHA" "$latest_tag"; then return 0; fi
-            [ "$GITHUB_EVENT_NAME" = "push" ] || return 1
-            git diff --quiet --no-renames "$latest_tag" "$GITHUB_SHA" -- . \
+          # -- push brought it: the release of an earlier push may have failed because this one landed. A manual run
+          # -- releases any commit newer than the tag. Without a tag, or if that git diff fails, both release.
+          # -- Neither makes a new version if shippable code landed after its own commit, or if that comparison
+          # -- fails. This run did not test that code but would build it, and PyPI never takes a version back. The
+          # -- run of that code then releases everything.
+          same_package() {
+            git diff --quiet --no-renames "$1" "$2" -- . \
               ':(exclude)planning/' ':(exclude)context/' ':(exclude)docs/' ':(exclude).github/' ':(exclude)tests/' \
               ':(exclude,icase)*.md' ':(exclude).gitignore'
+          }
+          nothing_to_release() {
+            if [ -n "$latest_tag" ] && git merge-base --is-ancestor "$GITHUB_SHA" "$latest_tag"; then return 0; fi
+            if [ "$(git rev-parse HEAD)" != "$GITHUB_SHA" ] && ! same_package "$GITHUB_SHA" HEAD; then
+              echo "::notice::main holds newer code that this run did not test, or the comparison with it failed. This run makes no new version: the run of the newer commit releases both changes. If that run does not, start this workflow by hand on main."
+              return 0
+            fi
+            [ "$GITHUB_EVENT_NAME" = "push" ] && [ -n "$latest_tag" ] && same_package "$latest_tag" "$GITHUB_SHA"
           }
           if nothing_to_release; then
             echo "nothing_to_release=true" >> "$GITHUB_OUTPUT"
