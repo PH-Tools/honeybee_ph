@@ -3,12 +3,13 @@
 
 """Tools for working with Honeybee.face.Face objects."""
 
+import bisect
 import logging
 import math
 from collections import defaultdict
 
 try:
-    from typing import List, Sequence, TypeVar, Union
+    from typing import Dict, List, Sequence, Set, Tuple, TypeVar, Union
 except ImportError:
     pass  # IronPython 2.7
 
@@ -29,6 +30,9 @@ except ImportError:
     raise ImportError("Failed to import ladybug_geometry")
 
 logger = logging.getLogger(__name__)
+
+# -- Added to each search distance below. Larger than any rounding error, so that no match is missed.
+_ROUNDING_MARGIN = 1e-6
 
 
 def _hb_face_type_unique_key(_hb_face):
@@ -55,9 +59,97 @@ def sort_hb_faces_by_type(_faces):
     return list(d.values())
 
 
+def _cell_range(_min, _max, _cell_size):
+    # type: (float, float, float) -> range
+    """Return the grid-cell numbers which cover the distance from _min to _max."""
+    return range(int(math.floor(_min / _cell_size)), int(math.floor(_max / _cell_size)) + 1)
+
+
+class _PlaneIndex(object):
+    """Finds the few Planes which might be co-planar with another, without testing them all.
+
+    Planes are stored in cells by the direction of their normal and, in each cell, are sorted by their
+    offset along the cell's first normal. The search may return Planes which are not co-planar, but
+    never leaves out one which is: Plane.is_coplanar_tolerance() always makes the decision.
+    """
+
+    def __init__(self, _tolerance, _angle_tolerance):
+        # type: (float, float) -> None
+        self.tolerance = _tolerance
+        # -- Two unit-vectors are never further apart than the angle between them
+        self.reach = max(_angle_tolerance, 0.0) + _ROUNDING_MARGIN
+        self.cell_size = self.reach * 2.0
+        self.planes = []  # type: List[Plane]
+        self.cells = {}  # type: Dict[Tuple[int, int, int], _PlaneIndexCell]
+
+    def add(self, _plane):
+        # type: (Plane) -> None
+        """Add a Plane to the index. Planes are numbered in the order they are added."""
+        n = _plane.n
+        key = tuple(int(math.floor(v / self.cell_size)) for v in (n.x, n.y, n.z))
+        if key not in self.cells:
+            self.cells[key] = _PlaneIndexCell(_plane)
+        self.cells[key].add(_plane, len(self.planes))
+        self.planes.append(_plane)
+
+    def possible_matches(self, _plane):
+        # type: (Plane) -> List[int]
+        """Return the numbers of the Planes which might be co-planar with the one given, in order."""
+        matches = set()  # type: Set[int]
+        for n in (_plane.n, _plane.n.reverse()):
+            x_cells, y_cells, z_cells = [
+                _cell_range(v - self.reach, v + self.reach, self.cell_size) for v in (n.x, n.y, n.z)
+            ]
+            for x in x_cells:
+                for y in y_cells:
+                    for z in z_cells:
+                        cell = self.cells.get((x, y, z))
+                        if cell is not None:
+                            matches.update(cell.possible_matches(n, _plane.o, self.tolerance))
+        return sorted(matches)
+
+
+class _PlaneIndexCell(object):
+    """The Planes of a _PlaneIndex whose normals point in nearly the same direction."""
+
+    def __init__(self, _plane):
+        # type: (Plane) -> None
+        self.n = _plane.n
+        self.o = _plane.o
+        self.radius = 0.0  # -- Distance from self.o to the furthest Plane origin
+        self.offsets = []  # type: List[Tuple[float, int, pointvector.Point3D]]
+
+    def add(self, _plane, _number):
+        # type: (Plane, int) -> None
+        self.radius = max(self.radius, self.o.distance_to_point(_plane.o))
+        bisect.insort(self.offsets, (self.n.dot(_plane.o - self.o), _number, _plane.o))
+
+    def possible_matches(self, _normal, _origin, _tolerance):
+        # type: (pointvector.Vector3D, pointvector.Point3D, float) -> List[int]
+        """Return the numbers of the Planes with an origin within tolerance of the plane given."""
+        # -- The offsets are measured along self.n, not _normal. The two measures differ by, at most, the
+        # -- distance between the origins multiplied by the distance between the normals.
+        limit = _tolerance + _ROUNDING_MARGIN
+        distance = self.radius + self.o.distance_to_point(_origin)
+        reach = limit + distance * (_normal - self.n).magnitude
+        offset = self.n.dot(_origin - self.o)
+        start = bisect.bisect_left(self.offsets, (offset - reach,))
+        end = bisect.bisect_left(self.offsets, (offset + reach, float("inf")))
+
+        # -- Many Planes are left if the normals are close but not equal, so keep this test as short as possible.
+        x, y, z = _normal.x, _normal.y, _normal.z
+        k = _normal.dot(_origin)
+        return [i for _, i, o in self.offsets[start:end] if abs(x * o.x + y * o.y + z * o.z - k) <= limit]
+
+
 def sort_hb_faces_by_co_planar(_faces, _tolerance, _angle_tolerance_radians):
     # type: (List[T], float, float) -> List[List[T]]
     """Group HB-Faces with their co-planar neighbors.
+
+    Each face is compared with the first face of each group, and joins the earliest group it matches.
+
+    The time grows roughly in line with the number of faces, except for faces which are nearly parallel but
+    not co-planar (such as gently sloping terrain). For those it still grows with the square of the number.
 
     Arguments:
     ----------
@@ -75,24 +167,20 @@ def sort_hb_faces_by_co_planar(_faces, _tolerance, _angle_tolerance_radians):
         )
     )
 
-    groups = {}  # type: dict[Plane, List[T]]
+    index = _PlaneIndex(_tolerance, _angle_tolerance_radians)
+    groups = []  # type: List[List[T]]
     for face in _faces:
-        for group_plane, group_faces in groups.items():
-            if face.geometry.plane.is_coplanar_tolerance(group_plane, _tolerance, _angle_tolerance_radians):
-                group_faces.append(face)
+        plane = face.geometry.plane
+        for i in index.possible_matches(plane):
+            if plane.is_coplanar_tolerance(index.planes[i], _tolerance, _angle_tolerance_radians):
+                groups[i].append(face)
                 break
         else:
-            groups[face.geometry.plane] = [face]
+            index.add(plane)
+            groups.append([face])
 
-    # for k in sorted(groups.keys(), key=lambda p: p.n.x):
-    #     logger.debug("Group {}".format(k.n))
-    #     for face in groups[k]:
-    #         face_type = getattr(face, "type", "shade")
-    #         const_name = getattr(face.properties, "energy").construction.display_name
-    #         logger.debug("  {} | {} | {}".format(face.display_name, face_type, const_name))
-
-    logger.debug("Returning: [{}] Groups".format(len(groups.values())))
-    return list(groups.values())
+    logger.debug("Returning: [{}] Groups".format(len(groups)))
+    return groups
 
 
 def points_are_coincident(_pt1, _pt2, _tolerance):
@@ -113,6 +201,50 @@ def hb_faces_are_touching(_face_2, _face_1, _tolerance):
     return False
 
 
+class _VertexIndex(object):
+    """Finds the few HB-Faces which might touch another, without testing them all.
+
+    The vertices of the HB-Faces are stored in the cells of a 3D grid. The search may return HB-Faces which do
+    not touch, but never leaves out one which does: hb_faces_are_touching() always makes the decision.
+    """
+
+    def __init__(self, _hb_faces, _tolerance):
+        # type: (List[face.Face], float) -> None
+        self.hb_faces = _hb_faces
+        self.tolerance = _tolerance
+        boxes = [(f.geometry.min, f.geometry.max) for f in _hb_faces]
+        sizes = [max(high.x - low.x, high.y - low.y, high.z - low.z) for low, high in boxes]
+        # -- About the size of one face, so that a typical search covers only a few cells
+        self.cell_size = max(sum(sizes) / max(len(sizes), 1), _tolerance) or 1.0
+        self.cells = defaultdict(set)  # type: Dict[Tuple[int, int, int], Set[int]]
+        for i, hb_face in enumerate(_hb_faces):
+            for v in hb_face.vertices:
+                self.cells[tuple(int(math.floor(c / self.cell_size)) for c in (v.x, v.y, v.z))].add(i)
+
+    def possible_neighbors(self, _hb_face):
+        # type: (face.Face) -> List[face.Face]
+        """Return the HB-Faces with a vertex on or near the one given, in their original order."""
+        # -- The touching test flattens a face onto its plane, so allow for vertices which are not on it.
+        plane = _hb_face.geometry.plane
+        reach = self.tolerance + _ROUNDING_MARGIN + max(plane.distance_to_point(v) for v in _hb_face.vertices)
+        low, high = _hb_face.geometry.min, _hb_face.geometry.max
+        x_cells, y_cells, z_cells = [
+            _cell_range(c_min - reach, c_max + reach, self.cell_size)
+            for c_min, c_max in ((low.x, high.x), (low.y, high.y), (low.z, high.z))
+        ]
+        numbers = set()  # type: Set[int]
+        if len(x_cells) * len(y_cells) * len(z_cells) < len(self.cells):
+            for x in x_cells:
+                for y in y_cells:
+                    for z in z_cells:
+                        numbers.update(self.cells.get((x, y, z), ()))
+        else:  # -- A face much larger than the others: quicker to look through the cells in use.
+            for (x, y, z), cell_numbers in self.cells.items():
+                if x_cells[0] <= x <= x_cells[-1] and y_cells[0] <= y <= y_cells[-1] and z_cells[0] <= z <= z_cells[-1]:
+                    numbers.update(cell_numbers)
+        return [self.hb_faces[i] for i in sorted(numbers)]
+
+
 def find_connected_HB_Faces(_hb_faces, _tolerance):
     # type: (List[face.Face], float) -> List[List[face.Face]]
     """Find groups of connected (touching) HB-Faces using depth-first search.
@@ -126,47 +258,32 @@ def find_connected_HB_Faces(_hb_faces, _tolerance):
     --------
         * List[List[Face | Shade]]: Groups of connected faces.
     """
-
-    """Initialize an empty set called visited to keep track of which faces have 
-    been visited during the search, and an empty list called components to store 
-    the connected component groups."""
     logger.debug("find_connected_HB_Faces(_hb_faces=[{}], _tolerance={:.4f})".format(len(_hb_faces), _tolerance))
 
-    visited = set()
-    components = []
+    index = _VertexIndex(_hb_faces, _tolerance)
+    visited = set()  # type: Set[face.Face]
+    components = []  # type: List[List[face.Face]]
 
-    def depth_first_search(node, component):
-        # type: (face.Face, List[face.Face]) -> None
-        """Define a recursive function that takes a starting face node
-        and a list component to store the connected component.
-        The function adds the starting face to the visited set and the component list,
-        and then recursively calls itself on all neighboring faces that are not
-        in the visited set and are touching the starting face within
-        a given tolerance _tolerance.
-        """
-        visited.add(node)
-        component.append(node)
-
-        for _neighbor_face in _hb_faces:
-            if _neighbor_face not in visited and hb_faces_are_touching(node, _neighbor_face, _tolerance):
-                depth_first_search(_neighbor_face, component)
-
-    """Loop over all the faces in the input list _hb_faces. If a face has not 
-    been visited yet, create an empty list called 'component', call the 'depth_first_search'
-    function with the face and the new component list, and append the 'component' list 
-    to the master components list."""
     for hb_face in _hb_faces:
-        if hb_face not in visited:
-            component = []
-            depth_first_search(hb_face, component)
-            components.append(component)
+        if hb_face in visited:
+            continue
 
-    # for component in components:
-    #     logger.debug("Component with {} faces:".format(len(component)))
-    #     for face in component:
-    #         face_type = getattr(face, "type", "shade")
-    #         const_name = getattr(face.properties, "energy").construction.display_name
-    #         logger.debug("  {} | {} | {}".format(face.display_name, face_type, const_name))
+        # -- Follow the touching faces as deep as they go, then step back. The path is kept in a list and not
+        # -- in recursive calls, since a long run of touching faces would reach Python's recursion limit.
+        visited.add(hb_face)
+        component = [hb_face]
+        path = [(hb_face, iter(index.possible_neighbors(hb_face)))]
+        while path:
+            node, neighbors = path[-1]
+            for neighbor in neighbors:
+                if neighbor not in visited and hb_faces_are_touching(node, neighbor, _tolerance):
+                    visited.add(neighbor)
+                    component.append(neighbor)
+                    path.append((neighbor, iter(index.possible_neighbors(neighbor))))
+                    break
+            else:
+                path.pop()
+        components.append(component)
 
     logger.debug("Returning: [{}] Groups".format(len(components)))
     return components
