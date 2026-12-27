@@ -34,14 +34,18 @@ def _bricks(_columns, _rows):
     ]
 
 
-def _fan(_count, _radius=1000):
-    """Triangles which all share the center of a circle."""
-    rim = [(_radius * cos(2 * pi * i / _count), _radius * sin(2 * pi * i / _count)) for i in range(_count)]
-    return [[(0, 0), rim[i - 1], rim[i]] for i in range(_count)]
+def _fan(_count, _gap=0.0):
+    """Triangles which all share the center of a circle. The centers of its two halves can have a gap."""
+    rim = [(1000 * cos(2 * pi * i / _count), 1000 * sin(2 * pi * i / _count)) for i in range(_count + 1)]
+    return [[(0 if i < _count / 2 else _gap, 0), rim[i], rim[i + 1]] for i in range(_count)]
 
 
 def _is_hole(_column, _row):
     return _column % 4 == 2 and _row % 4 == 2
+
+
+def _rectangles(_corners, _height):
+    return [[(x, y), (x + 1, y), (x + 1, y + _height), (x, y + _height)] for x, y in _corners]
 
 
 def _placed(_points, _random, _origin):
@@ -104,13 +108,35 @@ def test_split_union_of_overlapping_polygons_covers_the_same_area():
     assert sorted(p.area for p in result) == pytest.approx(sorted(p.area for p in expected), abs=TOLERANCE)
 
 
+@pytest.mark.parametrize("seed", range(12))
+def test_clean_up_matches_ladybug_for_distances_equal_to_the_tolerance(seed):
+    """Here the last digit of a coordinate decides whether Ladybug snaps a vertex."""
+    rand = random.Random(seed)
+    corners = [
+        (column + rand.randint(0, 4) * TOLERANCE / 2, row * 0.01 + rand.randint(0, 2) * TOLERANCE / 2)
+        for column in range(4)
+        for row in range(4)
+    ]
+    rand.shuffle(corners)
+    polygons = [Polygon2D([Point2D(*p).rotate(seed, Point2D()) for p in r]) for r in _rectangles(corners, 0.01)]
+
+    expected = Polygon2D.preprocess_polygons_for_boolean(polygons, TOLERANCE)
+    result = polygon2d_tools._preprocess_polygons(polygons, TOLERANCE)
+    assert [[(p.x, p.y) for p in b.regions[0]] for b in result] == [
+        [(p.x, p.y) for p in b.regions[0]] for b in expected
+    ]
+
+
+def test_faces_shifted_by_the_tolerance_are_merged():
+    corners = [(4.0015, 0), (3.0008, 0.02), (4.0005, 0.01), (3.0005, 0.01), (3.0015, 0)]
+    merged = polygon2d_tools.merge_lbt_face_polygons(_faces(_rectangles(corners, 0.01)), TOLERANCE)
+    assert [p.area for p in merged] == pytest.approx([0.0500035])
+
+
 def test_outline_is_kept_if_joining_the_halves_leaves_a_gap():
     """Rows about as thin as the tolerance, where Ladybug's union depends on the order of the polygons."""
-    points = [
-        [(x, y), (x + 1, y), (x + 1, y + 0.005), (x, y + 0.005)]
-        for y, offset in [(0, 0.0015), (0.005, 0.0012), (0.01, 0.0019), (0.015, 0.00101)]
-        for x in [column + offset for column in range(5)]
-    ]
+    rows = [(0, 0.0015), (0.005, 0.0012), (0.01, 0.0019), (0.015, 0.00101)]
+    points = _rectangles([(column + offset, y) for y, offset in rows for column in range(5)], 0.005)
     points.pop(7)  # -- Leaves a hole
     random.Random(21).shuffle(points)
 
@@ -124,9 +150,8 @@ def test_outline_is_kept_if_joining_the_halves_leaves_a_gap():
         (_tiles(1000, 1), 1, 1000),
         (_tiles(1, 1000), 1, 1000),
         (_tiles(34, 34, _is_hole), 65, 1092),
-        (_fan(2000), 1, 1000 * 1000**2 * sin(2 * pi / 2000)),
     ],
-    ids=["strip-x", "strip-y", "grid-with-holes", "fan"],
+    ids=["strip-x", "strip-y", "grid-with-holes"],
 )
 def test_merge_2000_triangles_in_seconds(points, outlines, area, caplog):
     assert len(points) >= 2000
@@ -134,11 +159,25 @@ def test_merge_2000_triangles_in_seconds(points, outlines, area, caplog):
     start = time.time()
     merged = polygon2d_tools.merge_lbt_face_polygons(_faces(points), TOLERANCE)
 
-    # -- About 2 to 4 seconds on a laptop. Ladybug's own union needs more than 20 minutes for a strip.
+    # -- About 2 seconds on a laptop. Ladybug's own union needs more than 20 minutes for a strip.
     assert time.time() - start < 30
     assert len(merged) == outlines
     assert _net_area(merged) == pytest.approx(area, rel=1e-5)
     assert not caplog.records  # -- Not the fallback
+
+
+@pytest.mark.parametrize("gap", [0, TOLERANCE / 10])
+def test_only_the_triangles_of_a_fan_which_matter_are_compared(gap, monkeypatch):
+    """The bounds of all the triangles overlap at the center, so 200 of them make 19,900 pairs."""
+    calls = []
+    for name in ("intersect_segments", "snap_to_polygon"):
+        original = getattr(Polygon2D, name)
+        monkeypatch.setattr(Polygon2D, name, lambda *args, _original=original: calls.append(1) or _original(*args))
+
+    merged = polygon2d_tools.merge_lbt_face_polygons(_faces(_fan(200, gap)), TOLERANCE)
+
+    assert len(calls) <= 400
+    assert [p.area for p in merged] == pytest.approx([200 / 2 * 1000**2 * sin(2 * pi / 200)], rel=1e-5)
 
 
 @pytest.mark.parametrize("missing", ["ladybug_geometry.util.rounding_tolerance", "ladybug_geometry.boolean._combine"])
