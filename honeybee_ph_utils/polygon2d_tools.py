@@ -3,19 +3,22 @@
 
 """Tools for working with Ladybug.geometry2d.Polygon2D objects."""
 
+import logging
 import math
 from copy import copy
 
 try:
-    from typing import List
+    from typing import List, Tuple
 except ImportError:
     pass  # Python 2.7
 
 try:
+    from ladybug_geometry import boolean
     from ladybug_geometry.geometry2d.pointvector import Point2D, Vector2D
     from ladybug_geometry.geometry2d.polygon import Polygon2D
     from ladybug_geometry.geometry3d.face import Face3D
     from ladybug_geometry.geometry3d.plane import Plane
+    from ladybug_geometry.util import rounding_tolerance
 except ImportError as e:
     raise ImportError("Failed to import ladybug_geometry: " + str(e))
 
@@ -23,6 +26,15 @@ try:
     from honeybee_ph_utils import vector3d_tools
 except ImportError as e:
     raise ImportError("Failed to import honeybee_ph_utils: " + str(e))
+
+logger = logging.getLogger(__name__)
+
+# -- Added to the search distance for nearby polygons, so that rounding does not hide one. Larger than the
+# -- rounding error of any coordinate a building model would have.
+_ROUNDING_MARGIN = 1e-6
+
+# -- A group with no more polygons than this is joined one by one, just as Ladybug does it.
+_MAX_POLYGONS_PER_UNION = 16
 
 
 def counterclockwise_angle_between_2_Planes(_plane1, _plane2, _tolerance):
@@ -145,6 +157,111 @@ def merge_polygon_2ds(_lbt_polygon_2ds, _tolerance):
     return merged_polygon2Ds
 
 
+def _bounds(_polygon2D):
+    # type: (Polygon2D) -> Tuple[float, float, float, float]
+    """Return the (min-x, min-y, max-x, max-y) of a Polygon2D."""
+    p_min, p_max = _polygon2D.min, _polygon2D.max
+    return p_min.x, p_min.y, p_max.x, p_max.y
+
+
+def _later_neighbors(_bounds_list, _index, _distance):
+    # type: (List[Tuple[float, float, float, float]], int, float) -> List[int]
+    """Return the index of each box after the one given which is within the distance of it, in order."""
+    x_min, y_min, x_max, y_max = _bounds_list[_index]
+    x_min, y_min, x_max, y_max = x_min - _distance, y_min - _distance, x_max + _distance, y_max + _distance
+    return [
+        i
+        for i, b in enumerate(_bounds_list[_index + 1 :], _index + 1)
+        if b[0] <= x_max and b[2] >= x_min and b[1] <= y_max and b[3] >= y_min
+    ]
+
+
+def _preprocess_polygons(_polygon2Ds, _tolerance):
+    # type: (List[Polygon2D], float) -> List[boolean.BooleanPolygon]
+    """Return the same as Polygon2D.preprocess_polygons_for_boolean(), but only compare polygons which are close."""
+    polygons = []  # type: List[Polygon2D]
+    for polygon in _polygon2Ds:
+        try:
+            polygons.append(polygon.remove_colinear_vertices(_tolerance))
+        except AssertionError:
+            pass  # -- Narrower than the tolerance
+
+    # -- The order matters in both loops: each change to a polygon is seen by the pairs which follow.
+    reach = _tolerance + _ROUNDING_MARGIN
+    bounds = [_bounds(p) for p in polygons]
+    for i in range(len(polygons)):
+        for j in _later_neighbors(bounds, i, reach):
+            polygons[i], polygons[j] = Polygon2D.intersect_segments(polygons[i], polygons[j], _tolerance)
+    for i in range(len(polygons)):
+        for j in _later_neighbors(bounds, i, reach):
+            polygons[j] = polygons[i].snap_to_polygon(polygons[j], _tolerance)
+            bounds[j] = _bounds(polygons[j])
+
+    digits, base = rounding_tolerance(_tolerance / 100.0)
+    return [
+        boolean.BooleanPolygon(
+            [[(base * round(v.x / base, digits), base * round(v.y / base, digits)) for v in p.vertices]]
+        )
+        for p in polygons
+    ]
+
+
+def _union_segments(_bool_polygons, _tolerance):
+    # type: (List[boolean.BooleanPolygon], float) -> boolean._PolySegments
+    """Return the segments around the union of the polygons, found by splitting them in half by position.
+
+    The halves are joined as segments and not as finished outlines. A finished outline leaves out the vertices
+    which are almost on a straight line, and then no longer matches the polygons next to it.
+    """
+    if len(_bool_polygons) <= _MAX_POLYGONS_PER_UNION:
+        union = boolean._segments(_bool_polygons[0], _tolerance)
+        for polygon in _bool_polygons[1:]:
+            segments = boolean._segments(polygon, _tolerance)
+            union = boolean._select_union(boolean._combine(union, segments, _tolerance))
+        return union
+
+    # -- Split across the longer direction, so that the halves share as short an edge as possible
+    centers_x, centers_y = [], []  # type: List[float], List[float]
+    for polygon in _bool_polygons:
+        xs, ys = [p.x for p in polygon.regions[0]], [p.y for p in polygon.regions[0]]
+        centers_x.append(min(xs) + max(xs))
+        centers_y.append(min(ys) + max(ys))
+    centers = centers_x if max(centers_x) - min(centers_x) >= max(centers_y) - min(centers_y) else centers_y
+    order = sorted(range(len(centers)), key=lambda i: centers[i])
+    middle = len(order) // 2
+    low, high = [
+        _union_segments([_bool_polygons[i] for i in sorted(half)], _tolerance)
+        for half in (order[:middle], order[middle:])
+    ]
+
+    # -- Ladybug looks for the place of each new segment from the start of a sorted list. Adding the last ones
+    # -- first keeps that search short.
+    for half in (low, high):
+        half.segments.sort(key=lambda s: (s.start.x, s.start.y), reverse=True)
+    return boolean._select_union(boolean._combine(high, low, _tolerance))
+
+
+def _boolean_union_all(_polygon2Ds, _tolerance):
+    # type: (List[Polygon2D], float) -> List[Polygon2D]
+    """Return the same outlines as Polygon2D.boolean_union_all(), but much faster for a large group.
+
+    Ladybug adds the polygons one by one to an outline which keeps growing, so its time grows with about the cube
+    of their number. For more than _MAX_POLYGONS_PER_UNION polygons which overlap (and do not only touch), an
+    outline can start at another vertex, and the outlines can be in another order.
+    """
+    try:
+        bool_polygons = _preprocess_polygons(_polygon2Ds, _tolerance)
+        if len(bool_polygons) <= 1:
+            return []
+        union_tolerance = _tolerance / 1000.0
+        union = boolean._polygon(_union_segments(bool_polygons, union_tolerance), union_tolerance)
+        return Polygon2D._from_bool_poly(union, _tolerance)
+    except Exception as e:
+        # -- The functions used above are private to Ladybug, and might change.
+        logger.warning("Fast union of {} polygons failed. Using Ladybug's: {}".format(len(_polygon2Ds), e))
+        return Polygon2D.boolean_union_all(_polygon2Ds, _tolerance)
+
+
 def merge_lbt_face_polygons(_lbt_face3Ds, _tolerance):
     # type: (List[Face3D], float) -> List[Polygon2D]
     """Merge together the Polygon2Ds of a list of LBT-Face3Ds.
@@ -175,7 +292,7 @@ def merge_lbt_face_polygons(_lbt_face3Ds, _tolerance):
 
         # ---------------------------------------------------------------------
         # -- Try and merge all the new Polygon2Ds together into a single one.
-        merged_polygon2Ds = Polygon2D.boolean_union_all(translated_polygon2Ds, _tolerance)
+        merged_polygon2Ds = _boolean_union_all(translated_polygon2Ds, _tolerance)
     except Exception:
         merged_polygon2Ds = list(lbt_face3D_polygon2Ds)
 
