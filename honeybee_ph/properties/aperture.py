@@ -140,12 +140,13 @@ class ShadingDimensions(object):
         # type: (Dict) -> ShadingDimensions
         new_obj = cls()
 
-        new_obj.d_hori = _input_dict["d_hori"]
-        new_obj.h_hori = _input_dict["h_hori"]
-        new_obj.d_reveal = _input_dict["d_reveal"]
-        new_obj.o_reveal = _input_dict["o_reveal"]
-        new_obj.d_over = _input_dict["d_over"]
-        new_obj.o_over = _input_dict["o_over"]
+        # -- Use get: an Aperture outside an HB Room was not read before 2.0.8, so its dict may be incomplete (#255).
+        new_obj.d_hori = _input_dict.get("d_hori", None)
+        new_obj.h_hori = _input_dict.get("h_hori", None)
+        new_obj.d_reveal = _input_dict.get("d_reveal", None)
+        new_obj.o_reveal = _input_dict.get("o_reveal", None)
+        new_obj.d_over = _input_dict.get("d_over", None)
+        new_obj.o_over = _input_dict.get("o_over", None)
 
         return new_obj
 

@@ -254,8 +254,12 @@ class PhApertureInstallType(_base._Base):
     @classmethod
     def from_dict(cls, _input_dict):
         # type: (dict) -> PhApertureInstallType
-        new_obj = cls(_input_dict["identifier"])
-        new_obj.set_base_attrs_from_dict(_input_dict)
+        # -- An Aperture outside an HB Room was not read before 2.0.8, so its dict may be incomplete (#255).
+        # -- Fill in the defaults here: the base class loader is shared, and stays strict for the other constructions.
+        new_obj = cls(_input_dict.get("identifier", "_unnamed_install_type_"))
+        base_attrs = new_obj.to_dict()
+        base_attrs.update(_input_dict)
+        new_obj.set_base_attrs_from_dict(base_attrs)
         new_obj.psi_install = _input_dict.get("psi_install", new_obj.psi_install)
         new_obj.source = _input_dict.get("source", new_obj.source)
         return new_obj
