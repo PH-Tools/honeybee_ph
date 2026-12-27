@@ -7,6 +7,11 @@ def test_blank_abridged_dict_is_omitted():
     assert p1.to_dict(abridged=True) == {}
 
 
+def test_old_abridged_dict_still_loads():
+    p1 = FacePhHvacProperties.from_dict({"type": "FacePhHvacPropertiesAbridged"}, None)
+    assert p1.to_dict(abridged=True) == {}
+
+
 def test_unabridged_dict_round_trip():
     p1 = FacePhHvacProperties(_host=None)
     d1 = p1.to_dict(abridged=False)

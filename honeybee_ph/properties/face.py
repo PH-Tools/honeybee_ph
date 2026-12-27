@@ -65,8 +65,7 @@ class FacePhProperties(object):
 
         Arguments:
         ----------
-            * _face_prop_dict (dict): A FacePhPropertiesAbridged dictionary loaded from
-                the Face object itself. Unabridged.
+            * _face_prop_dict (Optional[dict]): The Face's 'ph' dictionary from an HB Model, or None.
 
         Returns:
         --------

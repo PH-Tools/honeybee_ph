@@ -106,3 +106,15 @@ def test_old_dict_with_blank_properties_still_loads():
     model2 = Model.from_dict(d1)
     assert model2.orphaned_shades[0].properties.ph.id_num == 0
     assert model2.rooms[0].faces[0].properties.ph.id_num == 0
+
+
+def test_applying_blank_properties_resets_an_existing_id_num():
+    model, room, shade = _build_model()
+    blank = model.to_dict()
+    shade.properties.ph.id_num = 7
+    room.faces[0].properties.ph.id_num = 3
+
+    model.properties.ph.apply_properties_from_dict(blank)
+
+    assert model.shades[0].properties.ph.id_num == 0
+    assert model.faces[0].properties.ph.id_num == 0

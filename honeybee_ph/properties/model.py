@@ -418,8 +418,6 @@ class ModelPhProperties(object):
             door.properties.ph.apply_properties_from_dict(dr_dict)
 
         for shade, shd_dict in zip(self.host.shades, shd_ph_dicts):
-            if not shd_dict:
-                continue
             shade.properties.ph.apply_properties_from_dict(shd_dict)
 
 
