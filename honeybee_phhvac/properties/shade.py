@@ -36,12 +36,11 @@ class ShadePhHvacProperties(object):
 
     def to_dict(self, abridged=False):
         # type: (bool) -> dict[str, dict]
-        d = {}
-        if abridged == False:
-            d["type"] = "ShadePhHvacProperties"
-        else:
-            d["type"] = "ShadePhHvacPropertiesAbridged"
-        return {"ph_hvac": d}
+        # -- Blank properties write nothing inside a Model (#247).
+        if abridged:
+            return {}
+
+        return {"ph_hvac": {"type": "ShadePhHvacProperties"}}
 
     @classmethod
     def from_dict(cls, _dict, host):

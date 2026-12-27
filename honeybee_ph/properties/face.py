@@ -4,7 +4,7 @@
 """HB-Face Passive House (PH) Properties."""
 
 try:
-    from typing import Any, Dict
+    from typing import Any, Dict, Optional
 except ImportError:
     pass  # Python 2.7
 
@@ -38,6 +38,10 @@ class FacePhProperties(object):
 
     def to_dict(self, abridged=False):
         # type: (bool) -> dict[str, dict]
+        # -- Blank properties write nothing inside a Model (#247).
+        if abridged and not self.id_num:
+            return {}
+
         d = {}
         t = "FacePhProperties" if not abridged else "FacePhPropertiesAbridged"
         d.update({"type": t})
@@ -56,16 +60,17 @@ class FacePhProperties(object):
         return new_prop
 
     def apply_properties_from_dict(self, _face_prop_dict):
-        # type: (Dict[str, Any]) -> None
+        # type: (Optional[Dict[str, Any]]) -> None
         """Apply properties from an FacePhPropertiesAbridged dictionary.
 
         Arguments:
         ----------
-            * _face_prop_dict (dict): A FacePhPropertiesAbridged dictionary loaded from
-                the Face object itself. Unabridged.
+            * _face_prop_dict (Optional[dict]): The Face's 'ph' dictionary from an HB Model, or None.
 
         Returns:
         --------
             * None
         """
+        # -- '_face_prop_dict' is None when the file has no 'ph' dict (#247).
+        self.id_num = (_face_prop_dict or {}).get("id_num", 0)
         return None

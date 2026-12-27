@@ -403,6 +403,7 @@ class ModelPhProperties(object):
                 faces.append(face)
                 for aperture in face.apertures:
                     apertures.append(aperture)
+        faces.extend(self.host.orphaned_faces)  # -- After the HB Room Faces, the same order as 'face_ph_dicts'
 
         for face, face_dict in zip(faces, face_ph_dicts):
             face.properties.ph.apply_properties_from_dict(face_dict)
@@ -415,6 +416,9 @@ class ModelPhProperties(object):
             if not dr_dict:
                 continue
             door.properties.ph.apply_properties_from_dict(dr_dict)
+
+        for shade, shd_dict in zip(self.host.shades, shd_ph_dicts):
+            shade.properties.ph.apply_properties_from_dict(shd_dict)
 
 
 def check_links_have_their_model_extension(data, extension, link_keys):
