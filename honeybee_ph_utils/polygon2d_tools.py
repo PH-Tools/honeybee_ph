@@ -5,10 +5,11 @@
 
 import logging
 import math
+from collections import defaultdict
 from copy import copy
 
 try:
-    from typing import List, Tuple
+    from typing import Dict, Iterable, List, Optional, Set, Tuple
 except ImportError:
     pass  # Python 2.7
 
@@ -18,7 +19,6 @@ try:
     from ladybug_geometry.geometry2d.polygon import Polygon2D
     from ladybug_geometry.geometry3d.face import Face3D
     from ladybug_geometry.geometry3d.plane import Plane
-    from ladybug_geometry.util import rounding_tolerance
 except ImportError as e:
     raise ImportError("Failed to import ladybug_geometry: " + str(e))
 
@@ -157,69 +157,169 @@ def merge_polygon_2ds(_lbt_polygon_2ds, _tolerance):
     return merged_polygon2Ds
 
 
-def _bounds(_polygon2D):
-    # type: (Polygon2D) -> Tuple[float, float, float, float]
-    """Return the (min-x, min-y, max-x, max-y) of a Polygon2D."""
-    p_min, p_max = _polygon2D.min, _polygon2D.max
-    return p_min.x, p_min.y, p_max.x, p_max.y
+class _Outline(object):
+    """A Polygon2D, and what is needed to find quickly which points are close to it."""
+
+    def __init__(self, _polygon2D):
+        # type: (Polygon2D) -> None
+        self.polygon = _polygon2D
+        self.points = [(v.x, v.y) for v in _polygon2D.vertices]
+        self.unique_points = set(self.points)
+        xs, ys = [p[0] for p in self.points], [p[1] for p in self.points]
+        self.bounds = (min(xs), min(ys), max(xs), max(ys))
+        self._edges = None  # type: Optional[List[Tuple[float, float, float, float, float]]]
+
+    @property
+    def edges(self):
+        # type: () -> List[Tuple[float, float, float, float, float]]
+        """The start (x, y), the direction (x, y) and the squared length of each edge."""
+        if self._edges is None:
+            self._edges = []
+            for (x1, y1), (x2, y2) in zip(self.points, self.points[1:] + self.points[:1]):
+                self._edges.append((x1, y1, x2 - x1, y2 - y1, (x2 - x1) ** 2 + (y2 - y1) ** 2))
+        return self._edges
+
+    def is_near_any(self, _points, _distance):
+        # type: (Iterable[Tuple[float, float]], float) -> bool
+        """Return True if any of the points is within the distance of an edge."""
+        x_min, y_min, x_max, y_max = self.bounds
+        limit = _distance**2
+        for x, y in _points:
+            if x < x_min - _distance or x > x_max + _distance or y < y_min - _distance or y > y_max + _distance:
+                continue
+            for x1, y1, dx, dy, length_squared in self.edges:
+                along = ((x - x1) * dx + (y - y1) * dy) / length_squared if length_squared else 0.0
+                along = max(0.0, min(1.0, along))
+                if (x1 + along * dx - x) ** 2 + (y1 + along * dy - y) ** 2 <= limit:
+                    return True
+        return False
 
 
-def _later_neighbors(_bounds_list, _index, _distance):
-    # type: (List[Tuple[float, float, float, float]], int, float) -> List[int]
-    """Return the index of each box after the one given which is within the distance of it, in order."""
-    x_min, y_min, x_max, y_max = _bounds_list[_index]
+def _later_neighbors(_outlines, _index, _distance):
+    # type: (List[_Outline], int, float) -> List[int]
+    """Return the index of each outline after the one given whose bounds are within the distance of it, in order."""
+    x_min, y_min, x_max, y_max = _outlines[_index].bounds
     x_min, y_min, x_max, y_max = x_min - _distance, y_min - _distance, x_max + _distance, y_max + _distance
+    bounds = [o.bounds for o in _outlines[_index + 1 :]]
     return [
         i
-        for i, b in enumerate(_bounds_list[_index + 1 :], _index + 1)
+        for i, b in enumerate(bounds, _index + 1)
         if b[0] <= x_max and b[2] >= x_min and b[1] <= y_max and b[3] >= y_min
     ]
 
 
+def _align_vertices(_polygon2Ds, _distance):
+    # type: (List[Polygon2D], float) -> List[Polygon2D]
+    """Give vertices which differ only by a rounding error the coordinates of the first one."""
+    cells = {}  # type: Dict[Tuple[int, int], Point2D]
+    polygons = []
+    for polygon in _polygon2Ds:
+        vertices = []
+        for v in polygon.vertices:
+            x, y = int(math.floor(v.x / _distance)), int(math.floor(v.y / _distance))
+            for key in [(x + i, y + j) for i in (0, -1, 1) for j in (0, -1, 1)]:
+                if key in cells and v.is_equivalent(cells[key], _distance):
+                    vertices.append(cells[key])
+                    break
+            else:
+                cells[(x, y)] = v
+                vertices.append(v)
+        polygons.append(Polygon2D(vertices))
+    return polygons
+
+
 def _preprocess_polygons(_polygon2Ds, _tolerance):
     # type: (List[Polygon2D], float) -> List[boolean.BooleanPolygon]
-    """Return the same as Polygon2D.preprocess_polygons_for_boolean(), but only compare polygons which are close."""
+    """Return the same as Polygon2D.preprocess_polygons_for_boolean(), but only compare polygons where it matters.
+
+    Two polygons can only change each other where a vertex of one is close to an edge of the other. A vertex
+    which both of them have changes nothing.
+    """
+    # -- Not in every version of Ladybug which this package allows, so not imported with the others
+    from ladybug_geometry.util import rounding_tolerance
+
     polygons = []  # type: List[Polygon2D]
     for polygon in _polygon2Ds:
         try:
             polygons.append(polygon.remove_colinear_vertices(_tolerance))
         except AssertionError:
             pass  # -- Narrower than the tolerance
+    outlines = [_Outline(p) for p in _align_vertices(polygons, _tolerance * _ROUNDING_MARGIN)]
+
+    # -- Ladybug compares the x and y of two vertices, so they can be a little further apart than the tolerance
+    reach = _tolerance * 1.5 + _ROUNDING_MARGIN
 
     # -- The order matters in both loops: each change to a polygon is seen by the pairs which follow.
-    reach = _tolerance + _ROUNDING_MARGIN
-    bounds = [_bounds(p) for p in polygons]
-    for i in range(len(polygons)):
-        for j in _later_neighbors(bounds, i, reach):
-            polygons[i], polygons[j] = Polygon2D.intersect_segments(polygons[i], polygons[j], _tolerance)
-    for i in range(len(polygons)):
-        for j in _later_neighbors(bounds, i, reach):
-            polygons[j] = polygons[i].snap_to_polygon(polygons[j], _tolerance)
-            bounds[j] = _bounds(polygons[j])
+    for i in range(len(outlines)):
+        for j in _later_neighbors(outlines, i, reach):
+            a, b = outlines[i], outlines[j]
+            if a.is_near_any(b.unique_points - a.unique_points, reach) or b.is_near_any(
+                a.unique_points - b.unique_points, reach
+            ):
+                polygon_a, polygon_b = Polygon2D.intersect_segments(a.polygon, b.polygon, _tolerance)
+                outlines[i], outlines[j] = _Outline(polygon_a), _Outline(polygon_b)
+    for i in range(len(outlines)):
+        a = outlines[i]
+        # -- Of two vertices closer than the tolerance, Ladybug always uses the first
+        vertices = a.polygon.vertices
+        fixed = set()  # type: Set[Tuple[float, float]]
+        for k, v in enumerate(vertices):
+            if not any(v.is_equivalent(other, _tolerance) for other in vertices[:k]):
+                fixed.add((v.x, v.y))
+        for j in _later_neighbors(outlines, i, reach):
+            if a.is_near_any(outlines[j].unique_points - fixed, reach):
+                outlines[j] = _Outline(a.polygon.snap_to_polygon(outlines[j].polygon, _tolerance))
 
     digits, base = rounding_tolerance(_tolerance / 100.0)
     return [
         boolean.BooleanPolygon(
-            [[(base * round(v.x / base, digits), base * round(v.y / base, digits)) for v in p.vertices]]
+            [[(base * round(x / base, digits), base * round(y / base, digits)) for x, y in o.points]]
         )
-        for p in polygons
+        for o in outlines
     ]
 
 
-def _union_segments(_bool_polygons, _tolerance):
+def _are_closed(_segments, _tolerance):
+    # type: (List[boolean._Segment], float) -> bool
+    """Return True if the segments form closed outlines. Ladybug leaves out an outline with a gap in it."""
+    # -- An even number of segments meets at each point of a closed outline
+    counts = defaultdict(int)  # type: Dict[Tuple[float, float], int]
+    for segment in _segments:
+        for p in (segment.start, segment.end):
+            counts[(p.x, p.y)] += 1
+
+    # -- The points which are left must be pairs which differ by a rounding error
+    remaining = sorted(p for p, count in counts.items() if count % 2)
+    while remaining:
+        x, y = remaining.pop()
+        for k in range(len(remaining) - 1, -1, -1):
+            if x - remaining[k][0] >= _tolerance:
+                return False
+            if abs(y - remaining[k][1]) < _tolerance:
+                del remaining[k]
+                break
+        else:
+            return False
+    return True
+
+
+def _union_one_by_one(_bool_polygons, _tolerance):
+    # type: (List[boolean.BooleanPolygon], float) -> boolean._PolySegments
+    """Return the segments around the union of the polygons, found as boolean.union_all() does."""
+    union = boolean._segments(_bool_polygons[0], _tolerance)
+    for polygon in _bool_polygons[1:]:
+        segments = boolean._segments(polygon, _tolerance)
+        union = boolean._select_union(boolean._combine(union, segments, _tolerance))
+    return union
+
+
+def _union_halves(_bool_polygons, _tolerance):
     # type: (List[boolean.BooleanPolygon], float) -> boolean._PolySegments
     """Return the segments around the union of the polygons, found by splitting them in half by position.
 
     The halves are joined as segments and not as finished outlines. A finished outline leaves out the vertices
     which are almost on a straight line, and then no longer matches the polygons next to it.
     """
-    if len(_bool_polygons) <= _MAX_POLYGONS_PER_UNION:
-        union = boolean._segments(_bool_polygons[0], _tolerance)
-        for polygon in _bool_polygons[1:]:
-            segments = boolean._segments(polygon, _tolerance)
-            union = boolean._select_union(boolean._combine(union, segments, _tolerance))
-        return union
-
     # -- Split across the longer direction, so that the halves share as short an edge as possible
     centers_x, centers_y = [], []  # type: List[float], List[float]
     for polygon in _bool_polygons:
@@ -241,6 +341,21 @@ def _union_segments(_bool_polygons, _tolerance):
     return boolean._select_union(boolean._combine(high, low, _tolerance))
 
 
+def _union_segments(_bool_polygons, _tolerance):
+    # type: (List[boolean.BooleanPolygon], float) -> boolean._PolySegments
+    """Return the segments around the union of the polygons."""
+    if len(_bool_polygons) > _MAX_POLYGONS_PER_UNION:
+        # -- Details about as small as the tolerance can fail in one order and not in another. Only the part
+        # -- which failed is done again, in Ladybug's order.
+        try:
+            union = _union_halves(_bool_polygons, _tolerance)
+            if _are_closed(union.segments, _tolerance):
+                return union
+        except Exception as e:
+            logger.debug("Union of {} polygons by halves failed: {}".format(len(_bool_polygons), e))
+    return _union_one_by_one(_bool_polygons, _tolerance)
+
+
 def _boolean_union_all(_polygon2Ds, _tolerance):
     # type: (List[Polygon2D], float) -> List[Polygon2D]
     """Return the same outlines as Polygon2D.boolean_union_all(), but much faster for a large group.
@@ -256,8 +371,9 @@ def _boolean_union_all(_polygon2Ds, _tolerance):
         union_tolerance = _tolerance / 1000.0
         union = boolean._polygon(_union_segments(bool_polygons, union_tolerance), union_tolerance)
         return Polygon2D._from_bool_poly(union, _tolerance)
-    except Exception as e:
-        # -- The functions used above are private to Ladybug, and might change.
+    except (AttributeError, ImportError, TypeError) as e:
+        # -- Some of the functions used above are private to Ladybug, or are not in its older versions. Any other
+        # -- error is about the polygons, and Ladybug's own union would stop with the same one.
         logger.warning("Fast union of {} polygons failed. Using Ladybug's: {}".format(len(_polygon2Ds), e))
         return Polygon2D.boolean_union_all(_polygon2Ds, _tolerance)
 

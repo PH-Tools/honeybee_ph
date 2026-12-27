@@ -2,7 +2,7 @@
 
 import random
 import time
-from math import cos, sin
+from math import cos, pi, sin
 
 import pytest
 from ladybug_geometry.geometry2d.pointvector import Point2D
@@ -32,6 +32,12 @@ def _bricks(_columns, _rows):
         for y in range(_rows)
         for x in [column * 2 + (y % 3) * 0.7 for column in range(_columns)]
     ]
+
+
+def _fan(_count, _radius=1000):
+    """Triangles which all share the center of a circle."""
+    rim = [(_radius * cos(2 * pi * i / _count), _radius * sin(2 * pi * i / _count)) for i in range(_count)]
+    return [[(0, 0), rim[i - 1], rim[i]] for i in range(_count)]
 
 
 def _is_hole(_column, _row):
@@ -70,13 +76,14 @@ def _net_area(_polygons):
 
 @pytest.mark.parametrize("seed", range(4))
 @pytest.mark.parametrize("origin", [(0, 0), (5000, -20000)])
-@pytest.mark.parametrize("shape", ["gaps", "holes", "bricks"])
+@pytest.mark.parametrize("shape", ["gaps", "holes", "bricks", "fan"])
 def test_split_union_matches_ladybug(shape, origin, seed):
     rand = random.Random(seed)
     points = {
         "gaps": lambda: _tiles(8, 5, lambda column, row: rand.random() < 0.2),
         "holes": lambda: _tiles(7, 5, _is_hole),
         "bricks": lambda: _bricks(6, 7),
+        "fan": lambda: _fan(40),
     }[shape]()
     polygons = _placed(points, rand, origin)
     assert len(polygons) > 2 * polygon2d_tools._MAX_POLYGONS_PER_UNION
@@ -97,36 +104,54 @@ def test_split_union_of_overlapping_polygons_covers_the_same_area():
     assert sorted(p.area for p in result) == pytest.approx(sorted(p.area for p in expected), abs=TOLERANCE)
 
 
+def test_outline_is_kept_if_joining_the_halves_leaves_a_gap():
+    """Rows about as thin as the tolerance, where Ladybug's union depends on the order of the polygons."""
+    points = [
+        [(x, y), (x + 1, y), (x + 1, y + 0.005), (x, y + 0.005)]
+        for y, offset in [(0, 0.0015), (0.005, 0.0012), (0.01, 0.0019), (0.015, 0.00101)]
+        for x in [column + offset for column in range(5)]
+    ]
+    points.pop(7)  # -- Leaves a hole
+    random.Random(21).shuffle(points)
+
+    merged = polygon2d_tools.merge_lbt_face_polygons(_faces(points), TOLERANCE)
+    assert sorted(p.area for p in merged) == pytest.approx([0.005, 0.1], abs=1e-5)
+
+
 @pytest.mark.parametrize(
-    "points, outlines",
-    [(_tiles(1000, 1), 1), (_tiles(1, 1000), 1), (_tiles(34, 34, _is_hole), 65)],
-    ids=["strip-x", "strip-y", "grid-with-holes"],
+    "points, outlines, area",
+    [
+        (_tiles(1000, 1), 1, 1000),
+        (_tiles(1, 1000), 1, 1000),
+        (_tiles(34, 34, _is_hole), 65, 1092),
+        (_fan(2000), 1, 1000 * 1000**2 * sin(2 * pi / 2000)),
+    ],
+    ids=["strip-x", "strip-y", "grid-with-holes", "fan"],
 )
-def test_merge_2000_triangles_in_seconds(points, outlines, caplog):
+def test_merge_2000_triangles_in_seconds(points, outlines, area, caplog):
     assert len(points) >= 2000
 
     start = time.time()
     merged = polygon2d_tools.merge_lbt_face_polygons(_faces(points), TOLERANCE)
 
-    # -- About 2 seconds on a laptop. Ladybug's own union needs more than 20 minutes for a strip.
+    # -- About 2 to 4 seconds on a laptop. Ladybug's own union needs more than 20 minutes for a strip.
     assert time.time() - start < 30
     assert len(merged) == outlines
-    assert _net_area(merged) == pytest.approx(len(points) / 2, abs=0.01)
+    assert _net_area(merged) == pytest.approx(area, rel=1e-5)
     assert not caplog.records  # -- Not the fallback
 
 
-def test_uses_ladybug_if_the_split_union_fails(monkeypatch, caplog):
-    faces = _faces(_tiles(5, 4))
-    expected = polygon2d_tools.merge_lbt_face_polygons(faces, TOLERANCE)
+@pytest.mark.parametrize("missing", ["ladybug_geometry.util.rounding_tolerance", "ladybug_geometry.boolean._combine"])
+def test_uses_ladybug_if_a_function_is_missing(missing, monkeypatch, caplog):
+    """Older versions of Ladybug have no rounding_tolerance(), and the other functions are private to it."""
+    polygons = _placed(_tiles(5, 4), random.Random(0), (0, 0))
+    expected = Polygon2D.boolean_union_all(polygons, TOLERANCE)
 
-    def _fail(*args):
-        raise AttributeError("not in this version of Ladybug")
+    monkeypatch.delattr(missing)
+    monkeypatch.setattr(Polygon2D, "boolean_union_all", lambda *args: expected)
 
-    monkeypatch.setattr(polygon2d_tools, "_union_segments", _fail)
-    merged = polygon2d_tools.merge_lbt_face_polygons(faces, TOLERANCE)
-
-    assert [p.vertices for p in merged] == [p.vertices for p in expected]
-    assert "not in this version of Ladybug" in caplog.text
+    assert polygon2d_tools._boolean_union_all(polygons, TOLERANCE) is expected
+    assert missing.split(".")[-1] in caplog.text
 
 
 def test_polygons_narrower_than_the_tolerance_are_left_out():
