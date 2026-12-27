@@ -87,6 +87,14 @@ def _faces(_points):
     return [Face3D([Point3D(x, y, 3) for x, y in points]) for points in _points]
 
 
+def _ladybug_union_segments(_polygons, _tolerance):
+    """The segments of boolean.union_all(), before they are joined to outlines."""
+    union = boolean._segments(_polygons[0], _tolerance)
+    for polygon in _polygons[1:]:
+        union = boolean._select_union(boolean._combine(union, boolean._segments(polygon, _tolerance), _tolerance))
+    return union
+
+
 def _net_area(_polygons):
     """The area of the largest outline, less the holes in it."""
     areas = sorted(p.area for p in _polygons)
@@ -177,19 +185,13 @@ def test_union_one_by_one_matches_ladybug(height, seed):
         TOLERANCE,
     )
 
-    def _ladybug(_polygons, _tolerance):
-        union = boolean._segments(_polygons[0], _tolerance)
-        for polygon in _polygons[1:]:
-            union = boolean._select_union(boolean._combine(union, boolean._segments(polygon, _tolerance), _tolerance))
-        return union
-
     def _segments_or_error(_union):
         try:
             return [str(s) for s in _union(polygons, TOLERANCE / 1000).segments]
         except Exception as e:
             return str(e)  # -- Ladybug cannot join some of these
 
-    assert _segments_or_error(polygon2d_tools._union_one_by_one) == _segments_or_error(_ladybug)
+    assert _segments_or_error(polygon2d_tools._union_one_by_one) == _segments_or_error(_ladybug_union_segments)
 
 
 def test_clean_up_matches_ladybug_for_a_gap_equal_to_the_tolerance():
@@ -254,6 +256,29 @@ def test_no_outline_is_lost_where_edges_cross_at_nearly_the_same_x():
     result = polygon2d_tools._boolean_union_all(polygons, TOLERANCE)
     assert len(result) == 5
     assert sorted(p.area for p in result) == pytest.approx(sorted(p.area for p in expected))
+
+
+def test_union_one_by_one_matches_ladybug_for_a_long_chain_of_nearly_equal_x():
+    """Two outlines cross 150 times. The x of each crossing is less than the tolerance from the next one."""
+    first, second = [(-20, -5)], [(-21, -6)]
+    for i in range(150):
+        length = 1 + (150 - i) * 0.001
+        y, x = 3.2 * i, -11 * length + (150 - i) * 0.00001
+        rising, falling = [(x, y - 1.1), (length, y + 0.1)], [(length, y - 0.1), (x, y + 1.1)]
+        first += falling if i % 2 else rising
+        second += rising if i % 2 else falling
+    points = [
+        first + [(-20, 485)],
+        second + [(-21, 486)],
+        [(0.00011, 150), (1, 150), (1, 151), (0.00011, 151)],
+    ]
+    polygons = Polygon2D.preprocess_polygons_for_boolean(
+        [Polygon2D([Point2D(*v) for v in p]) for p in points], TOLERANCE
+    )
+
+    expected = _ladybug_union_segments(polygons, TOLERANCE / 1000)
+    result = polygon2d_tools._union_one_by_one(polygons, TOLERANCE / 1000)
+    assert [str(s) for s in result.segments] == [str(s) for s in expected.segments]
 
 
 def test_faces_shifted_by_the_tolerance_are_merged():

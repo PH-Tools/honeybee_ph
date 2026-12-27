@@ -572,25 +572,20 @@ class _EventList(getattr(boolean, "_LinkedList", object)):  # -- It is private, 
 
     Ladybug looks for each place from the start of the list. While the segments are loaded, this list looks from
     the last one added, since the next one is often close to it. The order of the list is the same.
+
+    Ladybug sorts by x, and by y if the x of two points differs by less than the tolerance. So the list is not
+    strictly sorted by either. Each end knows how far the list has come before it: the largest x, and the largest
+    y of those near that x. That shows which ends Ladybug would pass in any case.
     """
 
     def __init__(self, _tolerance):
         # type: (float) -> None
         boolean._LinkedList.__init__(self)
         self.root = self._LinkedList__root  # type: ignore
+        self.root.farthest = (float("-inf"), float("-inf"))
         self.last_added = self.root
         self.is_loading = True
-        # -- Ladybug sorts by x, and by y if the x of two points differs by less than the tolerance
-        self.margin = _tolerance * 100.0
-        self.x_by_cell = {}  # type: Dict[int, float | None]
-
-    def is_only_x_nearby(self, _x):
-        # type: (float) -> bool
-        """Return True if every point which was added within the margin of an x has exactly the same x."""
-        cell = int(math.floor(_x / self.margin))
-        is_only_x = all(self.x_by_cell.get(i, _x) == _x for i in (cell - 1, cell, cell + 1))
-        self.x_by_cell[cell] = _x if self.x_by_cell.get(cell, _x) == _x else None
-        return is_only_x
+        self.tolerance = _tolerance
 
     def getHead(self):
         # type: () -> boolean._Node
@@ -601,13 +596,8 @@ class _EventList(getattr(boolean, "_LinkedList", object)):  # -- It is private, 
         # type: (boolean._Node, Callable[[boolean._Node], bool]) -> None
         previous = self.root
         if self.is_loading:
-            x, y = _node.pt.x, _node.pt.y
-            # -- The y alone only gives a safe place to start if no other x is close enough to be sorted by y
-            use_y = self.is_only_x_nearby(x)
             previous = self.last_added
-            while previous is not self.root and not (
-                previous.pt.x < x - self.margin or (use_y and previous.pt.x == x and previous.pt.y < y - self.margin)
-            ):
+            while not self.is_past(previous, _node.pt):
                 previous = previous.previous
         following = previous.next
         while following is not None and not _check(following):
@@ -615,7 +605,36 @@ class _EventList(getattr(boolean, "_LinkedList", object)):  # -- It is private, 
         previous.next, _node.previous, _node.next = _node, previous, following
         if following is not None:
             following.previous = _node
-        self.last_added = _node
+        if self.is_loading:
+            self.last_added = _node
+            self.update_farthest(_node)
+
+    def is_past(self, _node, _point):
+        # type: (boolean._Node, boolean.BooleanPoint) -> bool
+        """Return True if a point belongs after this node and after all those before it."""
+        if _node is self.root:
+            return True
+        x, y = _node.farthest
+        if x < _point.x - 2 * self.tolerance:
+            return True
+        return x <= _point.x + 0.5 * self.tolerance and y < _point.y - 2 * self.tolerance
+
+    def update_farthest(self, _node):
+        # type: (boolean._Node) -> None
+        """Set how far the list has come at a new node, and at those after it as far as that changes them."""
+        node, is_new = _node, True
+        while node is not None:
+            x, y = node.previous.farthest
+            if node.pt.x > x + 2 * self.tolerance:
+                farthest = (node.pt.x, node.pt.y)
+            elif node.pt.x >= x - 2 * self.tolerance:
+                farthest = (max(x, node.pt.x), max(y, node.pt.y))
+            else:
+                farthest = (x, y)
+            if not is_new and farthest == node.farthest:
+                return
+            node.farthest = farthest
+            node, is_new = node.next, False
 
 
 def _get_segments(_bool_polygon, _tolerance):
