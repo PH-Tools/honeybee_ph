@@ -4,6 +4,6 @@
 # In Rhino, use hbph_installer_v1.ghx instead. It leaves your Ladybug Tools version as it is.
 honeybee-ph==1.33.105
 PHX==1.61.37
-PH-units==1.5.43
+PH-units==1.5.44
 honeybee-core==1.64.93
 honeybee-energy==1.128.16
