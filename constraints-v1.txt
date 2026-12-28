@@ -3,7 +3,7 @@
 #   pip install -c https://raw.githubusercontent.com/PH-Tools/honeybee_ph/main/constraints-v1.txt honeybee-ph "PHX[all]"
 # In Rhino, use hbph_installer_v1.ghx instead. It leaves your Ladybug Tools version as it is.
 honeybee-ph==1.33.105
-PHX==1.61.37
+PHX==2.1.41
 PH-units==1.5.43
 honeybee-core==1.64.93
 honeybee-energy==1.128.16
