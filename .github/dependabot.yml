@@ -9,3 +9,6 @@ updates:
     directory: "/" # Location of package manifests
     schedule:
       interval: "daily"
+    # -- The last 1.x set, for going back from 2.0 (docs/migrating-to-2.md). It never changes.
+    exclude-paths:
+      - "constraints-v1.txt"
