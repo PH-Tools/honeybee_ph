@@ -54,16 +54,29 @@ PYTHON_3_ONLY_MODULES = {
 }
 
 
+def _imports_on_load(_statements):
+    """Yield each import that runs when the module loads, and that stops the load if it fails."""
+    for node in _statements:
+        if isinstance(node, (ast.Import, ast.ImportFrom)):
+            yield node
+        elif isinstance(node, ast.If):
+            yield from _imports_on_load(node.body + node.orelse)
+        elif isinstance(node, ast.Try):
+            if any(isinstance(child, ast.Raise) for handler in node.handlers for child in ast.walk(handler)):
+                yield from _imports_on_load(node.body)
+            for handler in node.handlers:
+                yield from _imports_on_load(handler.body)
+            yield from _imports_on_load(node.orelse + node.finalbody)
+
+
 def _unguarded_python_3_imports(_source):
-    """Return the line numbers of each import of a Python 3 module at the top level, outside a 'try'."""
+    """Return the line numbers of each import of a Python 3 module that stops the load in Python 2.7."""
     lines = []
-    for node in ast.parse(_source).body:
+    for node in _imports_on_load(ast.parse(_source).body):
         if isinstance(node, ast.Import):
             names = [alias.name for alias in node.names]
-        elif isinstance(node, ast.ImportFrom) and node.level == 0:
-            names = [node.module]
         else:
-            continue
+            names = [node.module] if node.level == 0 else []
         if any(name.split(".")[0] in PYTHON_3_ONLY_MODULES for name in names):
             lines.append(node.lineno)
     return lines
@@ -82,6 +95,16 @@ def test_no_unguarded_python_3_import(package):
     )
 
 
-def test_the_import_check_finds_both_forms():
-    source = "import statistics\nfrom pathlib import Path\nimport math\ntry:\n    from typing import Any\nexcept ImportError:\n    pass\n"
-    assert _unguarded_python_3_imports(source) == [1, 2]
+@pytest.mark.parametrize(
+    ("source", "lines"),
+    [
+        ("import math\nimport statistics\nfrom pathlib import Path\n", [2, 3]),
+        ("try:\n    import statistics\nexcept ImportError as e:\n    raise ImportError(e)\n", [2]),
+        ("if True:\n    import statistics\n", [2]),
+        ("try:\n    from typing import Any\nexcept ImportError:\n    pass\n", []),
+        ("def func():\n    import statistics\n", []),
+    ],
+    ids=["top level", "raised again", "in an if", "guarded", "in a function"],
+)
+def test_the_import_check(source, lines):
+    assert _unguarded_python_3_imports(source) == lines

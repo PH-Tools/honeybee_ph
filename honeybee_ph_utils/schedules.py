@@ -89,6 +89,24 @@ def calc_four_part_vent_sched_values_from_hb_room(_hb_room, _use_dcv=True):
     vent_m3s_total = ventilation.hb_room_peak_ventilation_airflow_by_zone(_hb_room)
     occ_m3s_total = ventilation.hb_room_peak_ventilation_airflow_by_occupancy(_hb_room)
 
+    peak_total_m3s = vent_m3s_total + occ_m3s_total
+    if peak_total_m3s == 0:
+        return FourPartSched(
+            SchedItem(1.0, 1.0),
+            SchedItem(0.0, 0.0),
+            SchedItem(0.0, 0.0),
+            SchedItem(0.0, 0.0),
+        )
+
+    if not _use_dcv:
+        # -- No DCV = Use constant flow rate, regardless of occupancy level.
+        return FourPartSched(
+            SchedItem(1.0, 24.0),
+            SchedItem(0.0, 0.0),
+            SchedItem(0.0, 0.0),
+            SchedItem(0.0, 0.0),
+        )
+
     # -------------------------------------------------------------------------
     # 2) Get the Occupancy + Ventilation Schedule values for the year
     # -- Use try/ excepting since some honeybee programs don't have these attrs.
@@ -112,26 +130,11 @@ def calc_four_part_vent_sched_values_from_hb_room(_hb_room, _use_dcv=True):
     # 3) Calc the Hourly Airflows, taking the Schedules into account
     # Note: Should BOTH the by_zone AND the by_person flow-rates be modulated?
     # currently yes: both are being affected. Should ONLY the by_person rates be affected?
-    if _use_dcv:
-        # -- YES DCV = Modulate the flow rates based on occupancy level.
-        hourly_m3s_for_occ = (occ_m3s_total * _ for _ in schd_occ_values)
-        hourly_m3s_for_vent = (vent_m3s_total * _ for _ in schd_vent_values)
-    else:
-        # -- No DCV = Use constant flow rate, regardless of occupancy level.
-        hourly_m3s_for_occ = (occ_m3s_total * 1 for _ in schd_occ_values)
-        hourly_m3s_for_vent = (vent_m3s_total * 1 for _ in schd_vent_values)
+    hourly_m3s_for_occ = (occ_m3s_total * _ for _ in schd_occ_values)
+    hourly_m3s_for_vent = (vent_m3s_total * _ for _ in schd_vent_values)
 
     #  ------------------------------------------------------------------------
     # 4) Calc the Percentage of Peak airflow for each hourly value
-    peak_total_m3s = vent_m3s_total + occ_m3s_total
-    if peak_total_m3s == 0:
-        return FourPartSched(
-            SchedItem(1.0, 1.0),
-            SchedItem(0.0, 0.0),
-            SchedItem(0.0, 0.0),
-            SchedItem(0.0, 0.0),
-        )
-
     hourly_total_vent_percentage_rate = [
         (a + b) / peak_total_m3s for a, b in zip(hourly_m3s_for_vent, hourly_m3s_for_occ)
     ]

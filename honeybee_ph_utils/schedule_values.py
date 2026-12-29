@@ -32,7 +32,7 @@ def schedule_timestep(_schedule):
         * (int): The number of values per hour. A divisor of 60.
     """
     if isinstance(_schedule, ScheduleFixedInterval):
-        return _schedule.timestep
+        return 60 if _schedule.interpolate else _schedule.timestep  # -- As for an interpolated ruleset
 
     minutes = 60
     for day in _schedule.typical_day_schedules:
@@ -62,17 +62,26 @@ def common_timestep(_schedules):
     return timestep
 
 
-def _fixed_interval_year(_schedule):
-    # type: (ScheduleFixedInterval) -> list[float]
-    """Return a calendar year of values at the schedule's own timestep.
+def _fixed_interval_year(_schedule, _timestep):
+    # type: (ScheduleFixedInterval, int) -> list[float]
+    """Return a calendar year of values at a timestep that is a multiple of the schedule's own.
 
     The 'placeholder_value' applies where the schedule has no value. This does not use Honeybee's
     'values_at_timestep', which returns too few values for a leap year that starts after 1 January.
     """
-    values_per_day = 24 * _schedule.timestep
+    # -- Interpolate only between the schedule's own values, never with the placeholder.
+    steps = _timestep // _schedule.timestep
+    values = list(_schedule.values)
+    if _schedule.interpolate:
+        next_values = values[1:] + values[:1]
+        values = [a + (b - a) * i / steps for a, b in zip(values, next_values) for i in range(steps)]
+    else:
+        values = [value for value in values for _ in range(steps)]
+
+    values_per_day = 24 * _timestep
     year = [_schedule.placeholder_value] * ((366 if _schedule.is_leap_year else 365) * values_per_day)
     start = (_schedule.start_date.doy - 1) * values_per_day
-    for i, value in enumerate(_schedule.values):
+    for i, value in enumerate(values):
         year[(start + i) % len(year)] = value
     return year
 
@@ -87,17 +96,18 @@ def annual_schedule_values(_schedule, _timestep=None):
     ----------
         * _schedule (ScheduleRuleset | ScheduleFixedInterval): The schedule to read.
         * _timestep (int | None): The number of values per hour. Must be a multiple of the schedule's
-            own timestep (see 'common_timestep'). default=None, for the schedule's own timestep.
+            timestep (see 'schedule_timestep' and 'common_timestep') and a divisor of 60.
+            default=None, for the schedule's timestep.
 
     Returns:
     --------
         * (list[float]): The values. The length is 8760 x the timestep.
     """
     own_timestep = schedule_timestep(_schedule)
-    timestep = _timestep or own_timestep
-    if timestep % own_timestep != 0:
+    timestep = own_timestep if _timestep is None else _timestep
+    if timestep not in ScheduleFixedInterval.VALIDTIMESTEPS or timestep % own_timestep != 0:
         raise ValueError(
-            "Error: Cannot read the schedule '{}' at {} values per hour. Use a multiple of {}.".format(
+            "Error: Cannot read the schedule '{}' at {} values per hour. Use a multiple of {} that divides 60.".format(
                 _schedule.display_name, timestep, own_timestep
             )
         )
@@ -105,14 +115,7 @@ def annual_schedule_values(_schedule, _timestep=None):
     if not isinstance(_schedule, ScheduleFixedInterval):
         return list(_schedule.values(timestep=timestep))
 
-    year = _fixed_interval_year(_schedule)
-    steps = timestep // own_timestep
-    if _schedule.interpolate:
-        next_values = year[1:] + year[:1]
-        values = [a + (b - a) * i / steps for a, b in zip(year, next_values) for i in range(steps)]
-    else:
-        values = [value for value in year for _ in range(steps)]
-
+    year = _fixed_interval_year(_schedule, timestep)
     if _schedule.is_leap_year:
-        del values[59 * 24 * timestep : 60 * 24 * timestep]  # -- 29 February
-    return values
+        del year[59 * 24 * timestep : 60 * 24 * timestep]  # -- 29 February
+    return year

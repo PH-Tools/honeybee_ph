@@ -87,12 +87,20 @@ def test_every_value_of_a_fixed_interval_schedule_counts(schedule, hours_on):
     assert hb_room_annual_avg_occupancy(room) == pytest.approx(10 * hours_on / 24)
 
 
-def test_schedules_of_different_timesteps_line_up():
-    """The people are present in the second half of each hour, and the zone airflow is on every second hour."""
+@pytest.mark.parametrize(
+    ("vent_schedule", "expected"),
+    [
+        # -- The zone airflow is on every second hour, or in the last third of each hour.
+        (ScheduleFixedInterval("Hourly", [0, 1] * 4380), [6, 1, 6, 2 / 3, 6, 1 / 3, 6, 0]),
+        (ScheduleFixedInterval("Third", [0, 0, 1] * 8760, timestep=3), [8, 1, 0, 0, 4, 1 / 3, 12, 0]),
+    ],
+    ids=["1 and 2 per hour", "3 and 2 per hour"],
+)
+def test_schedules_of_different_timesteps_line_up(vent_schedule, expected):
+    """The people are present in the second half of each hour."""
     people = ScheduleFixedInterval("Half_Hourly", [0, 1] * 8760, timestep=2)
-    ventilation = ScheduleFixedInterval("Hourly", [0, 1] * 4380)
 
-    assert _periods(_room(people, ventilation)) == pytest.approx([6, 1, 6, 2 / 3, 6, 1 / 3, 6, 0])
+    assert _periods(_room(people, vent_schedule)) == pytest.approx(expected)
 
 
 @pytest.mark.parametrize(
@@ -113,13 +121,35 @@ def test_the_values_start_on_the_start_date(people_schedule, days_on):
     assert result == pytest.approx([4.8, 1, 0, 0, 0, 0, 19.2, 0])
 
 
-def test_an_interpolated_fixed_interval_schedule_is_interpolated_at_a_finer_timestep():
-    interpolated = ScheduleFixedInterval("Interpolated", [0, 0.6, 1, 0.6] * 2190, interpolate=True)
+def test_an_interpolated_fixed_interval_schedule_gives_the_same_result_as_the_same_ruleset():
+    """Honeybee reads an interpolated ScheduleDay one minute early, so the results can differ by one minute a day."""
+    day = [0.0] * 6 + [0.1, 0.35, 0.8, 1.0, 1.0, 0.9, 0.7, 0.3] + [0.0] * 10
+    # -- A ScheduleDay reaches each value at the end of its hour, and a ScheduleFixedInterval at the start.
+    schedule_day = ScheduleDay("Day", day[1:] + day[:1], [Time(hour, 0) for hour in range(24)], interpolate=True)
+    ruleset = ScheduleRuleset("Ruleset", schedule_day)
+    fixed = ScheduleFixedInterval("Fixed", day * 365, interpolate=True)
+    expected = pytest.approx(_periods(_room(ruleset, ruleset)), abs=1.01 / 60)
 
-    values = annual_schedule_values(interpolated, 2)
+    assert _periods(_room(fixed, fixed)) == expected
+    assert _periods(_room(fixed, ruleset)) == expected
+    assert _periods(_room(ruleset, fixed)) == expected
 
-    assert len(values) == 17520
-    assert values[:8] == pytest.approx([0, 0.3, 0.6, 0.8, 1, 0.8, 0.6, 0.3])
+
+def test_an_interpolated_schedule_is_not_interpolated_with_the_placeholder():
+    """Half a day at 1 and half a day at 0.5, on 1 March."""
+    schedule = ScheduleFixedInterval(
+        "One_Day", [1] * 12 + [0.5] * 12, start_date=Date(3, 1), placeholder_value=0, interpolate=True
+    )
+
+    values = annual_schedule_values(schedule)
+
+    start = 59 * 24 * 60
+    assert values[start - 60 : start] == [0] * 60
+    assert values[start : start + 60] == [1] * 60
+    assert values[start + 24 * 60 : start + 25 * 60] == [0] * 60
+    # -- Honeybee has the same values. (It adds 59 values too many at the end of the year.)
+    pairs = zip(values, schedule.values_at_timestep(60))
+    assert max(abs(a - b) for a, b in pairs) < 1e-9
 
 
 def test_an_interpolated_ruleset_is_read_at_each_minute():
@@ -132,9 +162,14 @@ def test_an_interpolated_ruleset_is_read_at_each_minute():
     assert sum(values) / len(values) * 24 == pytest.approx(8, abs=0.01)
 
 
-def test_a_timestep_that_would_drop_values_is_refused():
-    with pytest.raises(ValueError, match="multiple of 2"):
-        annual_schedule_values(_half_hour_ruleset(), 1)
+@pytest.mark.parametrize("timestep", [-2, 0, 1, 14])
+@pytest.mark.parametrize(
+    "schedule", [_half_hour_ruleset(), ScheduleFixedInterval("Fixed", [0, 1] * 8760, timestep=2)], ids=["rule", "fixed"]
+)
+def test_a_timestep_that_does_not_fit_is_refused(schedule, timestep):
+    """1 would drop values, and Honeybee has no schedule with 14 values per hour."""
+    with pytest.raises(ValueError, match="multiple of 2 that divides 60"):
+        annual_schedule_values(schedule, timestep)
 
 
 def test_a_missing_schedule_is_a_constant_schedule():
@@ -153,3 +188,7 @@ def test_a_room_without_ventilation():
 
 def test_annual_average_occupancy_of_a_ruleset():
     assert hb_room_annual_avg_occupancy(_room(_half_hour_ruleset())) == pytest.approx(10 * 7.5 / 24)
+
+
+def test_annual_average_occupancy_of_a_room_without_people():
+    assert hb_room_annual_avg_occupancy(_room()) == 0
