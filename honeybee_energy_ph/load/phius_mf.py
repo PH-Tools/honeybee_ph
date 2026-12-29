@@ -196,26 +196,51 @@ class PhiusNonResProgram(object):
     @classmethod
     def from_hb_room(cls, _hb_room):
         # type: (Room) -> PhiusNonResProgram
-        """Returns a new PhiusNonResProgram object with attributes based on an HBE-Room."""
+        """Returns a new PhiusNonResProgram object with attributes based on an HBE-Room.
+
+        A Room without a Lighting or Electric Equipment load, such as a shaft or an attic, gets 0
+        for the values of that load.
+
+        Arguments:
+        ----------
+            * _hb_room (Room): The HB-Room to get the program and loads from.
+
+        Returns:
+        --------
+            * PhiusNonResProgram: The program, with the loads of the HB-Room.
+
+        Raises:
+        -------
+            * ValueError: If the schedule of a load is not a ScheduleRuleset.
+        """
         obj = cls()
 
         # -- type Alias
         rm_prop_energy = getattr(_hb_room.properties, "energy")  # type: RoomEnergyProperties
 
         obj.name = rm_prop_energy.program_type.display_name
-        if not isinstance(rm_prop_energy.lighting.schedule, ruleset.ScheduleRuleset):
-            raise ValueError(
-                "Error: Room Lighting Schedule must be a ScheduleRuleset object."
-                "The Lighting Schedule {} from room {} is of type {} which is not compatible wth Honeybee-PH".format(
-                    rm_prop_energy.lighting.schedule.display_name,
-                    _hb_room.display_name,
-                    type(rm_prop_energy.lighting.schedule),
+        if rm_prop_energy.lighting is None:
+            obj.operating_hours_day = 0.0
+            obj.lighting_W_per_m2 = 0.0
+        else:
+            if not isinstance(rm_prop_energy.lighting.schedule, ruleset.ScheduleRuleset):
+                raise ValueError(
+                    "Error: Room Lighting Schedule must be a ScheduleRuleset object."
+                    "The Lighting Schedule {} from room {} is of type {} which is not compatible wth Honeybee-PH".format(
+                        rm_prop_energy.lighting.schedule.display_name,
+                        _hb_room.display_name,
+                        type(rm_prop_energy.lighting.schedule),
+                    )
                 )
-            )
-        obj.operating_hours_day = obj._operating_hours_day_from_hb_schedule(rm_prop_energy.lighting.schedule)
-        obj.lighting_W_per_m2 = rm_prop_energy.lighting.watts_per_area
-        obj.mel_kWh_m2_yr = obj._calc_mel_kWh_per_m2_from_hb_elec(rm_prop_energy.electric_equipment)
-        obj.mel_w_m2 = rm_prop_energy.electric_equipment.watts_per_area
+            obj.operating_hours_day = obj._operating_hours_day_from_hb_schedule(rm_prop_energy.lighting.schedule)
+            obj.lighting_W_per_m2 = rm_prop_energy.lighting.watts_per_area
+
+        if rm_prop_energy.electric_equipment is None:
+            obj.mel_kWh_m2_yr = 0.0
+            obj.mel_w_m2 = 0.0
+        else:
+            obj.mel_kWh_m2_yr = obj._calc_mel_kWh_per_m2_from_hb_elec(rm_prop_energy.electric_equipment)
+            obj.mel_w_m2 = rm_prop_energy.electric_equipment.watts_per_area
 
         return obj
 
