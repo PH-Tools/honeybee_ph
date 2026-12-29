@@ -86,12 +86,12 @@ def calc_four_part_vent_sched_values_from_hb_room(_hb_room, _use_dcv=True):
     # -- Use try/ excepting since some honeybee programs don't have these attrs.
     # -- If schedule is missing, use a default constant value (1) schedule.
     try:
-        schd_occ_values = _hb_room.properties.energy.people.occupancy_schedule.values()
+        schd_occ_values = _schedule_values(_hb_room.properties.energy.people.occupancy_schedule)
     except AttributeError:
         schd_occ_values = (1 for _ in range(8760))
 
     try:
-        schd_vent_values = _hb_room.properties.energy.ventilation.schedule.values()
+        schd_vent_values = _schedule_values(_hb_room.properties.energy.ventilation.schedule)
     except AttributeError:
         schd_vent_values = (1 for _ in range(8760))
 
@@ -152,3 +152,10 @@ def calc_four_part_vent_sched_values_from_hb_room(_hb_room, _use_dcv=True):
     )
 
     return output
+
+
+def _schedule_values(_schedule):
+    # -- ScheduleRuleset.values() is a method, while
+    # -- ScheduleFixedInterval.values is a plain tuple.
+    _values = _schedule.values
+    return _values() if callable(_values) else _values
