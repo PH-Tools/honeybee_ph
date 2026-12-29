@@ -196,7 +196,23 @@ class PhiusNonResProgram(object):
     @classmethod
     def from_hb_room(cls, _hb_room):
         # type: (Room) -> PhiusNonResProgram
-        """Returns a new PhiusNonResProgram object with attributes based on an HBE-Room."""
+        """Returns a new PhiusNonResProgram object with attributes based on an HBE-Room.
+
+        A Room without a Lighting or Electric Equipment load, such as a shaft or an attic, gets 0
+        for the values of that load.
+
+        Arguments:
+        ----------
+            * _hb_room (Room): The HB-Room to get the program and loads from.
+
+        Returns:
+        --------
+            * PhiusNonResProgram: The program, with the loads of the HB-Room.
+
+        Raises:
+        -------
+            * ValueError: If the schedule of a load is not a ScheduleRuleset.
+        """
         obj = cls()
 
         # -- type Alias

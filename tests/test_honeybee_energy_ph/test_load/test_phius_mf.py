@@ -1,6 +1,9 @@
 from honeybee.room import Room
-from honeybee_energy.lib.programtypes import office_program
+from honeybee_energy.load.equipment import ElectricEquipment
+from honeybee_energy.load.lighting import Lighting
 from honeybee_energy.programtype import ProgramType
+from honeybee_energy.schedule.ruleset import ScheduleRuleset
+
 from honeybee_energy_ph.load.phius_mf import PhiusNonResProgram, PhiusNonResRoom, PhiusResidentialStory
 from honeybee_ph import space
 
@@ -67,27 +70,39 @@ def _make_hb_room(identifier, lighting=None, electric_equipment=None):
     return room
 
 
+def _lighting():
+    """10 W/m2 at 50% all year: 12 full-load hours each day."""
+    return Lighting("test_lighting", 10.0, ScheduleRuleset.from_constant_value("half_on_lighting", 0.5))
+
+
+def _electric_equipment():
+    """4 W/m2 at 25% all year: 4 W/m2 * 2,190 full-load hours = 8.76 kWh/m2."""
+    return ElectricEquipment("test_equip", 4.0, ScheduleRuleset.from_constant_value("quarter_on_equip", 0.25))
+
+
+def test_phius_non_res_program_with_both_loads():
+    room = _make_hb_room("both_loads", lighting=_lighting(), electric_equipment=_electric_equipment())
+    prog = PhiusNonResProgram.from_hb_room(room)
+    assert prog.operating_hours_day == 12.0
+    assert prog.lighting_W_per_m2 == 10.0
+    assert prog.mel_kWh_m2_yr == 8.76
+    assert prog.mel_w_m2 == 4.0
+
+
 def test_phius_non_res_program_missing_lighting():
-    room = _make_hb_room(
-        "no_lighting",
-        lighting=None,
-        electric_equipment=office_program.electric_equipment,
-    )
+    room = _make_hb_room("no_lighting", lighting=None, electric_equipment=_electric_equipment())
     prog = PhiusNonResProgram.from_hb_room(room)
     assert prog.operating_hours_day == 0.0
     assert prog.lighting_W_per_m2 == 0.0
-    assert prog.mel_w_m2 > 0.0
+    assert prog.mel_kWh_m2_yr == 8.76
+    assert prog.mel_w_m2 == 4.0
 
 
 def test_phius_non_res_program_missing_electric_equipment():
-    room = _make_hb_room(
-        "no_elec",
-        lighting=office_program.lighting,
-        electric_equipment=None,
-    )
+    room = _make_hb_room("no_elec", lighting=_lighting(), electric_equipment=None)
     prog = PhiusNonResProgram.from_hb_room(room)
-    assert prog.operating_hours_day > 0.0
-    assert prog.lighting_W_per_m2 > 0.0
+    assert prog.operating_hours_day == 12.0
+    assert prog.lighting_W_per_m2 == 10.0
     assert prog.mel_kWh_m2_yr == 0.0
     assert prog.mel_w_m2 == 0.0
 
