@@ -69,12 +69,13 @@ def _fixed_interval_year(_schedule, _timestep):
     The 'placeholder_value' applies where the schedule has no value. This does not use Honeybee's
     'values_at_timestep', which returns too few values for a leap year that starts after 1 January.
     """
-    # -- Interpolate only between the schedule's own values, never with the placeholder.
+    # -- Interpolate only between the schedule's own values, never with the placeholder. The arithmetic is
+    # -- in the same order as in Honeybee, so that a ScheduleRuleset gives exactly the same values.
     steps = _timestep // _schedule.timestep
     values = list(_schedule.values)
     if _schedule.interpolate:
         next_values = values[1:] + values[:1]
-        values = [a + (b - a) * i / steps for a, b in zip(values, next_values) for i in range(steps)]
+        values = [a + (i / steps) * (b - a) for a, b in zip(values, next_values) for i in range(steps)]
     else:
         values = [value for value in values for _ in range(steps)]
 
@@ -115,8 +116,11 @@ def annual_schedule_values(_schedule, _timestep=None):
     if not isinstance(_schedule, ScheduleFixedInterval):
         values = list(_schedule.values(timestep=timestep))
         if all(day.interpolate for day in _schedule.typical_day_schedules):
-            # -- Honeybee reads an interpolated ScheduleDay one value early. Line it up with a ScheduleFixedInterval.
-            values = values[-1:] + values[:-1]
+            # -- Honeybee reads an interpolated ScheduleDay one value early. Line up each day with a
+            # -- ScheduleFixedInterval, and keep the day's own first value.
+            per_day = 24 * timestep
+            days = [values[i : i + per_day] for i in range(0, len(values), per_day)]
+            values = [value for day in days for value in day[:1] + day[:-1]]
         return values
 
     year = _fixed_interval_year(_schedule, timestep)

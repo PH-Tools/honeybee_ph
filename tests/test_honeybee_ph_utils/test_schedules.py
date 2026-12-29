@@ -6,6 +6,7 @@ from honeybee_energy.load.people import People
 from honeybee_energy.load.ventilation import Ventilation
 from honeybee_energy.schedule.day import ScheduleDay
 from honeybee_energy.schedule.fixedinterval import ScheduleFixedInterval
+from honeybee_energy.schedule.rule import ScheduleRule
 from honeybee_energy.schedule.ruleset import ScheduleRuleset
 from ladybug.dt import Date, Time
 
@@ -148,6 +149,30 @@ def test_interpolated_schedules_that_add_up_to_a_constant_airflow():
                 "Equal", flow_per_person=0.01, flow_per_zone=0.1, schedule=vent
             )
             assert _periods(room) == pytest.approx([24, 0.5, 0, 0, 0, 0, 0, 0])
+
+
+def test_each_interpolated_day_starts_with_its_own_value():
+    """People on weekdays only, and the zone airflow on weekends only, so the total is always half of the peak."""
+    on, off = (ScheduleDay(name, [value], interpolate=True) for name, value in (("On", 1), ("Off", 0)))
+    weekday = ScheduleRule(on)
+    weekday.apply_weekday = True
+    ruleset = ScheduleRuleset("Weekdays", off, [weekday])
+    # -- Honeybee starts the year on a Sunday.
+    weekend = [float(day % 7 in (0, 6)) for day in range(365) for _ in range(24)]
+    room = _room(ruleset)
+    room.properties.energy.ventilation = Ventilation(
+        "Equal", flow_per_person=0.01, flow_per_zone=0.1, schedule=ScheduleFixedInterval("Weekend", weekend)
+    )
+
+    assert _periods(room) == pytest.approx([24, 0.5, 0, 0, 0, 0, 0, 0])
+
+
+def test_an_interpolated_value_on_the_limit_of_two_periods():
+    """Float noise must not put the same value into a different period for each type of schedule."""
+    ruleset, fixed = _interpolated_pair([0.0, 0.0, 0.1] * 8)
+
+    assert annual_schedule_values(ruleset) == annual_schedule_values(fixed)
+    assert _periods(_room(None, ruleset)) == _periods(_room(None, fixed))
 
 
 def test_an_interpolated_schedule_is_not_interpolated_with_the_placeholder():
