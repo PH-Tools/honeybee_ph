@@ -158,7 +158,7 @@ def _schedule_values(_schedule):
     # -- ScheduleRuleset.values() is a method, while
     # -- ScheduleFixedInterval.values is a plain tuple for its own period.
     _values_at_timestep = getattr(_schedule, "values_at_timestep", None)
-    if _values_at_timestep is not None:       
-        return _values_at_timestep(1)    
-    _values = _schedule.values   
+    if _values_at_timestep is not None:
+        return _values_at_timestep(1)
+    _values = _schedule.values
     return tuple(_values() if callable(_values) else _values)
