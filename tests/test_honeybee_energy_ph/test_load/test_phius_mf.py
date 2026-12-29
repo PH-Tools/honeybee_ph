@@ -1,7 +1,9 @@
+import pytest
 from honeybee.room import Room
 from honeybee_energy.load.equipment import ElectricEquipment
 from honeybee_energy.load.lighting import Lighting
 from honeybee_energy.programtype import ProgramType
+from honeybee_energy.schedule.fixedinterval import ScheduleFixedInterval
 from honeybee_energy.schedule.ruleset import ScheduleRuleset
 
 from honeybee_energy_ph.load.phius_mf import PhiusNonResProgram, PhiusNonResRoom, PhiusResidentialStory
@@ -114,3 +116,18 @@ def test_phius_non_res_program_missing_both_loads():
     assert prog.lighting_W_per_m2 == 0.0
     assert prog.mel_kWh_m2_yr == 0.0
     assert prog.mel_w_m2 == 0.0
+
+
+@pytest.mark.parametrize(
+    "load_name, load_class, message",
+    [
+        ("lighting", Lighting, "Room Lighting Schedule must be a ScheduleRuleset"),
+        ("electric_equipment", ElectricEquipment, "Electric Equipment Schedule must be a ScheduleRuleset"),
+    ],
+)
+def test_phius_non_res_program_refuses_a_schedule_that_is_not_a_ruleset(load_name, load_class, message):
+    """The other load is missing, which must not skip the check."""
+    load = load_class("test_load", 10.0, ScheduleFixedInterval("fixed_schedule", [0.5] * 8760))
+    room = _make_hb_room("fixed_interval", **{load_name: load})
+    with pytest.raises(ValueError, match=message):
+        PhiusNonResProgram.from_hb_room(room)
