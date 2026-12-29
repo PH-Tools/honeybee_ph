@@ -3,7 +3,7 @@
 
 """Utility functions for converting Honeybee schedules into WUFI schedules."""
 
-from honeybee_ph_utils import histogram, ventilation
+from honeybee_ph_utils import histogram, schedule_values, ventilation
 
 
 class SchedItem:
@@ -54,6 +54,14 @@ class FourPartSched:
         return str(self)
 
 
+def _annual_values_or_constant(_schedule, _timestep):
+    # type: (ScheduleRuleset | ScheduleFixedInterval | None, int) -> list[float]
+    """Return a year of schedule values. If the schedule is missing, use a constant value (1) schedule."""
+    if _schedule is None:
+        return [1.0] * (8760 * _timestep)
+    return schedule_values.annual_schedule_values(_schedule, _timestep)
+
+
 def calc_four_part_vent_sched_values_from_hb_room(_hb_room, _use_dcv=True):
     # type: (room.Room, bool) -> FourPartSched
     """Returns a WUFI-Style four_part schedule values for the Ventilation airflow, based on the HB Room.
@@ -82,18 +90,23 @@ def calc_four_part_vent_sched_values_from_hb_room(_hb_room, _use_dcv=True):
     occ_m3s_total = ventilation.hb_room_peak_ventilation_airflow_by_occupancy(_hb_room)
 
     # -------------------------------------------------------------------------
-    # 2) Get the Occupancy + Ventilation Schedules hourly value generators
+    # 2) Get the Occupancy + Ventilation Schedule values for the year
     # -- Use try/ excepting since some honeybee programs don't have these attrs.
-    # -- If schedule is missing, use a default constant value (1) schedule.
+    # -- Only the look-up is inside the try, so that an error while reading a schedule is not hidden.
     try:
-        schd_occ_values = _schedule_values(_hb_room.properties.energy.people.occupancy_schedule)
+        schd_occ = _hb_room.properties.energy.people.occupancy_schedule
     except AttributeError:
-        schd_occ_values = (1 for _ in range(8760))
+        schd_occ = None
 
     try:
-        schd_vent_values = _schedule_values(_hb_room.properties.energy.ventilation.schedule)
+        schd_vent = _hb_room.properties.energy.ventilation.schedule
     except AttributeError:
-        schd_vent_values = (1 for _ in range(8760))
+        schd_vent = None
+
+    # -- Read both at the same timestep, so that the values line up.
+    timestep = schedule_values.common_timestep([_ for _ in (schd_occ, schd_vent) if _ is not None])
+    schd_occ_values = _annual_values_or_constant(schd_occ, timestep)
+    schd_vent_values = _annual_values_or_constant(schd_vent, timestep)
 
     # -------------------------------------------------------------------------
     # 3) Calc the Hourly Airflows, taking the Schedules into account
@@ -152,13 +165,3 @@ def calc_four_part_vent_sched_values_from_hb_room(_hb_room, _use_dcv=True):
     )
 
     return output
-
-
-def _schedule_values(_schedule):
-    # -- ScheduleRuleset.values() is a method, while
-    # -- ScheduleFixedInterval.values is a plain tuple for its own period.
-    _values_at_timestep = getattr(_schedule, "values_at_timestep", None)
-    if _values_at_timestep is not None:
-        return _values_at_timestep(1)
-    _values = _schedule.values
-    return tuple(_values() if callable(_values) else _values)

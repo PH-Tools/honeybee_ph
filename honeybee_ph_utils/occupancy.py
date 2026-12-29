@@ -3,7 +3,11 @@
 
 """Utility functions for working with Honeybee-Energy Occupancy Loads and Schedules"""
 
-import statistics
+from __future__ import division
+
+import math
+
+from honeybee_ph_utils import schedule_values
 
 
 def hb_room_ppl_per_area(_hb_room):
@@ -70,6 +74,7 @@ def hb_room_annual_avg_occupancy(_hb_room):
     try:
         mean_occupancy = _hb_room.properties.energy.people.occupancy_schedule.mean_occupancy
     except AttributeError:
-        mean_occupancy = statistics.mean(_hb_room.properties.energy.people.occupancy_schedule.values())
+        values = schedule_values.annual_schedule_values(_hb_room.properties.energy.people.occupancy_schedule)
+        mean_occupancy = math.fsum(values) / len(values)
 
     return peak_occupancy * mean_occupancy

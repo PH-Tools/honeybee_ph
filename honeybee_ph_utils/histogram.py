@@ -3,10 +3,7 @@
 
 """Utility function for creating a simple Histrogram from a data set."""
 
-try:
-    pass
-except:
-    pass  # IronPython
+from __future__ import division
 
 from collections import defaultdict
 

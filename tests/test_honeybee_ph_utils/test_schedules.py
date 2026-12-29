@@ -1,27 +1,155 @@
-"""Tests for honeybee_ph_utils.schedules."""
+"""Tests for honeybee_ph_utils.schedules, .schedule_values and .occupancy, with real Honeybee schedules."""
 
-from honeybee_ph_utils.schedules import _schedule_values
+import pytest
+from honeybee.room import Room
+from honeybee_energy.load.people import People
+from honeybee_energy.load.ventilation import Ventilation
+from honeybee_energy.schedule.day import ScheduleDay
+from honeybee_energy.schedule.fixedinterval import ScheduleFixedInterval
+from honeybee_energy.schedule.ruleset import ScheduleRuleset
+from ladybug.dt import Date, Time
 
+from honeybee_ph_utils.occupancy import hb_room_annual_avg_occupancy
+from honeybee_ph_utils.schedule_values import annual_schedule_values
+from honeybee_ph_utils.schedules import calc_four_part_vent_sched_values_from_hb_room
 
-class _FixedIntervalSchedule:
-    # -- ScheduleFixedInterval.values is a plain tuple for its own period,
-    # -- while values_at_timestep() expands it to the whole year.
-    values = (0.0, 0.5, 1.0)
-
-    def values_at_timestep(self, timestep):
-        assert timestep == 1
-        return (0.0, 0.5, 1.0, 0.5)
-
-
-class _RulesetSchedule:
-    # -- ScheduleRuleset.values() is a method.
-    def values(self):
-        return (1.0, 0.5, 0.0)
+DAY = [0.2] * 8 + [1.0] * 10 + [0.5] * 6
 
 
-def test_schedule_values_reads_a_fixed_interval_schedule():
-    assert _schedule_values(_FixedIntervalSchedule()) == (0.0, 0.5, 1.0, 0.5)
+def _room(_people_schedule=None, _vent_schedule=None):
+    """Return a Room with 10 people x 0.01 = 0.1 m3/s for the people, and 0.2 m3/s for the zone."""
+    room = Room.from_box("Room", 10, 10, 3)
+    energy = room.properties.energy
+    if _people_schedule is not None:
+        energy.people = People("People", 0.1, _people_schedule)
+    energy.ventilation = Ventilation("Ventilation", flow_per_person=0.01, flow_per_zone=0.2, schedule=_vent_schedule)
+    return room
 
 
-def test_schedule_values_reads_a_ruleset_schedule():
-    assert _schedule_values(_RulesetSchedule()) == (1.0, 0.5, 0.0)
+def _periods(_room, **kwargs):
+    """Return the hours per day and the speed of each period, from high to minimum."""
+    sched = calc_four_part_vent_sched_values_from_hb_room(_room, **kwargs)
+    return [
+        value
+        for period in (sched.high, sched.standard, sched.basic, sched.minimum)
+        for value in (period.period_operating_hours, period.period_speed)
+    ]
+
+
+def _half_hour_ruleset():
+    """Return a schedule that is on from 08:30 to 16:00."""
+    day = ScheduleDay("Half_Hour_Day", [0, 1, 0], [Time(0, 0), Time(8, 30), Time(16, 0)])
+    return ScheduleRuleset("Half_Hour", day)
+
+
+@pytest.mark.parametrize("fixed_loads", [("people",), ("ventilation",), ("people", "ventilation")], ids="+".join)
+@pytest.mark.parametrize("use_dcv", [True, False])
+def test_a_fixed_interval_schedule_gives_the_same_result_as_the_same_ruleset(fixed_loads, use_dcv):
+    ruleset = ScheduleRuleset.from_daily_values("Ruleset", DAY)
+    fixed = ScheduleFixedInterval("Fixed", DAY * 365)
+    room = _room(
+        fixed if "people" in fixed_loads else ruleset,
+        fixed if "ventilation" in fixed_loads else ruleset,
+    )
+
+    result = _periods(room, _use_dcv=use_dcv)
+
+    assert result == pytest.approx(_periods(_room(ruleset, ruleset), _use_dcv=use_dcv))
+    assert result == pytest.approx([10, 1, 0, 0, 6, 0.5, 8, 0.2] if use_dcv else [24, 1, 0, 0, 0, 0, 0, 0])
+
+
+def test_a_half_hourly_schedule_gives_the_same_result_as_the_same_ruleset():
+    """08:30 to 16:00 is 7.5 hours, not the 7 that one value per hour finds."""
+    fixed = ScheduleFixedInterval("Fixed", ([0] * 17 + [1] * 15 + [0] * 16) * 365, timestep=2)
+
+    result = _periods(_room(fixed, fixed))
+
+    assert result == pytest.approx([7.5, 1, 0, 0, 0, 0, 16.5, 0])
+    assert result == pytest.approx(_periods(_room(_half_hour_ruleset(), _half_hour_ruleset())))
+
+
+@pytest.mark.parametrize(
+    ("schedule", "hours_on"),
+    [
+        (ScheduleFixedInterval("Quarter_Hourly", [0, 1, 1, 1] * 8760, timestep=4), 18.0),
+        (ScheduleFixedInterval("Leap_Year", [0, 1] * 4392, start_date=Date(1, 1, leap_year=True)), 12.0),
+        (ScheduleFixedInterval("Leap_July", [0, 1] * 4392, start_date=Date(7, 1, leap_year=True)), 12.0),
+        # -- 73 of the 365 days. The placeholder value applies to the other days.
+        (ScheduleFixedInterval("Part_Year", [1] * 73 * 24, start_date=Date(3, 1)), 4.8),
+        (ScheduleFixedInterval("Part_Year_On", [0] * 73 * 24, placeholder_value=1), 19.2),
+    ],
+    ids=["quarter-hourly", "leap year", "leap year from July", "part of the year on", "part of the year off"],
+)
+def test_every_value_of_a_fixed_interval_schedule_counts(schedule, hours_on):
+    room = _room(schedule, schedule)
+
+    assert _periods(room) == pytest.approx([hours_on, 1, 0, 0, 0, 0, 24 - hours_on, 0])
+    assert hb_room_annual_avg_occupancy(room) == pytest.approx(10 * hours_on / 24)
+
+
+def test_schedules_of_different_timesteps_line_up():
+    """The people are present in the second half of each hour, and the zone airflow is on every second hour."""
+    people = ScheduleFixedInterval("Half_Hourly", [0, 1] * 8760, timestep=2)
+    ventilation = ScheduleFixedInterval("Hourly", [0, 1] * 4380)
+
+    assert _periods(_room(people, ventilation)) == pytest.approx([6, 1, 6, 2 / 3, 6, 1 / 3, 6, 0])
+
+
+@pytest.mark.parametrize(
+    ("people_schedule", "days_on"),
+    [
+        # -- The first of the 74 days is 29 February, which is left out.
+        (ScheduleFixedInterval("Leap", [1] * 74 * 24, start_date=Date(2, 29, leap_year=True)), range(59, 132)),
+        (ScheduleFixedInterval("New_Year", [1] * 73 * 24, start_date=Date(12, 17)), [*range(350, 365), *range(58)]),
+    ],
+    ids=["from 29 February", "over the new year"],
+)
+def test_the_values_start_on_the_start_date(people_schedule, days_on):
+    """The people are present on the same days as the zone airflow is on, so there is no partial airflow."""
+    year = [float(day in days_on) for day in range(365) for _ in range(24)]
+
+    result = _periods(_room(people_schedule, ScheduleFixedInterval("Year", year)))
+
+    assert result == pytest.approx([4.8, 1, 0, 0, 0, 0, 19.2, 0])
+
+
+def test_an_interpolated_fixed_interval_schedule_is_interpolated_at_a_finer_timestep():
+    interpolated = ScheduleFixedInterval("Interpolated", [0, 0.6, 1, 0.6] * 2190, interpolate=True)
+
+    values = annual_schedule_values(interpolated, 2)
+
+    assert len(values) == 17520
+    assert values[:8] == pytest.approx([0, 0.3, 0.6, 0.8, 1, 0.8, 0.6, 0.3])
+
+
+def test_an_interpolated_ruleset_is_read_at_each_minute():
+    """The value rises from 0 at 08:00 to 1 at the end of the day: a mean of 8 hours."""
+    ramp = ScheduleDay("Ramp", [0, 1], [Time(0, 0), Time(8, 0)], interpolate=True)
+
+    values = annual_schedule_values(ScheduleRuleset("Ramp", ramp))
+
+    assert len(values) == 8760 * 60
+    assert sum(values) / len(values) * 24 == pytest.approx(8, abs=0.01)
+
+
+def test_a_timestep_that_would_drop_values_is_refused():
+    with pytest.raises(ValueError, match="multiple of 2"):
+        annual_schedule_values(_half_hour_ruleset(), 1)
+
+
+def test_a_missing_schedule_is_a_constant_schedule():
+    """People without a ventilation schedule: the zone airflow (2/3 of the peak) is always on."""
+    people = ScheduleFixedInterval("Half_Hourly", [0, 1] * 8760, timestep=2)
+
+    assert _periods(_room(people, None)) == pytest.approx([12, 1, 0, 0, 0, 0, 12, 2 / 3])
+    assert _periods(_room(None, None)) == pytest.approx([24, 1, 0, 0, 0, 0, 0, 0])
+
+
+def test_a_room_without_ventilation():
+    room = Room.from_box("Room", 10, 10, 3)
+
+    assert _periods(room) == [1, 1, 0, 0, 0, 0, 0, 0]
+
+
+def test_annual_average_occupancy_of_a_ruleset():
+    assert hb_room_annual_avg_occupancy(_room(_half_hour_ruleset())) == pytest.approx(10 * 7.5 / 24)
