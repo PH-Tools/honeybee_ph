@@ -156,6 +156,9 @@ def calc_four_part_vent_sched_values_from_hb_room(_hb_room, _use_dcv=True):
 
 def _schedule_values(_schedule):
     # -- ScheduleRuleset.values() is a method, while
-    # -- ScheduleFixedInterval.values is a plain tuple.
-    _values = _schedule.values
-    return _values() if callable(_values) else _values
+    # -- ScheduleFixedInterval.values is a plain tuple for its own period.
+    _values_at_timestep = getattr(_schedule, "values_at_timestep", None)
+    if _values_at_timestep is not None:       
+        return _values_at_timestep(1)    
+        _values = _schedule.values   
+        return _values() if callable(_values) else _values
