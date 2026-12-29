@@ -160,5 +160,5 @@ def _schedule_values(_schedule):
     _values_at_timestep = getattr(_schedule, "values_at_timestep", None)
     if _values_at_timestep is not None:       
         return _values_at_timestep(1)    
-        _values = _schedule.values   
-        return _values() if callable(_values) else _values
+    _values = _schedule.values   
+    return tuple(_values() if callable(_values) else _values)
