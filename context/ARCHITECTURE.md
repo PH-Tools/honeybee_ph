@@ -26,7 +26,7 @@ Honeybee model  ──.properties.ph──►  honeybee-ph objects  ──to_dic
 | `honeybee_energy_ph` | PH model attached to honeybee-**energy** objects | `construction/`, `load/`, `library/`, `hvac/` (deprecated), `_extend_honeybee_energy_ph.py` |
 | `honeybee_phhvac` | Dedicated PH-HVAC model (the migration target for HVAC) | `ventilation.py`, `heating.py`, `heat_pumps.py`, `hot_water_*.py`, `ducting.py`, `renewable_devices.py`, `_extend_honeybee_ph_hvac.py` |
 | `honeybee_ph_standards` | Reference data as shipped JSON | `constructions/`, `constructionsets/`, `programtypes/`, `schedules/`, `sourcefactors/` |
-| `honeybee_ph_utils` | Cross-cutting helpers | `color.py`, `enumerables.py`, geometry (`face_tools.py`, `polygon2d_tools.py`, `vector3d_tools.py`), `iso_10077_1.py`, `aisi_s250_21.py`, `occupancy.py` |
+| `honeybee_ph_utils` | Cross-cutting helpers | `color.py`, `enumerables.py`, geometry (`face_tools.py`, `polygon2d_tools.py`, `vector3d_tools.py`), `iso_10077_1.py`, `aisi_s250_21.py`, `occupancy.py`, `schedule_values.py` (reads a year of values from any Honeybee schedule) |
 
 ## The `_extend_*` pattern
 

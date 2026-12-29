@@ -3,7 +3,7 @@
 
 """Utility functions for converting Honeybee schedules into WUFI schedules."""
 
-from honeybee_ph_utils import histogram, ventilation
+from honeybee_ph_utils import histogram, schedule_values, ventilation
 
 
 class SchedItem:
@@ -54,6 +54,14 @@ class FourPartSched:
         return str(self)
 
 
+def _annual_values_or_constant(_schedule, _timestep):
+    # type: (ScheduleRuleset | ScheduleFixedInterval | None, int) -> list[float]
+    """Return a year of schedule values. If the schedule is missing, use a constant value (1) schedule."""
+    if _schedule is None:
+        return [1.0] * (8760 * _timestep)
+    return schedule_values.annual_schedule_values(_schedule, _timestep)
+
+
 def calc_four_part_vent_sched_values_from_hb_room(_hb_room, _use_dcv=True):
     # type: (room.Room, bool) -> FourPartSched
     """Returns a WUFI-Style four_part schedule values for the Ventilation airflow, based on the HB Room.
@@ -81,35 +89,6 @@ def calc_four_part_vent_sched_values_from_hb_room(_hb_room, _use_dcv=True):
     vent_m3s_total = ventilation.hb_room_peak_ventilation_airflow_by_zone(_hb_room)
     occ_m3s_total = ventilation.hb_room_peak_ventilation_airflow_by_occupancy(_hb_room)
 
-    # -------------------------------------------------------------------------
-    # 2) Get the Occupancy + Ventilation Schedules hourly value generators
-    # -- Use try/ excepting since some honeybee programs don't have these attrs.
-    # -- If schedule is missing, use a default constant value (1) schedule.
-    try:
-        schd_occ_values = _hb_room.properties.energy.people.occupancy_schedule.values()
-    except AttributeError:
-        schd_occ_values = (1 for _ in range(8760))
-
-    try:
-        schd_vent_values = _hb_room.properties.energy.ventilation.schedule.values()
-    except AttributeError:
-        schd_vent_values = (1 for _ in range(8760))
-
-    # -------------------------------------------------------------------------
-    # 3) Calc the Hourly Airflows, taking the Schedules into account
-    # Note: Should BOTH the by_zone AND the by_person flow-rates be modulated?
-    # currently yes: both are being affected. Should ONLY the by_person rates be affected?
-    if _use_dcv:
-        # -- YES DCV = Modulate the flow rates based on occupancy level.
-        hourly_m3s_for_occ = (occ_m3s_total * _ for _ in schd_occ_values)
-        hourly_m3s_for_vent = (vent_m3s_total * _ for _ in schd_vent_values)
-    else:
-        # -- No DCV = Use constant flow rate, regardless of occupancy level.
-        hourly_m3s_for_occ = (occ_m3s_total * 1 for _ in schd_occ_values)
-        hourly_m3s_for_vent = (vent_m3s_total * 1 for _ in schd_vent_values)
-
-    #  ------------------------------------------------------------------------
-    # 4) Calc the Percentage of Peak airflow for each hourly value
     peak_total_m3s = vent_m3s_total + occ_m3s_total
     if peak_total_m3s == 0:
         return FourPartSched(
@@ -119,6 +98,43 @@ def calc_four_part_vent_sched_values_from_hb_room(_hb_room, _use_dcv=True):
             SchedItem(0.0, 0.0),
         )
 
+    if not _use_dcv:
+        # -- No DCV = Use constant flow rate, regardless of occupancy level.
+        return FourPartSched(
+            SchedItem(1.0, 24.0),
+            SchedItem(0.0, 0.0),
+            SchedItem(0.0, 0.0),
+            SchedItem(0.0, 0.0),
+        )
+
+    # -------------------------------------------------------------------------
+    # 2) Get the Occupancy + Ventilation Schedule values for the year
+    # -- Use try/ excepting since some honeybee programs don't have these attrs.
+    # -- Only the look-up is inside the try, so that an error while reading a schedule is not hidden.
+    try:
+        schd_occ = _hb_room.properties.energy.people.occupancy_schedule
+    except AttributeError:
+        schd_occ = None
+
+    try:
+        schd_vent = _hb_room.properties.energy.ventilation.schedule
+    except AttributeError:
+        schd_vent = None
+
+    # -- Read both at the same timestep, so that the values line up.
+    timestep = schedule_values.common_timestep([_ for _ in (schd_occ, schd_vent) if _ is not None])
+    schd_occ_values = _annual_values_or_constant(schd_occ, timestep)
+    schd_vent_values = _annual_values_or_constant(schd_vent, timestep)
+
+    # -------------------------------------------------------------------------
+    # 3) Calc the Hourly Airflows, taking the Schedules into account
+    # Note: Should BOTH the by_zone AND the by_person flow-rates be modulated?
+    # currently yes: both are being affected. Should ONLY the by_person rates be affected?
+    hourly_m3s_for_occ = (occ_m3s_total * _ for _ in schd_occ_values)
+    hourly_m3s_for_vent = (vent_m3s_total * _ for _ in schd_vent_values)
+
+    #  ------------------------------------------------------------------------
+    # 4) Calc the Percentage of Peak airflow for each hourly value
     hourly_total_vent_percentage_rate = [
         (a + b) / peak_total_m3s for a, b in zip(hourly_m3s_for_vent, hourly_m3s_for_occ)
     ]
