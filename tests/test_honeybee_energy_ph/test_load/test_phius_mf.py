@@ -1,4 +1,7 @@
-from honeybee_energy_ph.load.phius_mf import PhiusNonResRoom, PhiusResidentialStory
+from honeybee.room import Room
+from honeybee_energy.lib.programtypes import office_program
+from honeybee_energy.programtype import ProgramType
+from honeybee_energy_ph.load.phius_mf import PhiusNonResProgram, PhiusNonResRoom, PhiusResidentialStory
 from honeybee_ph import space
 
 
@@ -55,3 +58,44 @@ def test_phius_mf_non_res_from_space(floor_segment_geometry):
     a = PhiusNonResRoom.from_ph_space(sp, "M2")
     assert a.reference_floor_area_ft2 == 1076.3899999999999
     assert a.reference_floor_area_m2 == 100
+
+
+def _make_hb_room(identifier, lighting=None, electric_equipment=None):
+    room = Room.from_box(identifier, 5.0, 5.0, 3.0)
+    program = ProgramType(identifier + "_prog", lighting=lighting, electric_equipment=electric_equipment)
+    room.properties.energy.program_type = program
+    return room
+
+
+def test_phius_non_res_program_missing_lighting():
+    room = _make_hb_room(
+        "no_lighting",
+        lighting=None,
+        electric_equipment=office_program.electric_equipment,
+    )
+    prog = PhiusNonResProgram.from_hb_room(room)
+    assert prog.operating_hours_day == 0.0
+    assert prog.lighting_W_per_m2 == 0.0
+    assert prog.mel_w_m2 > 0.0
+
+
+def test_phius_non_res_program_missing_electric_equipment():
+    room = _make_hb_room(
+        "no_elec",
+        lighting=office_program.lighting,
+        electric_equipment=None,
+    )
+    prog = PhiusNonResProgram.from_hb_room(room)
+    assert prog.operating_hours_day > 0.0
+    assert prog.lighting_W_per_m2 > 0.0
+    assert prog.mel_kWh_m2_yr == 0.0
+    assert prog.mel_w_m2 == 0.0
+
+
+def test_phius_non_res_program_missing_both_loads():
+    room = _make_hb_room("no_loads", lighting=None, electric_equipment=None)
+    prog = PhiusNonResProgram.from_hb_room(room)
+    assert prog.operating_hours_day == 0.0
+    assert prog.lighting_W_per_m2 == 0.0
+    assert prog.mel_kWh_m2_yr == 0.0
+    assert prog.mel_w_m2 == 0.0
