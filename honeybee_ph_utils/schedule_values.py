@@ -113,7 +113,11 @@ def annual_schedule_values(_schedule, _timestep=None):
         )
 
     if not isinstance(_schedule, ScheduleFixedInterval):
-        return list(_schedule.values(timestep=timestep))
+        values = list(_schedule.values(timestep=timestep))
+        if all(day.interpolate for day in _schedule.typical_day_schedules):
+            # -- Honeybee reads an interpolated ScheduleDay one value early. Line it up with a ScheduleFixedInterval.
+            values = values[-1:] + values[:-1]
+        return values
 
     year = _fixed_interval_year(_schedule, timestep)
     if _schedule.is_leap_year:

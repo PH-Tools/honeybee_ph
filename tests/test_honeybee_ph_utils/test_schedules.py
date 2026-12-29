@@ -121,18 +121,33 @@ def test_the_values_start_on_the_start_date(people_schedule, days_on):
     assert result == pytest.approx([4.8, 1, 0, 0, 0, 0, 19.2, 0])
 
 
-def test_an_interpolated_fixed_interval_schedule_gives_the_same_result_as_the_same_ruleset():
-    """Honeybee reads an interpolated ScheduleDay one minute early, so the results can differ by one minute a day."""
-    day = [0.0] * 6 + [0.1, 0.35, 0.8, 1.0, 1.0, 0.9, 0.7, 0.3] + [0.0] * 10
+def _interpolated_pair(_day):
+    """Return a ruleset and a fixed-interval schedule which interpolate between the same 24 values each day."""
     # -- A ScheduleDay reaches each value at the end of its hour, and a ScheduleFixedInterval at the start.
-    schedule_day = ScheduleDay("Day", day[1:] + day[:1], [Time(hour, 0) for hour in range(24)], interpolate=True)
-    ruleset = ScheduleRuleset("Ruleset", schedule_day)
-    fixed = ScheduleFixedInterval("Fixed", day * 365, interpolate=True)
-    expected = pytest.approx(_periods(_room(ruleset, ruleset)), abs=1.01 / 60)
+    times = [Time(hour, 0) for hour in range(24)]
+    ruleset = ScheduleRuleset("Ruleset", ScheduleDay("Day", _day[1:] + _day[:1], times, interpolate=True))
+    return ruleset, ScheduleFixedInterval("Fixed", _day * 365, interpolate=True)
+
+
+def test_an_interpolated_fixed_interval_schedule_gives_the_same_result_as_the_same_ruleset():
+    ruleset, fixed = _interpolated_pair([0.0] * 6 + [0.1, 0.35, 0.8, 1.0, 1.0, 0.9, 0.7, 0.3] + [0.0] * 10)
+    expected = pytest.approx(_periods(_room(ruleset, ruleset)))
 
     assert _periods(_room(fixed, fixed)) == expected
     assert _periods(_room(fixed, ruleset)) == expected
     assert _periods(_room(ruleset, fixed)) == expected
+
+
+def test_interpolated_schedules_that_add_up_to_a_constant_airflow():
+    """The zone airflow goes down as the people arrive, so the total is always half of the peak."""
+    day = [0.0] * 6 + [0.25, 0.5, 0.75] + [1.0] * 6 + [0.75, 0.5, 0.25] + [0.0] * 6
+    for people in _interpolated_pair(day):
+        for vent in _interpolated_pair([1 - value for value in day]):
+            room = _room(people, vent)
+            room.properties.energy.ventilation = Ventilation(
+                "Equal", flow_per_person=0.01, flow_per_zone=0.1, schedule=vent
+            )
+            assert _periods(room) == pytest.approx([24, 0.5, 0, 0, 0, 0, 0, 0])
 
 
 def test_an_interpolated_schedule_is_not_interpolated_with_the_placeholder():
@@ -143,6 +158,7 @@ def test_an_interpolated_schedule_is_not_interpolated_with_the_placeholder():
 
     values = annual_schedule_values(schedule)
 
+    assert len(values) == 8760 * 60
     start = 59 * 24 * 60
     assert values[start - 60 : start] == [0] * 60
     assert values[start : start + 60] == [1] * 60

@@ -33,7 +33,8 @@ def generate_histogram(_data, _num_bins):
     minimum = min(_data)
     val_range = maximum - minimum
 
-    if val_range == 0:
+    # -- A range that is only float noise is a constant value.
+    if val_range <= 1e-9 * max(abs(maximum), abs(minimum)):
         binned_data[0] = _data
     else:
         for d in _data:
