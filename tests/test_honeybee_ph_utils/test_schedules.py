@@ -230,6 +230,20 @@ def test_only_the_interpolated_days_of_a_ruleset_are_moved():
         assert values[day * 1440 : (day + 1) * 1440] == expected
 
 
+def test_an_interpolated_day_from_a_rule_is_moved_on_the_dates_of_the_rule():
+    """A stepped day (on until 12:30), but a ramp on each day of March."""
+    ramp = ScheduleDay("Ramp", [0, 1], [Time(0, 0), Time(8, 0)], interpolate=True)
+    march = ScheduleRule.from_days_applied(ramp, ["all"], Date(3, 1), Date(3, 31))
+    stepped = ScheduleDay("Stepped", [1, 0], [Time(0, 0), Time(12, 30)])
+    ramp_values = ramp.values_at_timestep(60)
+
+    values = annual_schedule_values(ScheduleRuleset("Mixed", stepped, [march]))
+
+    for day in range(365):
+        expected = ramp_values[:1] + ramp_values[:-1] if 59 <= day < 90 else [1] * 750 + [0] * 690
+        assert values[day * 1440 : (day + 1) * 1440] == expected
+
+
 @pytest.mark.parametrize("timestep", [-2, 0, 1, 14])
 @pytest.mark.parametrize(
     "schedule", [_half_hour_ruleset(), ScheduleFixedInterval("Fixed", [0, 1] * 8760, timestep=2)], ids=["rule", "fixed"]
