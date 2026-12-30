@@ -69,7 +69,8 @@ class PhEquipment(_base._Base):
         quantity (int): Number of this appliance installed. Default: 1.
         in_conditioned_space (bool): Whether the appliance is inside the
             thermal envelope. Default: True.
-        reference_energy_norm (int): Energy normalization period (2 = year).
+        reference_energy_norm (int): Energy normalization period. The code's meaning
+            depends on the type. Default: 2 (year), or 1 (use) for a cooktop.
         energy_demand (float): Annual energy demand (kWh), per unit.
         energy_demand_per_use (float): Energy per use cycle (kWh/use).
         combined_energy_factor (float): Combined energy factor (CEF).
@@ -585,6 +586,7 @@ class PhCooktop(PhEquipment):
     def __init__(self, _defaults={}):
         super(PhCooktop, self).__init__()
         self.display_name = "Kitchen cooking"
+        self.reference_energy_norm = 1  # Use
         self.ihg_utilization_factor = 0.50
         self._cooktop_type = PhCookingType("1-ELECTRICITY")
         self.apply_default_attr_values(_defaults)
