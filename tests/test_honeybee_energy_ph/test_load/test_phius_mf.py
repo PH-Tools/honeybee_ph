@@ -282,3 +282,9 @@ def test_to_add_a_program_again_changes_nothing():
 
     assert [program.name for program in programs] == ["Office", "Office (2)"]
     assert list(collection.programs) == programs
+
+    # -- The generated name is still free for a program which has it as its own name
+    programs.append(_program("Office (2)", 5.0))
+    collection.add_program(programs[-1])
+    assert [program.name for program in programs] == ["Office", "Office (3)", "Office (2)"]
+    assert [collection[program.name] for program in programs] == programs

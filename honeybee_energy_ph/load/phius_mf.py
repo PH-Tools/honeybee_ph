@@ -328,6 +328,9 @@ class PhiusNonResProgramCollection(object):
             return
 
         original_name = _program.name
+        if original_name in self._renamed and _program in self._renamed[original_name][1]:
+            return  # -- Already added, and renamed
+
         original_name_owner = self._collection.get(original_name)
         if original_name_owner is None or original_name_owner.has_same_loads(_program):
             self._collection.setdefault(original_name, _program)
