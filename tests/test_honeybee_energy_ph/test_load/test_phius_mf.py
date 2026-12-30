@@ -48,6 +48,26 @@ def test_phius_mf_non_res():
     assert a is not None
 
 
+def test_program_name_with_commas_stays_in_one_workbook_column():
+    program = PhiusNonResProgram()
+    program.name = "Office, North, 2"
+
+    assert program.to_phius_mf_workbook().split(",") == ["Office; North; 2", "365", "0.0", "0.0", "0.0"]
+    assert program.name == "Office, North, 2"
+
+
+def test_space_and_program_names_keep_the_room_row_aligned():
+    room = PhiusNonResRoom()
+    room.program_type.name = "Office, North"
+    room.name = "Desk, 1"
+
+    row = room.to_phius_mf_workbook().split(",")
+
+    assert row == ["Office; North", "", "", "Desk; 1", "N", "1", "0.0", "0.0"]
+    assert row[0] == room.program_type.to_phius_mf_workbook().split(",")[0]
+    assert room.name == "Desk, 1"
+
+
 def test_phius_mf_non_res_from_space(floor_segment_geometry):
     sp = space.Space()
 
@@ -257,6 +277,22 @@ def _program(name, lighting_W_per_m2):
     program.name = name
     program.lighting_W_per_m2 = lighting_W_per_m2
     return program
+
+
+@pytest.mark.parametrize("reverse", [False, True])
+def test_a_literal_semicolon_keeps_its_program_name_when_a_comma_is_replaced(reverse):
+    rooms = [PhiusNonResRoom(), PhiusNonResRoom()]
+    rooms[0].program_type = _program("Office, North", 10.0)
+    rooms[1].program_type = _program("Office; North", 20.0)
+    collection = PhiusNonResProgramCollection()
+    for room in reversed(rooms) if reverse else rooms:
+        collection.add_program(room.program_type)
+
+    rows = [row.split(",") for row in collection.to_phius_mf_workbook()]
+    names = {i: room.to_phius_mf_workbook().split(",")[0] for i, room in enumerate(rooms)}
+
+    assert names[1] == "Office; North"
+    assert _lighting_by_room(rows, names) == {0: 10.0, 1: 20.0}
 
 
 def test_a_program_keeps_its_own_name_when_the_same_name_is_generated_for_another():

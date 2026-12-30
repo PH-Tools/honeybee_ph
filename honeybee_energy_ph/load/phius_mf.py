@@ -148,6 +148,12 @@ class PhiusResidentialStory(object):
 # -- Non-Res
 
 
+def _workbook_name(_name):
+    # type: (str) -> str
+    # -- Each comma in a row starts a new column. Quotes around the name only help if the rows are read as a CSV.
+    return str(_name).replace(",", ";")
+
+
 class PhiusNonResProgram(object):
     """A Phius non-residential program type with lighting and MEL intensities.
 
@@ -204,10 +210,10 @@ class PhiusNonResProgram(object):
 
     def to_phius_mf_workbook(self):
         # type: () -> str
-        """Returns a text block formatted to match the Phius MF Calculator."""
+        """Return the five Phius MF Calculator columns with commas in the program name replaced by semicolons."""
         return ",".join(
             [
-                str(self.name),
+                _workbook_name(self.name),
                 str(self.usage_days_yr),
                 str(self.operating_hours_day),
                 str(self.lighting_W_per_ft2),
@@ -313,9 +319,10 @@ class PhiusNonResProgramCollection(object):
 
         The Phius MF Calculator finds the loads of a room by the name of its program. If the name is
         already used by a program with different loads, the program which is added is RENAMED to the
-        first free name: 'Office (2)', 'Office (3)', ... A program which has that name of its own keeps
-        it: the renamed programs then get the next free name. So write the room rows after all the
-        programs are added.
+        first free name: 'Office (2)', 'Office (3)', ... A program with a comma in its name is RENAMED too,
+        because a comma starts a new column: 'Office, North' to 'Office; North'. A program which has such
+        a name of its own keeps it: the renamed programs then get the next free name. So write the room
+        rows after all the programs are added.
 
         Arguments:
         ----------
@@ -331,8 +338,13 @@ class PhiusNonResProgramCollection(object):
         if original_name in self._renamed and _program in self._renamed[original_name][1]:
             return  # -- Already added, and renamed
 
+        # -- Treat a name with replaced commas as generated. A program actually named
+        # -- 'Office; North' keeps that name even if 'Office, North' was added first.
+        workbook_name = _workbook_name(original_name)
         original_name_owner = self._collection.get(original_name)
-        if original_name_owner is None or original_name_owner.has_same_loads(_program):
+        if workbook_name == original_name and (
+            original_name_owner is None or original_name_owner.has_same_loads(_program)
+        ):
             self._collection.setdefault(original_name, _program)
             self._renamed.pop(original_name, None)  # -- From now on it is the name of a real program
             return
@@ -347,10 +359,10 @@ class PhiusNonResProgramCollection(object):
             return
 
         number = 2
-        name = "{} ({})".format(original_name, number)
+        name = workbook_name
         while name in self._collection and not self._collection[name].has_same_loads(_program):
+            name = "{} ({})".format(workbook_name, number)
             number += 1
-            name = "{} ({})".format(original_name, number)
 
         _program.name = name
         if name not in self._collection:
@@ -432,13 +444,13 @@ class PhiusNonResRoom(object):
 
     def to_phius_mf_workbook(self):
         # type: () -> str
-        """Returns a string representation that matches the Phius MF Calculator."""
+        """Return the eight Phius MF Calculator columns with commas in both names replaced by semicolons."""
         return ",".join(
             [
-                str(self.program_type.name),
+                _workbook_name(self.program_type.name),
                 "",  # Blank
                 "",  # Number
-                str(self.name),
+                _workbook_name(self.name),
                 str(self.occupancy_sensor),
                 str(self.multiplier),
                 str(self.reference_floor_area_ft2),
