@@ -606,6 +606,25 @@ def test_reference_quantity_survives_a_round_trip():
     assert e2.reference_quantity == 1
 
 
+# -- Reference Energy Norm
+
+
+def test_new_cooktop_reference_energy_norm_is_per_use():
+    """A cooktop's 'energy_demand' is kWh/use, so a new one has the norm of the presets: 1 (#281)."""
+    assert ph_equipment.PhCooktop().reference_energy_norm == 1
+    assert ph_equipment.PhCooktop.phius_default().reference_energy_norm == 1
+    assert ph_equipment.PhCooktop.phi_default().reference_energy_norm == 1
+
+
+def test_stored_cooktop_reference_energy_norm_is_kept():
+    """Older files hold a 2. Loading or duplicating such a cooktop must not change it."""
+    d = ph_equipment.PhCooktop().to_dict()
+    d["reference_energy_norm"] = 2
+    cooktop = ph_equipment.PhEquipmentBuilder.from_dict(d)
+    assert cooktop.reference_energy_norm == 2
+    assert cooktop.duplicate().reference_energy_norm == 2
+
+
 # -- Quantity
 
 
