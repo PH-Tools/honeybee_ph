@@ -203,6 +203,33 @@ def test_an_interpolated_ruleset_is_read_at_each_minute():
     assert sum(values) / len(values) * 24 == pytest.approx(8, abs=0.01)
 
 
+def _ruleset_with_a_stepped_day(*_days):
+    """Return a schedule with a ramp each day, and a stepped day (on until 12:30) on the given days of the week."""
+    ramp = ScheduleDay("Ramp", [0, 1], [Time(0, 0), Time(8, 0)], interpolate=True)
+    stepped = ScheduleDay("Stepped", [1, 0], [Time(0, 0), Time(12, 30)])
+    return ScheduleRuleset("Mixed", ramp, [ScheduleRule.from_days_applied(stepped, _days)])
+
+
+def test_an_unused_stepped_rule_does_not_change_the_values():
+    ruleset = _ruleset_with_a_stepped_day()
+
+    assert annual_schedule_values(ruleset) == annual_schedule_values(
+        ScheduleRuleset("Ramp", ruleset.default_day_schedule.duplicate())
+    )
+
+
+def test_only_the_interpolated_days_of_a_ruleset_are_moved():
+    ruleset = _ruleset_with_a_stepped_day("saturday")
+    ramp = ruleset.default_day_schedule.values_at_timestep(60)
+
+    values = annual_schedule_values(ruleset)
+
+    # -- Honeybee starts the year on a Sunday, so each seventh day is a Saturday.
+    for day in range(365):
+        expected = [1] * 750 + [0] * 690 if day % 7 == 6 else ramp[:1] + ramp[:-1]
+        assert values[day * 1440 : (day + 1) * 1440] == expected
+
+
 @pytest.mark.parametrize("timestep", [-2, 0, 1, 14])
 @pytest.mark.parametrize(
     "schedule", [_half_hour_ruleset(), ScheduleFixedInterval("Fixed", [0, 1] * 8760, timestep=2)], ids=["rule", "fixed"]

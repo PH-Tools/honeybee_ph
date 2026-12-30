@@ -114,13 +114,17 @@ def annual_schedule_values(_schedule, _timestep=None):
         )
 
     if not isinstance(_schedule, ScheduleFixedInterval):
+        # -- Honeybee reads an interpolated ScheduleDay one value early. Line up each of those days with a
+        # -- ScheduleFixedInterval, and keep the day's own first value. Honeybee's year starts on a Sunday (1).
         values = list(_schedule.values(timestep=timestep))
-        if all(day.interpolate for day in _schedule.typical_day_schedules):
-            # -- Honeybee reads an interpolated ScheduleDay one value early. Line up each day with a
-            # -- ScheduleFixedInterval, and keep the day's own first value.
-            per_day = 24 * timestep
-            days = [values[i : i + per_day] for i in range(0, len(values), per_day)]
-            values = [value for day in days for value in day[:1] + day[:-1]]
+        per_day = 24 * timestep
+        for i in range(365):
+            rules = (rule for rule in _schedule.schedule_rules if rule.does_rule_apply(i + 1, i % 7 + 1))
+            rule = next(rules, None)
+            day = _schedule.default_day_schedule if rule is None else rule.schedule_day
+            if day.interpolate:
+                start, end = i * per_day, (i + 1) * per_day
+                values[start + 1 : end] = values[start : end - 1]
         return values
 
     year = _fixed_interval_year(_schedule, timestep)
