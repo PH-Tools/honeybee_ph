@@ -150,7 +150,7 @@ class PhiusResidentialStory(object):
 
 def _workbook_name(_name):
     # type: (str) -> str
-    # -- The Grasshopper rows are split at each comma, including commas inside quotes.
+    # -- Each comma in a row starts a new column. Quotes around the name only help if the rows are read as a CSV.
     return str(_name).replace(",", ";")
 
 
@@ -319,9 +319,10 @@ class PhiusNonResProgramCollection(object):
 
         The Phius MF Calculator finds the loads of a room by the name of its program. If the name is
         already used by a program with different loads, the program which is added is RENAMED to the
-        first free name: 'Office (2)', 'Office (3)', ... A program which has that name of its own keeps
-        it: the renamed programs then get the next free name. So write the room rows after all the
-        programs are added.
+        first free name: 'Office (2)', 'Office (3)', ... A program with a comma in its name is RENAMED too,
+        because a comma starts a new column: 'Office, North' to 'Office; North'. A program which has such
+        a name of its own keeps it: the renamed programs then get the next free name. So write the room
+        rows after all the programs are added.
 
         Arguments:
         ----------
