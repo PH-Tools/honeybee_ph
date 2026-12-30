@@ -1,3 +1,5 @@
+import itertools
+
 import pytest
 from honeybee.room import Room
 from honeybee_energy.load.equipment import ElectricEquipment
@@ -200,6 +202,45 @@ def test_a_load_missing_on_one_room_and_overridden_on_the_other_gives_two_progra
     assert _lighting_by_room(program_rows, program_names) == {"A": 0.0, "B": 10.0}
 
 
+@pytest.mark.parametrize(
+    "load_name, load, column, expected",
+    [
+        ("lighting", Lighting("l", 10.0, ScheduleRuleset.from_constant_value("on", 1.0)), 2, (12.0, 24.0)),
+        (
+            "electric_equipment",
+            ElectricEquipment("e", 8.0, ScheduleRuleset.from_constant_value("quarter", 0.25)),
+            4,
+            (8.76 * 0.09290304, 17.52 * 0.09290304),
+        ),
+    ],
+    ids=["operating_hours", "annual_mel"],
+)
+def test_each_value_of_the_program_row_is_compared(load_name, load, column, expected):
+    rooms = _office_rooms("A", "B")
+    setattr(rooms[1].properties.energy, load_name, load)
+
+    program_rows, program_names = _workbook_rows(rooms)
+
+    values = {row[0]: float(row[column]) for row in program_rows}
+    assert (values[program_names["A"]], values[program_names["B"]]) == pytest.approx(expected)
+
+
+def test_rooms_with_the_same_annual_mel_share_a_program_row_and_keep_their_own_mel_power():
+    """The MEL power is in the room row, not in the program row."""
+    rooms = _office_rooms("A", "B")
+    rooms[1].properties.energy.electric_equipment = ElectricEquipment(
+        "e", 2.0, ScheduleRuleset.from_constant_value("half", 0.5)
+    )
+    nonres_rooms = [_nonres_room(room) for room in rooms]
+    collection = PhiusNonResProgramCollection()
+    for nonres_room in nonres_rooms:
+        collection.add_program(nonres_room.program_type)
+
+    assert len(collection.programs) == 1
+    room_rows = [nonres_room.to_phius_mf_workbook().split(",") for nonres_room in nonres_rooms]
+    assert [(row[0], float(row[-1])) for row in room_rows] == [("Office", 4.0), ("Office", 2.0)]
+
+
 def test_rooms_with_the_same_program_and_the_same_loads_give_one_program_row():
     """Room B has its own Lighting, with a rounding difference, like a load set in watts for the room."""
     rooms = _office_rooms("A", "B")
@@ -218,12 +259,26 @@ def _program(name, lighting_W_per_m2):
     return program
 
 
-def test_add_program_does_not_replace_a_program_which_has_the_generated_name():
-    programs = [_program("Office (2)", 5.0), _program("Office", 10.0), _program("Office", 20.0)]
+def test_a_program_keeps_its_own_name_when_the_same_name_is_generated_for_another():
+    """Two rooms have the loads which get a generated name, and two have a program with that name."""
+    loads = [("Office", 10.0), ("Office", 20.0), ("Office", 20.0), ("Office (2)", 5.0), ("Office (2)", 5.0)]
+    for order in itertools.permutations(range(5)):
+        programs = [_program(*args) for args in loads]
+        collection = PhiusNonResProgramCollection()
+        for i in order:
+            collection.add_program(programs[i])
+
+        assert [program.name for program in programs[3:]] == ["Office (2)"] * 2
+        assert sorted(program.name for program in collection.programs) == ["Office", "Office (2)", "Office (3)"]
+        for program, (_, watts) in zip(programs, loads):
+            assert collection[program.name].lighting_W_per_m2 == watts
+
+
+def test_to_add_a_program_again_changes_nothing():
+    programs = [_program("Office", 10.0), _program("Office", 20.0)]
     collection = PhiusNonResProgramCollection()
-    for program in programs + programs:  # -- To add a program again changes nothing
+    for program in programs + programs:
         collection.add_program(program)
 
-    assert [program.name for program in programs] == ["Office (2)", "Office", "Office (3)"]
-    assert [collection[program.name] for program in programs] == programs
-    assert len(collection.programs) == 3
+    assert [program.name for program in programs] == ["Office", "Office (2)"]
+    assert list(collection.programs) == programs

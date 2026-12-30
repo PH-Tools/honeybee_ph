@@ -304,6 +304,8 @@ class PhiusNonResProgramCollection(object):
 
     def __init__(self):
         self._collection = {}
+        # -- The programs with a generated name, by that name: (the original name, [the programs])
+        self._renamed = {}  # type: dict[str, tuple[str, list[PhiusNonResProgram]]]
 
     def add_program(self, _program, _key=None):
         # type: (PhiusNonResProgram, str | None) -> None
@@ -311,8 +313,9 @@ class PhiusNonResProgramCollection(object):
 
         The Phius MF Calculator finds the loads of a room by the name of its program. If the name is
         already used by a program with different loads, the program which is added is RENAMED to the
-        first free name: 'Office (2)', 'Office (3)', ... Write the room rows after all the programs
-        are added, so that they have the new names.
+        first free name: 'Office (2)', 'Office (3)', ... A program which has that name of its own keeps
+        it: the renamed programs then get the next free name. So write the room rows after all the
+        programs are added.
 
         Arguments:
         ----------
@@ -324,17 +327,34 @@ class PhiusNonResProgramCollection(object):
             self._collection[_key] = _program
             return
 
-        name = _program.name
-        number = 1
-        while name in self._collection:
-            if self._collection[name].has_same_loads(_program):
-                _program.name = name
-                return
+        original_name = _program.name
+        original_name_owner = self._collection.get(original_name)
+        if original_name_owner is None or original_name_owner.has_same_loads(_program):
+            self._collection.setdefault(original_name, _program)
+            self._renamed.pop(original_name, None)  # -- From now on it is the name of a real program
+            return
+
+        if original_name in self._renamed:
+            # -- The name was generated for other programs. Take it back, and give them a new one.
+            other_name, other_programs = self._renamed.pop(original_name)
+            self._collection[original_name] = _program
+            for program in other_programs:
+                program.name = other_name
+                self.add_program(program)
+            return
+
+        number = 2
+        name = "{} ({})".format(original_name, number)
+        while name in self._collection and not self._collection[name].has_same_loads(_program):
             number += 1
-            name = "{} ({})".format(_program.name, number)
+            name = "{} ({})".format(original_name, number)
 
         _program.name = name
-        self._collection[name] = _program
+        if name not in self._collection:
+            self._collection[name] = _program
+            self._renamed[name] = (original_name, [_program])
+        elif name in self._renamed:
+            self._renamed[name][1].append(_program)
 
     @property
     def programs(self):
