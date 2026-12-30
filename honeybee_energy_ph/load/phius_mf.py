@@ -180,6 +180,28 @@ class PhiusNonResProgram(object):
         """Annual MEL energy intensity converted to kWh/ft2/yr."""
         return self.mel_kWh_m2_yr * 0.09290304
 
+    def has_same_loads(self, _other, _tolerance=1e-6):
+        # type: (PhiusNonResProgram, float) -> bool
+        """Return True if the other program has the same values in its Phius MF Calculator program row.
+
+        The names are not compared. The MEL power density (mel_w_m2) is not compared either: it is
+        not in the program row, and each room row has its own.
+
+        Arguments:
+        ----------
+            * _other (PhiusNonResProgram): The program to compare with.
+            * _tolerance (float): The relative difference to ignore, for rounding. Default: 1e-6.
+
+        Returns:
+        --------
+            * bool: True if all the values are the same.
+        """
+        for attr_name in ("usage_days_yr", "operating_hours_day", "lighting_W_per_m2", "mel_kWh_m2_yr"):
+            a, b = getattr(self, attr_name), getattr(_other, attr_name)
+            if abs(a - b) > _tolerance * max(abs(a), abs(b)):
+                return False
+        return True
+
     def to_phius_mf_workbook(self):
         # type: () -> str
         """Returns a text block formatted to match the Phius MF Calculator."""
@@ -282,13 +304,60 @@ class PhiusNonResProgramCollection(object):
 
     def __init__(self):
         self._collection = {}
+        # -- The programs with a generated name, by that name: (the original name, [the programs])
+        self._renamed = {}  # type: dict[str, tuple[str, list[PhiusNonResProgram]]]
 
     def add_program(self, _program, _key=None):
         # type: (PhiusNonResProgram, str | None) -> None
-        """Adds a new PhiusNonResProgram to the collection."""
-        if not _key:
-            _key = _program.name
-        self._collection[_key] = _program
+        """Adds a new PhiusNonResProgram to the collection.
+
+        The Phius MF Calculator finds the loads of a room by the name of its program. If the name is
+        already used by a program with different loads, the program which is added is RENAMED to the
+        first free name: 'Office (2)', 'Office (3)', ... A program which has that name of its own keeps
+        it: the renamed programs then get the next free name. So write the room rows after all the
+        programs are added.
+
+        Arguments:
+        ----------
+            * _program (PhiusNonResProgram): The program to add. Its name may change.
+            * _key (str | None): Optional key to store the program with. The program then replaces any
+                program with that key, and is not renamed. Default: None (use the program name).
+        """
+        if _key:
+            self._collection[_key] = _program
+            return
+
+        original_name = _program.name
+        if original_name in self._renamed and _program in self._renamed[original_name][1]:
+            return  # -- Already added, and renamed
+
+        original_name_owner = self._collection.get(original_name)
+        if original_name_owner is None or original_name_owner.has_same_loads(_program):
+            self._collection.setdefault(original_name, _program)
+            self._renamed.pop(original_name, None)  # -- From now on it is the name of a real program
+            return
+
+        if original_name in self._renamed:
+            # -- The name was generated for other programs. Take it back, and give them a new one.
+            other_name, other_programs = self._renamed.pop(original_name)
+            self._collection[original_name] = _program
+            for program in other_programs:
+                program.name = other_name
+                self.add_program(program)
+            return
+
+        number = 2
+        name = "{} ({})".format(original_name, number)
+        while name in self._collection and not self._collection[name].has_same_loads(_program):
+            number += 1
+            name = "{} ({})".format(original_name, number)
+
+        _program.name = name
+        if name not in self._collection:
+            self._collection[name] = _program
+            self._renamed[name] = (original_name, [_program])
+        elif name in self._renamed:
+            self._renamed[name][1].append(_program)
 
     @property
     def programs(self):
