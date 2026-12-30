@@ -69,9 +69,11 @@ class PhEquipment(_base._Base):
         quantity (int): Number of this appliance installed. Default: 1.
         in_conditioned_space (bool): Whether the appliance is inside the
             thermal envelope. Default: True.
-        reference_energy_norm (int): Energy normalization period. The code's meaning
-            depends on the type. Default: 2 (year), or 1 (use) for a cooktop.
-        energy_demand (float): Annual energy demand (kWh), per unit.
+        reference_energy_norm (int): Code for what 'energy_demand' is given per. Its
+            meaning depends on the type: 2 is year for a dishwasher, but CEF for a
+            clothes dryer. Default: 2, or 1 (use) for a cooktop.
+        energy_demand (float): Energy demand (kWh) of one unit, per year, day or use:
+            see 'reference_energy_norm'. Always kWh/use for a cooktop.
         energy_demand_per_use (float): Energy per use cycle (kWh/use).
         combined_energy_factor (float): Combined energy factor (CEF).
         ihg_utilization_factor (float): Fraction of energy that becomes
