@@ -180,6 +180,28 @@ class PhiusNonResProgram(object):
         """Annual MEL energy intensity converted to kWh/ft2/yr."""
         return self.mel_kWh_m2_yr * 0.09290304
 
+    def has_same_loads(self, _other, _tolerance=1e-6):
+        # type: (PhiusNonResProgram, float) -> bool
+        """Return True if the other program has the same values in its Phius MF Calculator program row.
+
+        The names are not compared. The MEL power density (mel_w_m2) is not compared either: it is
+        not in the program row, and each room row has its own.
+
+        Arguments:
+        ----------
+            * _other (PhiusNonResProgram): The program to compare with.
+            * _tolerance (float): The relative difference to ignore, for rounding. Default: 1e-6.
+
+        Returns:
+        --------
+            * bool: True if all the values are the same.
+        """
+        for attr_name in ("usage_days_yr", "operating_hours_day", "lighting_W_per_m2", "mel_kWh_m2_yr"):
+            a, b = getattr(self, attr_name), getattr(_other, attr_name)
+            if abs(a - b) > _tolerance * max(abs(a), abs(b)):
+                return False
+        return True
+
     def to_phius_mf_workbook(self):
         # type: () -> str
         """Returns a text block formatted to match the Phius MF Calculator."""
@@ -285,10 +307,34 @@ class PhiusNonResProgramCollection(object):
 
     def add_program(self, _program, _key=None):
         # type: (PhiusNonResProgram, str | None) -> None
-        """Adds a new PhiusNonResProgram to the collection."""
-        if not _key:
-            _key = _program.name
-        self._collection[_key] = _program
+        """Adds a new PhiusNonResProgram to the collection.
+
+        The Phius MF Calculator finds the loads of a room by the name of its program. If the name is
+        already used by a program with different loads, the program which is added is RENAMED to the
+        first free name: 'Office (2)', 'Office (3)', ... Write the room rows after all the programs
+        are added, so that they have the new names.
+
+        Arguments:
+        ----------
+            * _program (PhiusNonResProgram): The program to add. Its name may change.
+            * _key (str | None): Optional key to store the program with. The program then replaces any
+                program with that key, and is not renamed. Default: None (use the program name).
+        """
+        if _key:
+            self._collection[_key] = _program
+            return
+
+        name = _program.name
+        number = 1
+        while name in self._collection:
+            if self._collection[name].has_same_loads(_program):
+                _program.name = name
+                return
+            number += 1
+            name = "{} ({})".format(_program.name, number)
+
+        _program.name = name
+        self._collection[name] = _program
 
     @property
     def programs(self):
