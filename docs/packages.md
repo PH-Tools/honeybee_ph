@@ -38,7 +38,14 @@ PH-specific HVAC systems and devices:
 
 ## honeybee_energy_ph
 
-Extensions to Honeybee-Energy for PH-style constructions, materials, and window frames.
+Extensions to Honeybee-Energy for PH-style constructions, materials, window frames and PH Equipment.
+
+For refrigerators, freezers and combined fridge/freezers, enter the rating
+per appliance. Set `reference_energy_norm` to `1` for kWh/day (the default)
+or `2` for kWh/year. Earlier versions always multiplied the rating by 365,
+even when they saved `2`. If an older model stores a daily value with `2`,
+change the setting to `1` before regenerating the loads. Keep `2` for a
+yearly value.
 
 > **Note:** Most HVAC functionality has migrated to `honeybee_phhvac`. This package
 > is maintained for construction and material extensions.

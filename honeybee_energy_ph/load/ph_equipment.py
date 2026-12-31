@@ -71,7 +71,8 @@ class PhEquipment(_base._Base):
             thermal envelope. Default: True.
         reference_energy_norm (int): Code for what 'energy_demand' is given per. Its
             meaning depends on the type: 2 is year for a dishwasher, but CEF for a
-            clothes dryer. Default: 2, or 1 (use) for a cooktop.
+            clothes dryer. Defaults to 1 for refrigeration (day) and cooktops
+            (use), otherwise 2.
         energy_demand (float): Energy demand (kWh) of one unit, per year, day or use:
             see 'reference_energy_norm'. Always kWh/use for a cooktop.
         energy_demand_per_use (float): Energy per use cycle (kWh/use).
@@ -527,6 +528,7 @@ class PhRefrigerator(PhEquipment):
 
     def __init__(self, _defaults={}):
         super(PhRefrigerator, self).__init__()
+        self.reference_energy_norm = 1  # Day
         self.display_name = "Kitchen refrigerator"
         self.apply_default_attr_values(_defaults)
 
@@ -558,6 +560,7 @@ class PhFreezer(PhEquipment):
 
     def __init__(self, _defaults={}):
         super(PhFreezer, self).__init__()
+        self.reference_energy_norm = 1  # Day
         self.display_name = "Kitchen freezer"
         self.apply_default_attr_values(_defaults)
 
@@ -589,6 +592,7 @@ class PhFridgeFreezer(PhEquipment):
 
     def __init__(self, _defaults={}):
         super(PhFridgeFreezer, self).__init__()
+        self.reference_energy_norm = 1  # Day
         self.display_name = "Kitchen fridge/freeze combo"
         self.apply_default_attr_values(_defaults)
 
