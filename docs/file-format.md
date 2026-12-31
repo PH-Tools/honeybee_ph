@@ -41,3 +41,14 @@ first key it cannot find. Update to 2.x in the same way.
 Only an HB Model carries `format_version`. HB Rooms saved on their own do not, and
 Honeybee-PH 1.x loads HB Rooms saved by 2.x without their Thermal Bridges and without a
 message. Save an HB Model to share work between versions.
+
+## Applying properties to an existing Model
+
+To load an edited or reordered HBJSON dictionary, construct a fresh Model with
+`Model.from_dict(data)` and keep the original Model until loading succeeds.
+
+Direct calls to `model.properties.ph.apply_properties_from_dict(data)` are supported only
+when `data` matches the host Model's geometry hierarchy, counts, order, and per-container
+unique identifiers across Rooms, Faces, Apertures, Doors, and Shades. Mismatched geometry
+order, missing or duplicate identifiers, or invalid property values raise before any
+attribute on the host Model is modified.

@@ -4,7 +4,7 @@
 """HB-PH Model Properties."""
 
 try:
-    from typing import Any, Dict, List, Optional, Tuple
+    from typing import Any, Dict, List, Optional, Set, Tuple
 except ImportError:
     pass  # Python 2.7
 
@@ -20,13 +20,13 @@ except ImportError as e:
     raise ImportError("\nFailed to import ladybug_geometry:\n\t{}".format(e))
 
 try:
-    from honeybee import extensionutil
-except ImportError as e:
-    raise ImportError("\nFailed to import honeybee:\n\t{}".format(e))
-
-try:
     from honeybee_ph.bldg_segment import BldgSegment, group_hb_rooms_by_bldg_segment, new_read_only_bldg_segment
     from honeybee_ph.foundations import PhFoundation, PhFoundationFactory, distinct_foundations, foundations_for_rooms
+    from honeybee_ph.properties.aperture import AperturePhProperties
+    from honeybee_ph.properties.door import DoorPhProperties
+    from honeybee_ph.properties.face import FacePhProperties
+    from honeybee_ph.properties.room import PhSpecificHeatCapacity, RoomPhProperties
+    from honeybee_ph.properties.shade import ShadePhProperties
     from honeybee_ph.team import ProjectTeam
     from honeybee_ph.thermal_bridge_collection import ThermalBridgeCollection
 except ImportError as e:
@@ -328,10 +328,14 @@ class ModelPhProperties(object):
         """Apply the .ph properties of a dictionary to the host Model of this object.
 
         This method is called when the HB-Model is de-serialized from a dict back into
-        a Python object. In an 'Abridged' HBJSON file, all the property information
-        is stored at the model level, not at the sub-model object level. In that case,
-        this method is used to apply the right property data back onto all the sub-model
-        objects (faces, rooms, apertures, etc).
+        a Python object. It expects ``data`` to match the host Model's geometry hierarchy,
+        object counts, order, and per-container unique identifiers across Rooms, Faces,
+        Apertures, Doors, and Shades.
+
+        All alignment checks and property validations run before any attribute on the
+        host Model is changed, so rejected input leaves the live Model unchanged. When
+        geometry, containment, or object order in ``data`` differs from the host Model,
+        load a fresh Model with ``Model.from_dict(data)`` instead of applying in place.
 
         Arguments:
         ----------
@@ -350,7 +354,18 @@ class ModelPhProperties(object):
         --------
             * None
         """
-        assert "ph" in data["properties"], "Dictionary possesses no ModelPhProperties?"
+        if self.host is None:
+            raise ValueError("ModelPhProperties has no host Model.")
+        if not isinstance(data, dict) or data.get("type") != "Model":
+            raise ValueError(
+                "Expected a Honeybee Model dictionary. Got: {!r}.".format(
+                    data.get("type") if isinstance(data, dict) else type(data).__name__
+                )
+            )
+        model_props = data.get("properties")
+        if not isinstance(model_props, dict) or "ph" not in model_props or not isinstance(model_props["ph"], dict):
+            raise ValueError("Dictionary possesses no ModelPhProperties.")
+
         check_links_have_their_model_extension(
             data,
             "ph_hvac",
@@ -365,54 +380,100 @@ class ModelPhProperties(object):
             ),
         )
 
-        # collect lists of .ph property dictionaries at the sub-model level (room, face, etc)
+        # -- 1) Verify geometry alignment and collect (host, ph_dict) pairs in one pass.
         (
-            room_ph_dicts,
-            face_ph_dicts,
-            shd_ph_dicts,
-            ap_ph_dicts,
-            dr_ph_dicts,
-        ) = extensionutil.model_extension_dicts(data, "ph", [], [], [], [], [])
+            room_pairs,
+            face_pairs,
+            aperture_pairs,
+            door_pairs,
+            shade_pairs,
+        ) = _collect_aligned_ph_dicts(self.host, data)
 
-        # re-build all of the .ph property objects from the HB-Model dict as python objects
-        bldg_segments, self.team = self.load_properties_from_dict(data)
-        ph_dict = data["properties"]["ph"]
+        # -- 2) Preflight-load all model-level and room-shared objects off the live host.
+        room_ph_dicts = [room_dict for _, room_dict in room_pairs]
+        bldg_segments, team = self.load_properties_from_dict(data)
+        ph_dict = model_props["ph"]
         rm_segments = self.load_room_bldg_segments_from_dict(ph_dict, room_ph_dicts, bldg_segments)
         rm_thermal_bridges = self.load_room_thermal_bridges_from_dict(ph_dict, room_ph_dicts)
         rm_foundations = self.load_room_foundations_from_dict(ph_dict, room_ph_dicts)
 
-        migrate_legacy_equipment_collections(self.host.rooms)
-
-        # apply the .ph properties to all the sub-model objects in the HB-Model
-        for room, room_dict in zip(self.host.rooms, room_ph_dicts):
+        # -- 3) Preflight-validate all sub-model property dicts off the live host.
+        staged_rooms = []  # type: List[Optional[RoomPhProperties]]
+        for room, room_dict in room_pairs:
             if not room_dict:
+                staged_rooms.append(None)
                 continue
-            room.properties.ph.apply_properties_from_dict(room_dict)
-        for room, segment, collection, foundations in zip(
-            self.host.rooms, rm_segments, rm_thermal_bridges, rm_foundations
-        ):
-            if segment is not None:
-                room.properties.ph.ph_bldg_segment = segment  # -- Read-only, so all its HB Rooms share it
-            room.properties.ph.thermal_bridges = collection
-            room.properties.ph.ph_foundations = foundations  # -- Read-only, shared by the HB Rooms linking to it
+            staged_room = RoomPhProperties(room)
+            staged_room.specific_heat_capacity = PhSpecificHeatCapacity(room.properties.ph.specific_heat_capacity.value)
+            staged_room.apply_properties_from_dict(room_dict)
+            staged_rooms.append(staged_room)
 
-        # -- The Model lists its Faces, Apertures, Doors and Shades in the same order as their dicts.
-        for face, face_dict in zip(self.host.faces, face_ph_dicts):
-            face.properties.ph.apply_properties_from_dict(face_dict)
+        staged_faces = []  # type: List[Tuple[Any, Optional[FacePhProperties]]]
+        for face, face_dict in face_pairs:
+            if not face_dict:
+                staged_faces.append((face, None))
+                continue
+            staged_face = FacePhProperties(face)
+            staged_face.apply_properties_from_dict(face_dict)
+            staged_faces.append((face, staged_face))
 
-        for aperture, ap_dict in zip(self.host.apertures, ap_ph_dicts):
+        staged_apertures = []  # type: List[Tuple[Any, AperturePhProperties]]
+        for aperture, ap_dict in aperture_pairs:
             if not ap_dict:
                 continue
-            aperture.properties.ph.apply_properties_from_dict(ap_dict)
+            staged_ap = AperturePhProperties(aperture)
+            staged_ap.apply_properties_from_dict(ap_dict)
+            staged_apertures.append((aperture, staged_ap))
 
-        # -- A Door in HBJSON from before Doors had .ph properties has no dict: it keeps the defaults.
-        for door, dr_dict in zip(self.host.doors, dr_ph_dicts):
+        staged_doors = []  # type: List[Tuple[Any, DoorPhProperties]]
+        for door, dr_dict in door_pairs:
             if not dr_dict:
                 continue
-            door.properties.ph.apply_properties_from_dict(dr_dict)
+            staged_dr = DoorPhProperties(door)
+            staged_dr.apply_properties_from_dict(dr_dict)
+            staged_doors.append((door, staged_dr))
 
-        for shade, shd_dict in zip(self.host.shades, shd_ph_dicts):
-            shade.properties.ph.apply_properties_from_dict(shd_dict)
+        staged_shades = []  # type: List[Tuple[Any, Optional[ShadePhProperties]]]
+        for shade, shd_dict in shade_pairs:
+            if not shd_dict:
+                staged_shades.append((shade, None))
+                continue
+            staged_shd = ShadePhProperties(shade)
+            staged_shd.apply_properties_from_dict(shd_dict)
+            staged_shades.append((shade, staged_shd))
+
+        # -- 4) Commit all validated updates in place (cannot fail from invalid input).
+        self.team = team
+        migrate_legacy_equipment_collections(self.host.rooms)
+
+        for (room, _), staged_room, segment, collection, foundations in zip(
+            room_pairs, staged_rooms, rm_segments, rm_thermal_bridges, rm_foundations
+        ):
+            room_ph = room.properties.ph
+            if staged_room is not None:
+                room_ph._copy_applied_properties_from(staged_room)
+            if segment is not None:
+                room_ph.ph_bldg_segment = segment  # -- Read-only, so all its HB Rooms share it
+            room_ph.thermal_bridges = collection
+            room_ph.ph_foundations = foundations  # -- Read-only, shared by the HB Rooms linking to it
+
+        for face, staged_face in staged_faces:
+            if staged_face is None:
+                face.properties.ph.apply_properties_from_dict(None)
+            else:
+                face.properties.ph._copy_applied_properties_from(staged_face)
+
+        for aperture, staged_ap in staged_apertures:
+            aperture.properties.ph._copy_applied_properties_from(staged_ap)
+
+        for door, staged_dr in staged_doors:
+            door.properties.ph._copy_applied_properties_from(staged_dr)
+
+        for shade, staged_shd in staged_shades:
+            if staged_shd is None:
+                shade.properties.ph.apply_properties_from_dict(None)
+            else:
+                shade.properties.ph._copy_applied_properties_from(staged_shd)
 
 
 def check_links_have_their_model_extension(data, extension, link_keys):
@@ -676,3 +737,164 @@ def _is_unicode(value):
         return isinstance(value, unicode)  # type: ignore # noqa: F821
     except NameError:
         return False
+
+
+def _is_nonempty_text(value):
+    # type: (Any) -> bool
+    """True for a non-empty, non-whitespace str or Python 2 unicode string."""
+    if not (isinstance(value, str) or _is_unicode(value)):
+        return False
+    return bool(value.strip())
+
+
+def _extract_extension_dict(rec_dict, extension_key, kind, host_id):
+    # type: (Dict[str, Any], str, str, str) -> Optional[Dict[str, Any]]
+    """Return rec_dict['properties'][extension_key], or None if absent; reject non-dict blocks."""
+    props = rec_dict.get("properties")
+    if props is None:
+        return None
+    if not isinstance(props, dict):
+        raise ValueError(
+            "Expected 'properties' on {} {!r} to be a dict, got {!r}.".format(kind, host_id, type(props).__name__)
+        )
+    ext = props.get(extension_key)
+    if ext is not None and not isinstance(ext, dict):
+        raise ValueError(
+            "Expected 'properties.{}' on {} {!r} to be a dict or None, got {!r}.".format(
+                extension_key, kind, host_id, type(ext).__name__
+            )
+        )
+    return ext
+
+
+def _align_sequence(hosts, dicts, kind, container_label):
+    # type: (Any, Any, str, str) -> List[Tuple[Any, Dict[str, Any]]]
+    """Validate that a host sequence and dict list align in order, count, and unique identifiers within their container."""
+    if dicts is None:
+        rec_list = []  # type: List[Any]
+    elif isinstance(dicts, list):
+        rec_list = dicts
+    else:
+        raise ValueError(
+            "Cannot apply PH properties to {}: expected a list of {} dictionaries, got {!r}.".format(
+                container_label, kind, type(dicts).__name__
+            )
+        )
+
+    seen_ids = set()  # type: Set[str]
+    pairs = []  # type: List[Tuple[Any, Dict[str, Any]]]
+    for idx, (host_obj, rec_dict) in enumerate(zip(hosts, rec_list)):
+        host_id = host_obj.identifier
+        if not isinstance(rec_dict, dict):
+            raise ValueError(
+                "Cannot apply PH properties to {}: expected a {} dictionary for host {!r} at index {}, got {!r}.".format(
+                    container_label, kind, host_id, idx, type(rec_dict).__name__
+                )
+            )
+        rec_id = rec_dict.get("identifier")
+        if not _is_nonempty_text(rec_id):
+            raise ValueError(
+                "Cannot apply PH properties to {}: {} dictionary at index {} (host {!r}) is missing a non-empty text "
+                "'identifier' (got {!r}). Use Model.from_dict(data) to load a different or edited dictionary.".format(
+                    container_label, kind, idx, host_id, rec_id
+                )
+            )
+        if host_id in seen_ids:
+            raise ValueError(
+                "Cannot apply PH properties to {}: duplicate {} identifier {!r} on the host Model at index {}.".format(
+                    container_label, kind, host_id, idx
+                )
+            )
+        if rec_id in seen_ids:
+            raise ValueError(
+                "Cannot apply PH properties to {}: duplicate {} identifier {!r} in the dictionary at index {} "
+                "(host {!r}).".format(container_label, kind, rec_id, idx, host_id)
+            )
+        if rec_id != host_id:
+            raise ValueError(
+                "Cannot apply PH properties to {}: {} at index {} is {!r} on the host Model, "
+                "but {!r} in the dictionary. Use Model.from_dict(data) when geometry or object order differs.".format(
+                    container_label, kind, idx, host_id, rec_id
+                )
+            )
+        seen_ids.add(host_id)
+        pairs.append((host_obj, rec_dict))
+
+    if len(hosts) > len(rec_list):
+        missing_id = hosts[len(rec_list)].identifier
+        raise ValueError(
+            "Cannot apply PH properties to {}: host Model has {} {}(s) (missing {!r} in dictionary), "
+            "but the dictionary has {}. Use Model.from_dict(data) when geometry differs.".format(
+                container_label, len(hosts), kind, missing_id, len(rec_list)
+            )
+        )
+    if len(rec_list) > len(hosts):
+        extra = rec_list[len(hosts)]
+        extra_id = extra.get("identifier") if isinstance(extra, dict) else None
+        raise ValueError(
+            "Cannot apply PH properties to {}: dictionary has {} {}(s) (extra {!r}), "
+            "but the host Model has {}. Use Model.from_dict(data) when geometry differs.".format(
+                container_label, len(rec_list), kind, extra_id, len(hosts)
+            )
+        )
+
+    return pairs
+
+
+def _collect_aligned_ph_dicts(host_model, data):
+    # type: (Any, Dict[str, Any]) -> Tuple[List[Tuple[Any, Optional[Dict[str, Any]]]], List[Tuple[Any, Optional[Dict[str, Any]]]], List[Tuple[Any, Optional[Dict[str, Any]]]], List[Tuple[Any, Optional[Dict[str, Any]]]], List[Tuple[Any, Optional[Dict[str, Any]]]]]
+    """Walk host_model and data in lockstep, validating alignment and collecting (host, ph_dict) pairs."""
+    room_pairs = []  # type: List[Tuple[Any, Optional[Dict[str, Any]]]]
+    face_pairs = []  # type: List[Tuple[Any, Optional[Dict[str, Any]]]]
+    aperture_pairs = []  # type: List[Tuple[Any, Optional[Dict[str, Any]]]]
+    door_pairs = []  # type: List[Tuple[Any, Optional[Dict[str, Any]]]]
+    shade_pairs = []  # type: List[Tuple[Any, Optional[Dict[str, Any]]]]
+
+    model_label = "Model {!r}".format(getattr(host_model, "identifier", ""))
+
+    def _collect_shades(host_shades, shd_dicts, container_label):
+        # type: (Any, Any, str) -> None
+        for shd, shd_dict in _align_sequence(host_shades, shd_dicts, "Shade", container_label):
+            shade_pairs.append((shd, _extract_extension_dict(shd_dict, "ph", "Shade", shd.identifier)))
+
+    def _collect_apertures(host_aps, ap_dicts, container_label):
+        # type: (Any, Any, str) -> None
+        for ap, ap_dict in _align_sequence(host_aps, ap_dicts, "Aperture", container_label):
+            aperture_pairs.append((ap, _extract_extension_dict(ap_dict, "ph", "Aperture", ap.identifier)))
+            ap_label = "Aperture {!r}".format(ap.identifier)
+            _collect_shades(ap.outdoor_shades, ap_dict.get("outdoor_shades"), ap_label + " outdoor_shades")
+            _collect_shades(ap.indoor_shades, ap_dict.get("indoor_shades"), ap_label + " indoor_shades")
+
+    def _collect_doors(host_drs, dr_dicts, container_label):
+        # type: (Any, Any, str) -> None
+        for dr, dr_dict in _align_sequence(host_drs, dr_dicts, "Door", container_label):
+            door_pairs.append((dr, _extract_extension_dict(dr_dict, "ph", "Door", dr.identifier)))
+            dr_label = "Door {!r}".format(dr.identifier)
+            _collect_shades(dr.outdoor_shades, dr_dict.get("outdoor_shades"), dr_label + " outdoor_shades")
+            _collect_shades(dr.indoor_shades, dr_dict.get("indoor_shades"), dr_label + " indoor_shades")
+
+    def _collect_faces(host_faces, face_dicts, container_label):
+        # type: (Any, Any, str) -> None
+        for face, face_dict in _align_sequence(host_faces, face_dicts, "Face", container_label):
+            face_pairs.append((face, _extract_extension_dict(face_dict, "ph", "Face", face.identifier)))
+            face_label = "Face {!r}".format(face.identifier)
+            _collect_shades(face.outdoor_shades, face_dict.get("outdoor_shades"), face_label + " outdoor_shades")
+            _collect_shades(face.indoor_shades, face_dict.get("indoor_shades"), face_label + " indoor_shades")
+            _collect_apertures(face.apertures, face_dict.get("apertures"), face_label)
+            _collect_doors(face.doors, face_dict.get("doors"), face_label)
+
+    for room, room_dict in _align_sequence(host_model.rooms, data.get("rooms"), "Room", model_label):
+        room_pairs.append((room, _extract_extension_dict(room_dict, "ph", "Room", room.identifier)))
+        room_label = "Room {!r}".format(room.identifier)
+        _collect_shades(room.outdoor_shades, room_dict.get("outdoor_shades"), room_label + " outdoor_shades")
+        _collect_shades(room.indoor_shades, room_dict.get("indoor_shades"), room_label + " indoor_shades")
+        _collect_faces(room.faces, room_dict.get("faces"), room_label)
+
+    _collect_faces(host_model.orphaned_faces, data.get("orphaned_faces"), model_label + " orphaned_faces")
+    _collect_apertures(
+        host_model.orphaned_apertures, data.get("orphaned_apertures"), model_label + " orphaned_apertures"
+    )
+    _collect_doors(host_model.orphaned_doors, data.get("orphaned_doors"), model_label + " orphaned_doors")
+    _collect_shades(host_model.orphaned_shades, data.get("orphaned_shades"), model_label + " orphaned_shades")
+
+    return room_pairs, face_pairs, aperture_pairs, door_pairs, shade_pairs

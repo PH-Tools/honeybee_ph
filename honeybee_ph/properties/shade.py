@@ -74,3 +74,8 @@ class ShadePhProperties(object):
         # -- 'data' is None when the file has no 'ph' dict (#247).
         self.id_num = (data or {}).get("id_num", 0)
         return None
+
+    def _copy_applied_properties_from(self, other):
+        # type: (ShadePhProperties) -> None
+        """Copy preflight-validated Shade properties from a staged ShadePhProperties instance."""
+        self.id_num = other.id_num

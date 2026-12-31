@@ -275,3 +275,15 @@ class AperturePhProperties(object):
             self.install_types = AperturePsiInstalls()
 
         return None
+
+    def _copy_applied_properties_from(self, other):
+        # type: (AperturePhProperties) -> None
+        """Copy preflight-validated Aperture properties from a staged AperturePhProperties instance."""
+        self.id_num = other.id_num
+        self.winter_shading_factor = other.winter_shading_factor
+        self.summer_shading_factor = other.summer_shading_factor
+        self.shading_dimensions = other.shading_dimensions
+        self.variant_type = other.variant_type
+        self.install_depth = other.install_depth
+        self.default_monthly_shading_correction_factor = other.default_monthly_shading_correction_factor
+        self.install_types = other.install_types
