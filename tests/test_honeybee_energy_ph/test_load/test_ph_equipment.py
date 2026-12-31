@@ -1,6 +1,6 @@
 from honeybee_energy.lib.schedules import schedule_by_identifier
 from honeybee_energy.schedule.ruleset import ScheduleRuleset
-from pytest import approx, mark
+from pytest import approx, mark, raises
 
 from honeybee_energy_ph.load import ph_equipment
 from honeybee_ph_standards.programtypes.default_elec_equip import ph_default_equip
@@ -651,7 +651,7 @@ def _assert_energy_and_scheduled_watts(equipment, expected_kwh, **kwargs):
         (ph_equipment.PhFridgeFreezer, 1.22 * 365),
     ],
 )
-@mark.parametrize("quantity, count", [(0, 1), (1, 1), (2, 2)])
+@mark.parametrize("quantity, count", [(0, 1), (1, 1), (2, 2), ("2", 2), ("2.0", 2), ("0", 1), ("None", 1)])
 def test_appliance_rating_scales_with_quantity(cls, kwh_per_appliance, quantity, count):
     """A legacy zero still contributes one appliance without changing the stored quantity."""
     data = cls.phius_default().to_dict()
@@ -659,6 +659,15 @@ def test_appliance_rating_scales_with_quantity(cls, kwh_per_appliance, quantity,
     equipment = ph_equipment.PhEquipmentBuilder.from_dict(data)
     _assert_energy_and_scheduled_watts(equipment, kwh_per_appliance * count)
     assert equipment.to_dict() == data
+
+
+@mark.parametrize("quantity", [-1, "1.5", "two"])
+def test_invalid_appliance_quantity_identifies_the_input(quantity):
+    equipment = ph_equipment.PhDishwasher.phius_default()
+    equipment.quantity = quantity
+    with raises(ValueError, match="PhDishwasher.*quantity") as error:
+        equipment.annual_avg_wattage()
+    assert str(quantity) in str(error.value)
 
 
 @mark.parametrize("cls, kwh_for_two_people", [(ph_equipment.PhClothesDryer, 270.438224), (ph_equipment.PhCooktop, 200)])

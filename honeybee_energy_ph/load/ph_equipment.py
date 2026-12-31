@@ -232,6 +232,22 @@ class PhEquipment(_base._Base):
 
         return self
 
+    def _appliance_count(self):
+        # type: () -> int
+        """Read legacy Grasshopper text counts without changing the stored quantity."""
+        if self.quantity is None or str(self.quantity).strip().lower() in ("", "none"):
+            return 1
+        try:
+            count = float(self.quantity)
+        except (TypeError, ValueError, OverflowError):
+            count = -1
+        if count < 0 or not count.is_integer():
+            raise ValueError(
+                "{} quantity must be a non-negative integer. Got {!r}.".format(self.equipment_type, self.quantity)
+            )
+        # Older files used zero as the default for an installed appliance.
+        return int(count) or 1
+
     def annual_energy_kWh(self, *args, **kwargs):
         # type: (*Any, *Any) -> float
         """Returns the annual energy use (kWh) of the equipment."""
@@ -352,7 +368,7 @@ class PhDishwasher(PhEquipment):
     def annual_energy_kWh(self, *args, **kwargs):
         # type: (*Any, **Any) -> float
         """Multiply the annual kWh per dishwasher by quantity. A legacy zero counts as one."""
-        return self.energy_demand * (self.quantity or 1)
+        return self.energy_demand * self._appliance_count()
 
 
 class PhClothesWasher(PhEquipment):
@@ -413,7 +429,7 @@ class PhClothesWasher(PhEquipment):
     def annual_energy_kWh(self, *args, **kwargs):
         # type: (*Any, **Any) -> float
         """Multiply the annual kWh per clothes washer by quantity. A legacy zero counts as one."""
-        return self.energy_demand * (self.quantity or 1)
+        return self.energy_demand * self._appliance_count()
 
 
 class PhClothesDryer(PhEquipment):
@@ -525,7 +541,7 @@ class PhRefrigerator(PhEquipment):
     def annual_energy_kWh(self, *args, **kwargs):
         # type: (*Any, **Any) -> float
         """Multiply daily kWh per refrigerator by 365 and quantity. A legacy zero counts as one."""
-        return self.energy_demand * 365 * (self.quantity or 1)
+        return self.energy_demand * 365 * self._appliance_count()
 
 
 class PhFreezer(PhEquipment):
@@ -556,7 +572,7 @@ class PhFreezer(PhEquipment):
     def annual_energy_kWh(self, *args, **kwargs):
         # type: (*Any, **Any) -> float
         """Multiply daily kWh per freezer by 365 and quantity. A legacy zero counts as one."""
-        return self.energy_demand * 365 * (self.quantity or 1)
+        return self.energy_demand * 365 * self._appliance_count()
 
 
 class PhFridgeFreezer(PhEquipment):
@@ -587,7 +603,7 @@ class PhFridgeFreezer(PhEquipment):
     def annual_energy_kWh(self, *args, **kwargs):
         # type: (*Any, **Any) -> float
         """Multiply daily kWh per fridge/freezer by 365 and quantity. A legacy zero counts as one."""
-        return self.energy_demand * 365 * (self.quantity or 1)
+        return self.energy_demand * 365 * self._appliance_count()
 
 
 class PhCooktop(PhEquipment):
