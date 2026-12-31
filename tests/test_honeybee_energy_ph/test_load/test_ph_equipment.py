@@ -661,6 +661,29 @@ def test_appliance_rating_scales_with_quantity(cls, kwh_per_appliance, quantity,
     assert equipment.to_dict() == data
 
 
+@mark.parametrize("cls", [ph_equipment.PhRefrigerator, ph_equipment.PhFreezer, ph_equipment.PhFridgeFreezer])
+@mark.parametrize("norm, rating, annual_kwh", [(1, 0.8, 292), (2, 227, 227), (99, 0.8, 292)])
+@mark.parametrize("quantity", [1, 2])
+def test_refrigeration_rating_period(cls, norm, rating, annual_kwh, quantity):
+    """Norm 2 is annual. Norm 1 and unrecognized codes retain the daily calculation."""
+    data = cls.phius_default().to_dict()
+    data.update(reference_energy_norm=norm, energy_demand=rating, quantity=quantity)
+    equipment = ph_equipment.PhEquipmentBuilder.from_dict(data)
+    _assert_energy_and_scheduled_watts(equipment, annual_kwh * quantity)
+    assert equipment.to_dict() == data
+
+
+@mark.parametrize("cls", [ph_equipment.PhRefrigerator, ph_equipment.PhFreezer, ph_equipment.PhFridgeFreezer])
+def test_omitted_refrigeration_norm_keeps_daily_rating(cls):
+    appliance = cls()
+    appliance.energy_demand = 0.8
+    data = appliance.to_dict()
+    del data["reference_energy_norm"]
+    for equipment in (appliance, ph_equipment.PhEquipmentBuilder.from_dict(data)):
+        assert equipment.reference_energy_norm == 1
+        _assert_energy_and_scheduled_watts(equipment, 292)
+
+
 @mark.parametrize("quantity", [-1, "1.5", "two"])
 def test_invalid_appliance_quantity_identifies_the_input(quantity):
     equipment = ph_equipment.PhDishwasher.phius_default()
