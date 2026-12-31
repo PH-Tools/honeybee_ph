@@ -513,6 +513,13 @@ class PhClothesDryer(PhEquipment):
             return 0
 
 
+def _annual_refrigeration_kWh(equipment):
+    # type: (PhEquipment) -> float
+    # Keep the historical daily calculation for unrecognized norms.
+    periods_per_year = 1.0 if equipment.reference_energy_norm == 2 else 365.0
+    return equipment.energy_demand * periods_per_year * equipment._appliance_count()
+
+
 class PhRefrigerator(PhEquipment):
     """PH kitchen refrigerator (standalone, no freezer)."""
 
@@ -540,8 +547,8 @@ class PhRefrigerator(PhEquipment):
 
     def annual_energy_kWh(self, *args, **kwargs):
         # type: (*Any, **Any) -> float
-        """Multiply daily kWh per refrigerator by 365 and quantity. A legacy zero counts as one."""
-        return self.energy_demand * 365 * self._appliance_count()
+        """Return annual kWh for all refrigerators. Norm 1 is daily, norm 2 yearly. A legacy zero counts as one."""
+        return _annual_refrigeration_kWh(self)
 
 
 class PhFreezer(PhEquipment):
@@ -571,8 +578,8 @@ class PhFreezer(PhEquipment):
 
     def annual_energy_kWh(self, *args, **kwargs):
         # type: (*Any, **Any) -> float
-        """Multiply daily kWh per freezer by 365 and quantity. A legacy zero counts as one."""
-        return self.energy_demand * 365 * self._appliance_count()
+        """Return annual kWh for all freezers. Norm 1 is daily, norm 2 yearly. A legacy zero counts as one."""
+        return _annual_refrigeration_kWh(self)
 
 
 class PhFridgeFreezer(PhEquipment):
@@ -602,8 +609,8 @@ class PhFridgeFreezer(PhEquipment):
 
     def annual_energy_kWh(self, *args, **kwargs):
         # type: (*Any, **Any) -> float
-        """Multiply daily kWh per fridge/freezer by 365 and quantity. A legacy zero counts as one."""
-        return self.energy_demand * 365 * self._appliance_count()
+        """Return annual kWh for all fridge/freezers. Norm 1 is daily, norm 2 yearly. A legacy zero counts as one."""
+        return _annual_refrigeration_kWh(self)
 
 
 class PhCooktop(PhEquipment):
