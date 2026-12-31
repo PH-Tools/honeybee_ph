@@ -1,5 +1,6 @@
 from honeybee_energy.lib.schedules import schedule_by_identifier
-from pytest import approx
+from honeybee_energy.schedule.ruleset import ScheduleRuleset
+from pytest import approx, mark, raises
 
 from honeybee_energy_ph.load import ph_equipment
 from honeybee_ph_standards.programtypes.default_elec_equip import ph_default_equip
@@ -632,6 +633,60 @@ def test_bare_constructor_quantity_is_one():
     """A device present in the model counts as one unit unless told otherwise (#129)."""
     for cls in _all_equipment_subclasses():
         assert cls().quantity == 1, "{}() quantity is not 1".format(cls.__name__)
+
+
+def _assert_energy_and_scheduled_watts(equipment, expected_kwh, **kwargs):
+    schedule = ScheduleRuleset.from_constant_value("Half load", 0.5)
+    assert equipment.annual_energy_kWh(**kwargs) == approx(expected_kwh)
+    assert equipment.annual_avg_wattage(schedule, **kwargs) == approx(expected_kwh * 1000 / 4380)
+
+
+@mark.parametrize(
+    "cls, kwh_per_appliance",
+    [
+        (ph_equipment.PhDishwasher, 269),
+        (ph_equipment.PhClothesWasher, 120),
+        (ph_equipment.PhRefrigerator, 365),
+        (ph_equipment.PhFreezer, 1.0795 * 365),
+        (ph_equipment.PhFridgeFreezer, 1.22 * 365),
+    ],
+)
+@mark.parametrize("quantity, count", [(0, 1), (1, 1), (2, 2), ("2", 2), ("2.0", 2), ("0", 1), ("None", 1)])
+def test_appliance_rating_scales_with_quantity(cls, kwh_per_appliance, quantity, count):
+    """A legacy zero still contributes one appliance without changing the stored quantity."""
+    data = cls.phius_default().to_dict()
+    data["quantity"] = quantity
+    equipment = ph_equipment.PhEquipmentBuilder.from_dict(data)
+    _assert_energy_and_scheduled_watts(equipment, kwh_per_appliance * count)
+    assert equipment.to_dict() == data
+
+
+@mark.parametrize("quantity", [-1, "1.5", "two"])
+def test_invalid_appliance_quantity_identifies_the_input(quantity):
+    equipment = ph_equipment.PhDishwasher.phius_default()
+    equipment.quantity = quantity
+    with raises(ValueError, match="PhDishwasher.*quantity") as error:
+        equipment.annual_avg_wattage()
+    assert str(quantity) in str(error.value)
+
+
+@mark.parametrize("cls, kwh_for_two_people", [(ph_equipment.PhClothesDryer, 270.438224), (ph_equipment.PhCooktop, 200)])
+@mark.parametrize("quantity", [1, 2])
+def test_occupants_set_drying_and_cooking_energy_regardless_of_quantity(cls, kwh_for_two_people, quantity):
+    equipment = cls.phius_default()
+    equipment.quantity = quantity
+    _assert_energy_and_scheduled_watts(equipment, kwh_for_two_people, _num_occupants=2)
+
+
+@mark.parametrize(
+    "cls", [ph_equipment.PhCustomAnnualElectric, ph_equipment.PhCustomAnnualLighting, ph_equipment.PhCustomAnnualMEL]
+)
+@mark.parametrize("quantity", [0, 1, 2])
+def test_custom_annual_loads_count_quantity_once(cls, quantity):
+    equipment = cls()
+    equipment.energy_demand = 100
+    equipment.quantity = quantity
+    _assert_energy_and_scheduled_watts(equipment, 100 * quantity)
 
 
 def test_custom_annual_energy_is_per_unit_times_quantity():

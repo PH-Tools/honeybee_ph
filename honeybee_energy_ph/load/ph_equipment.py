@@ -232,6 +232,22 @@ class PhEquipment(_base._Base):
 
         return self
 
+    def _appliance_count(self):
+        # type: () -> int
+        """Read legacy Grasshopper text counts without changing the stored quantity."""
+        if self.quantity is None or str(self.quantity).strip().lower() in ("", "none"):
+            return 1
+        try:
+            count = float(self.quantity)
+        except (TypeError, ValueError, OverflowError):
+            count = -1
+        if count < 0 or not count.is_integer():
+            raise ValueError(
+                "{} quantity must be a non-negative integer. Got {!r}.".format(self.equipment_type, self.quantity)
+            )
+        # Older files used zero as the default for an installed appliance.
+        return int(count) or 1
+
     def annual_energy_kWh(self, *args, **kwargs):
         # type: (*Any, *Any) -> float
         """Returns the annual energy use (kWh) of the equipment."""
@@ -351,7 +367,8 @@ class PhDishwasher(PhEquipment):
 
     def annual_energy_kWh(self, *args, **kwargs):
         # type: (*Any, **Any) -> float
-        return self.energy_demand
+        """Multiply the annual kWh per dishwasher by quantity. A legacy zero counts as one."""
+        return self.energy_demand * self._appliance_count()
 
 
 class PhClothesWasher(PhEquipment):
@@ -411,7 +428,8 @@ class PhClothesWasher(PhEquipment):
 
     def annual_energy_kWh(self, *args, **kwargs):
         # type: (*Any, **Any) -> float
-        return self.energy_demand
+        """Multiply the annual kWh per clothes washer by quantity. A legacy zero counts as one."""
+        return self.energy_demand * self._appliance_count()
 
 
 class PhClothesDryer(PhEquipment):
@@ -475,7 +493,12 @@ class PhClothesDryer(PhEquipment):
 
     def annual_energy_kWh(self, *args, **kwargs):
         # type: (*Any, **Any) -> float
-        """Returns the annual energy use (kWh) of the equipment."""
+        """Calculate annual drying energy (kWh) from occupancy and CEF, independent of dryer quantity.
+
+        Arguments:
+        ----------
+            * _num_occupants (float): Number of people sharing the dryers, passed by keyword.
+        """
         # -- Appendix N - Normative | Phius 2024 Certification Guidebook v24.1.1
         # -- Table 11.6.4.0 prescriptive Path Appliance, Lighting and DHW REference Efficiencies
 
@@ -517,7 +540,8 @@ class PhRefrigerator(PhEquipment):
 
     def annual_energy_kWh(self, *args, **kwargs):
         # type: (*Any, **Any) -> float
-        return self.energy_demand * 365
+        """Multiply daily kWh per refrigerator by 365 and quantity. A legacy zero counts as one."""
+        return self.energy_demand * 365 * self._appliance_count()
 
 
 class PhFreezer(PhEquipment):
@@ -547,7 +571,8 @@ class PhFreezer(PhEquipment):
 
     def annual_energy_kWh(self, *args, **kwargs):
         # type: (*Any, **Any) -> float
-        return self.energy_demand * 365
+        """Multiply daily kWh per freezer by 365 and quantity. A legacy zero counts as one."""
+        return self.energy_demand * 365 * self._appliance_count()
 
 
 class PhFridgeFreezer(PhEquipment):
@@ -577,7 +602,8 @@ class PhFridgeFreezer(PhEquipment):
 
     def annual_energy_kWh(self, *args, **kwargs):
         # type: (*Any, **Any) -> float
-        return self.energy_demand * 365
+        """Multiply daily kWh per fridge/freezer by 365 and quantity. A legacy zero counts as one."""
+        return self.energy_demand * 365 * self._appliance_count()
 
 
 class PhCooktop(PhEquipment):
@@ -623,7 +649,12 @@ class PhCooktop(PhEquipment):
 
     def annual_energy_kWh(self, *args, **kwargs):
         # type: (*Any, **Any) -> float
-        """Return annual energy consumption [kWh] for a single dwelling."""
+        """Calculate annual cooking energy (kWh) from meals per occupant, independent of cooktop quantity.
+
+        Arguments:
+        ----------
+            * _num_occupants (float): Number of people in the dwelling, passed by keyword.
+        """
 
         _num_occupants = kwargs.get("_num_occupants", None)
         if _num_occupants is None:
@@ -825,6 +856,7 @@ class PhCustomAnnualElectric(PhEquipment):
 
     def annual_energy_kWh(self, *args, **kwargs):
         # type: (*Any, **Any) -> float
+        """Multiply the annual kWh per electric load by quantity, including zero."""
         return self.energy_demand * self.quantity
 
 
@@ -855,6 +887,7 @@ class PhCustomAnnualLighting(PhEquipment):
 
     def annual_energy_kWh(self, *args, **kwargs):
         # type: (*Any, **Any) -> float
+        """Multiply the annual kWh per lighting load by quantity, including zero."""
         return self.energy_demand * self.quantity
 
 
@@ -885,6 +918,7 @@ class PhCustomAnnualMEL(PhEquipment):
 
     def annual_energy_kWh(self, *args, **kwargs):
         # type: (*Any, **Any) -> float
+        """Multiply the annual kWh per MEL by quantity, including zero."""
         return self.energy_demand * self.quantity
 
 
