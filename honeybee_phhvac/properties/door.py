@@ -13,6 +13,13 @@ try:
 except ImportError as e:
     raise ImportError("\nFailed to import honeybee:\n\t{}".format(e))
 
+try:
+    from honeybee_ph_utils.validation import require_dict
+except ImportError as e:
+    raise ImportError("\nFailed to import honeybee_ph_utils:\n\t{}".format(e))
+
+_VALID_DOOR_HVAC_PROP_TYPES = ("DoorPhHvacProperties", "DoorPhHvacPropertiesAbridged")
+
 
 class DoorPhHvacProperties(object):
     def __init__(self, _host):
@@ -54,5 +61,10 @@ class DoorPhHvacProperties(object):
         return new_prop
 
     def apply_properties_from_dict(self, data):
-        # type: (Dict[str, Any]) -> None
+        # type: (Optional[Dict[str, Any]]) -> None
+        if data is None:
+            return None
+        require_dict(data, "DoorPhHvacProperties")
+        if "type" in data and data["type"] not in _VALID_DOOR_HVAC_PROP_TYPES:
+            raise ValueError("Expected one of {}. Got {!r}.".format(_VALID_DOOR_HVAC_PROP_TYPES, data["type"]))
         return None

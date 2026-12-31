@@ -774,12 +774,12 @@ def _extract_extension_dict(rec_dict, extension_key, kind, host_id):
         return None
     if not isinstance(props, dict):
         raise ValueError(
-            "Expected 'properties' on {} {!r} to be a dict, got {!r}.".format(kind, host_id, type(props).__name__)
+            "'properties' on {} {!r} must be a dict, got {!r}.".format(kind, host_id, type(props).__name__)
         )
     ext = props.get(extension_key)
     if ext is not None and not isinstance(ext, dict):
         raise ValueError(
-            "Expected 'properties.{}' on {} {!r} to be a dict or None, got {!r}.".format(
+            "'properties.{}' on {} {!r} must be a dict or None, got {!r}.".format(
                 extension_key, kind, host_id, type(ext).__name__
             )
         )
@@ -832,14 +832,16 @@ def _is_fresh_model_load(host, data):
     return bool(stack) and stack[-1][0] == id(data) and stack[-1][1] == id(host)
 
 
-def _alignment_error(container_label, detail):
-    # type: (str, str) -> ValueError
+def _alignment_error(container_label, detail, extension_label="PH"):
+    # type: (str, str, str) -> ValueError
     """Build a ValueError with consistent container context and recovery guidance."""
-    return ValueError("Cannot apply PH properties to {}: {}. {}".format(container_label, detail, _ALIGNMENT_RECOVERY))
+    return ValueError(
+        "Cannot apply {} properties to {}: {}. {}".format(extension_label, container_label, detail, _ALIGNMENT_RECOVERY)
+    )
 
 
-def _align_sequence(hosts, dicts, kind, container_label, seen_ids=None):
-    # type: (Any, Any, str, str, Optional[Set[str]]) -> List[Tuple[Any, Dict[str, Any]]]
+def _align_sequence(hosts, dicts, kind, container_label, seen_ids=None, extension_label="PH"):
+    # type: (Any, Any, str, str, Optional[Set[str]], str) -> List[Tuple[Any, Dict[str, Any]]]
     """Validate that a host sequence and dict list align in order, count, type, and identifiers."""
     if dicts is None:
         rec_list = []  # type: List[Any]
@@ -849,6 +851,7 @@ def _align_sequence(hosts, dicts, kind, container_label, seen_ids=None):
         raise _alignment_error(
             container_label,
             "expected a list of {} dictionaries, got {!r}".format(kind, type(dicts).__name__),
+            extension_label=extension_label,
         )
 
     pairs = []  # type: List[Tuple[Any, Dict[str, Any]]]
@@ -860,6 +863,7 @@ def _align_sequence(hosts, dicts, kind, container_label, seen_ids=None):
                 "expected a {} dictionary for host {!r} at index {}, got {!r}".format(
                     kind, host_id, idx, type(rec_dict).__name__
                 ),
+                extension_label=extension_label,
             )
         rec_type = rec_dict.get("type")
         if rec_type != kind:
@@ -868,6 +872,7 @@ def _align_sequence(hosts, dicts, kind, container_label, seen_ids=None):
                 "expected a {} dictionary ('type': {!r}) for host {!r} at index {}, got {!r}".format(
                     kind, kind, host_id, idx, rec_type
                 ),
+                extension_label=extension_label,
             )
         rec_id = rec_dict.get("identifier")
         if not _is_nonempty_text(rec_id):
@@ -876,12 +881,14 @@ def _align_sequence(hosts, dicts, kind, container_label, seen_ids=None):
                 "{} dictionary at index {} (host {!r}) is missing a non-empty text 'identifier' (got {!r})".format(
                     kind, idx, host_id, rec_id
                 ),
+                extension_label=extension_label,
             )
         if seen_ids is not None:
             if host_id in seen_ids:
                 raise _alignment_error(
                     container_label,
                     "duplicate {} identifier {!r} on the host Model at index {}".format(kind, host_id, idx),
+                    extension_label=extension_label,
                 )
             if rec_id in seen_ids:
                 raise _alignment_error(
@@ -889,6 +896,7 @@ def _align_sequence(hosts, dicts, kind, container_label, seen_ids=None):
                     "duplicate {} identifier {!r} in the dictionary at index {} (host {!r})".format(
                         kind, rec_id, idx, host_id
                     ),
+                    extension_label=extension_label,
                 )
         if rec_id != host_id:
             raise _alignment_error(
@@ -896,6 +904,7 @@ def _align_sequence(hosts, dicts, kind, container_label, seen_ids=None):
                 "{} at index {} is {!r} on the host Model, but {!r} in the dictionary".format(
                     kind, idx, host_id, rec_id
                 ),
+                extension_label=extension_label,
             )
         if seen_ids is not None:
             seen_ids.add(host_id)
@@ -908,6 +917,7 @@ def _align_sequence(hosts, dicts, kind, container_label, seen_ids=None):
             "host Model has {} {}(s) (missing {!r} in dictionary), but the dictionary has {}".format(
                 len(hosts), kind, missing_id, len(rec_list)
             ),
+            extension_label=extension_label,
         )
     if len(rec_list) > len(hosts):
         extra = rec_list[len(hosts)]
@@ -917,14 +927,15 @@ def _align_sequence(hosts, dicts, kind, container_label, seen_ids=None):
             "dictionary has {} {}(s) (extra {!r}), but the host Model has {}".format(
                 len(rec_list), kind, extra_id, len(hosts)
             ),
+            extension_label=extension_label,
         )
 
     return pairs
 
 
-def _collect_aligned_ph_dicts(host_model, data, allow_duplicate_ids=False):
-    # type: (Any, Dict[str, Any], bool) -> Tuple[List[Tuple[Any, Optional[Dict[str, Any]]]], List[Tuple[Any, Optional[Dict[str, Any]]]], List[Tuple[Any, Optional[Dict[str, Any]]]], List[Tuple[Any, Optional[Dict[str, Any]]]], List[Tuple[Any, Optional[Dict[str, Any]]]]]
-    """Walk host_model and data in lockstep, validating alignment and collecting (host, ph_dict) pairs."""
+def _collect_aligned_extension_dicts(host_model, data, extension_key, extension_label="PH", allow_duplicate_ids=False):
+    # type: (Any, Dict[str, Any], str, str, bool) -> Tuple[List[Tuple[Any, Optional[Dict[str, Any]]]], List[Tuple[Any, Optional[Dict[str, Any]]]], List[Tuple[Any, Optional[Dict[str, Any]]]], List[Tuple[Any, Optional[Dict[str, Any]]]], List[Tuple[Any, Optional[Dict[str, Any]]]]]
+    """Walk host_model and data in lockstep, validating alignment and collecting (host, ext_dict) pairs."""
     room_pairs = []  # type: List[Tuple[Any, Optional[Dict[str, Any]]]]
     face_pairs = []  # type: List[Tuple[Any, Optional[Dict[str, Any]]]]
     aperture_pairs = []  # type: List[Tuple[Any, Optional[Dict[str, Any]]]]
@@ -941,37 +952,47 @@ def _collect_aligned_ph_dicts(host_model, data, allow_duplicate_ids=False):
 
     def _collect_shades(host_shades, shd_dicts, container_label):
         # type: (Any, Any, str) -> None
-        for shd, shd_dict in _align_sequence(host_shades, shd_dicts, "Shade", container_label, seen_shades):
-            shade_pairs.append((shd, _extract_extension_dict(shd_dict, "ph", "Shade", shd.identifier)))
+        for shd, shd_dict in _align_sequence(
+            host_shades, shd_dicts, "Shade", container_label, seen_shades, extension_label=extension_label
+        ):
+            shade_pairs.append((shd, _extract_extension_dict(shd_dict, extension_key, "Shade", shd.identifier)))
 
     def _collect_apertures(host_aps, ap_dicts, container_label):
         # type: (Any, Any, str) -> None
-        for ap, ap_dict in _align_sequence(host_aps, ap_dicts, "Aperture", container_label, seen_apertures):
-            aperture_pairs.append((ap, _extract_extension_dict(ap_dict, "ph", "Aperture", ap.identifier)))
+        for ap, ap_dict in _align_sequence(
+            host_aps, ap_dicts, "Aperture", container_label, seen_apertures, extension_label=extension_label
+        ):
+            aperture_pairs.append((ap, _extract_extension_dict(ap_dict, extension_key, "Aperture", ap.identifier)))
             ap_label = "Aperture {!r}".format(ap.identifier)
             _collect_shades(ap.outdoor_shades, ap_dict.get("outdoor_shades"), ap_label + " outdoor_shades")
             _collect_shades(ap.indoor_shades, ap_dict.get("indoor_shades"), ap_label + " indoor_shades")
 
     def _collect_doors(host_drs, dr_dicts, container_label):
         # type: (Any, Any, str) -> None
-        for dr, dr_dict in _align_sequence(host_drs, dr_dicts, "Door", container_label, seen_doors):
-            door_pairs.append((dr, _extract_extension_dict(dr_dict, "ph", "Door", dr.identifier)))
+        for dr, dr_dict in _align_sequence(
+            host_drs, dr_dicts, "Door", container_label, seen_doors, extension_label=extension_label
+        ):
+            door_pairs.append((dr, _extract_extension_dict(dr_dict, extension_key, "Door", dr.identifier)))
             dr_label = "Door {!r}".format(dr.identifier)
             _collect_shades(dr.outdoor_shades, dr_dict.get("outdoor_shades"), dr_label + " outdoor_shades")
             _collect_shades(dr.indoor_shades, dr_dict.get("indoor_shades"), dr_label + " indoor_shades")
 
     def _collect_faces(host_faces, face_dicts, container_label):
         # type: (Any, Any, str) -> None
-        for face, face_dict in _align_sequence(host_faces, face_dicts, "Face", container_label, seen_faces):
-            face_pairs.append((face, _extract_extension_dict(face_dict, "ph", "Face", face.identifier)))
+        for face, face_dict in _align_sequence(
+            host_faces, face_dicts, "Face", container_label, seen_faces, extension_label=extension_label
+        ):
+            face_pairs.append((face, _extract_extension_dict(face_dict, extension_key, "Face", face.identifier)))
             face_label = "Face {!r}".format(face.identifier)
             _collect_shades(face.outdoor_shades, face_dict.get("outdoor_shades"), face_label + " outdoor_shades")
             _collect_shades(face.indoor_shades, face_dict.get("indoor_shades"), face_label + " indoor_shades")
             _collect_apertures(face.apertures, face_dict.get("apertures"), face_label)
             _collect_doors(face.doors, face_dict.get("doors"), face_label)
 
-    for room, room_dict in _align_sequence(host_model.rooms, data.get("rooms"), "Room", model_label, seen_rooms):
-        room_pairs.append((room, _extract_extension_dict(room_dict, "ph", "Room", room.identifier)))
+    for room, room_dict in _align_sequence(
+        host_model.rooms, data.get("rooms"), "Room", model_label, seen_rooms, extension_label=extension_label
+    ):
+        room_pairs.append((room, _extract_extension_dict(room_dict, extension_key, "Room", room.identifier)))
         room_label = "Room {!r}".format(room.identifier)
         _collect_shades(room.outdoor_shades, room_dict.get("outdoor_shades"), room_label + " outdoor_shades")
         _collect_shades(room.indoor_shades, room_dict.get("indoor_shades"), room_label + " indoor_shades")
@@ -985,3 +1006,11 @@ def _collect_aligned_ph_dicts(host_model, data, allow_duplicate_ids=False):
     _collect_shades(host_model.orphaned_shades, data.get("orphaned_shades"), model_label + " orphaned_shades")
 
     return room_pairs, face_pairs, aperture_pairs, door_pairs, shade_pairs
+
+
+def _collect_aligned_ph_dicts(host_model, data, allow_duplicate_ids=False):
+    # type: (Any, Dict[str, Any], bool) -> Tuple[List[Tuple[Any, Optional[Dict[str, Any]]]], List[Tuple[Any, Optional[Dict[str, Any]]]], List[Tuple[Any, Optional[Dict[str, Any]]]], List[Tuple[Any, Optional[Dict[str, Any]]]], List[Tuple[Any, Optional[Dict[str, Any]]]]]
+    """Walk host_model and data in lockstep, validating alignment and collecting (host, ph_dict) pairs."""
+    return _collect_aligned_extension_dicts(
+        host_model, data, "ph", extension_label="PH", allow_duplicate_ids=allow_duplicate_ids
+    )

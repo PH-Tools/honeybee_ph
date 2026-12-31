@@ -46,8 +46,12 @@ except ImportError as e:
 
 try:
     from honeybee_ph_utils.read_only import make_read_only
+    from honeybee_ph_utils.validation import is_text, require_dict, require_int
 except ImportError as e:
     raise ImportError("\nFailed to import honeybee_ph_utils:\n\t{}".format(e))
+
+
+_VALID_ROOM_HVAC_PROP_TYPES = ("RoomPhHvacProperties", "RoomPhHvacPropertiesAbridged")
 
 
 class RoomPhHvacProperties_FromDictError(Exception):
@@ -390,7 +394,7 @@ class RoomPhHvacProperties(object):
             raise RoomPhHvacProperties_FromDictError(valid_types, _input_dict["type"])
 
         new_prop = cls(host)
-        new_prop.id_num = _input_dict.get("id_num", 0)
+        new_prop.id_num = require_int(_input_dict["id_num"], "id_num") if "id_num" in _input_dict else 0
 
         for link, kind in (
             ("ventilation_system_id", "Ventilation System"),
@@ -442,34 +446,82 @@ class RoomPhHvacProperties(object):
         Pump Systems and Exhaust, Supportive and Renewable Energy Devices are found by
         'heating_system_ids', 'heat_pump_system_ids', 'exhaust_vent_device_ids',
         'supportive_device_ids' and 'renewable_device_ids' (v2) or the identifiers of the
-        embedded ones (v1); every one must be given.
+        embedded ones (v1); every one must be given. All validations run before any
+        attribute on this object is mutated.
         """
+        require_dict(room_prop_dict, "RoomPhHvacProperties")
+        if "type" in room_prop_dict and room_prop_dict["type"] not in _VALID_ROOM_HVAC_PROP_TYPES:
+            raise ValueError(
+                "Expected one of {}. Got {!r}.".format(_VALID_ROOM_HVAC_PROP_TYPES, room_prop_dict["type"])
+            )
+        require_dict(mech_systems, "mech_systems")
+
+        id_num = require_int(room_prop_dict["id_num"], "id_num") if "id_num" in room_prop_dict else 0
+
         # -- The dict lists every device serving this HB Room, so they replace any it had. All are
         # -- checked before anything on this HB Room changes.
         stores = self._new_device_stores(
             lambda store: _linked_devices(store.device_class, room_prop_dict, mech_systems)
         )
-        self.id_num = room_prop_dict["id_num"]
 
-        # -- Find the identifiers for each of the room's mechanical systems
-        vent_sys_dict = room_prop_dict.get("ventilation_system", {}) or {}
-        vent_system_id = room_prop_dict.get("ventilation_system_id", vent_sys_dict.get("identifier", None))
-        hot_water_sys_dict = room_prop_dict.get("hot_water_system", {}) or {}
-        hot_water_sys_id = room_prop_dict.get("hot_water_system_id", hot_water_sys_dict.get("identifier", None))
+        vent_system_id = _single_system_identifier(
+            room_prop_dict, "ventilation_system_id", "ventilation_system", "Ventilation System"
+        )
+        hot_water_sys_id = _single_system_identifier(
+            room_prop_dict, "hot_water_system_id", "hot_water_system", "Hot Water System"
+        )
 
-        # -- Pull out the actual mechanical systems from the dictionary and apply them to the Properties
+        # -- Validate and prepare single systems before mutating any attribute on self.
         vent_systems = mech_systems.get("ventilation_systems", {})
-        if vent_system_id is not None and vent_system_id not in vent_systems:
-            raise ValueError("An HB Room links to Ventilation System {!r}, which is not given.".format(vent_system_id))
-        self.set_ventilation_system(vent_systems.get(vent_system_id))
+        if not isinstance(vent_systems, dict):
+            raise ValueError("Expected dict for 'ventilation_systems'. Got: {!r}.".format(vent_systems))
+        resolved_vent = None  # type: Optional[PhVentilationSystem]
+        if vent_system_id is not None:
+            if vent_system_id not in vent_systems:
+                raise ValueError(
+                    "An HB Room links to Ventilation System {!r}, which is not given.".format(vent_system_id)
+                )
+            candidate_vent = vent_systems[vent_system_id]
+            if not isinstance(candidate_vent, PhVentilationSystem):
+                raise ValueError(
+                    "An HB Room links to Ventilation System {!r}, which is not given.".format(vent_system_id)
+                )
+            ventilation.check_ventilation_system_identifier(candidate_vent)
+            resolved_vent = candidate_vent.as_read_only()
 
         hot_water_systems = mech_systems.get("hot_water_systems", {})
-        if hot_water_sys_id is not None and hot_water_sys_id not in hot_water_systems:
-            raise ValueError("An HB Room links to Hot Water System {!r}, which is not given.".format(hot_water_sys_id))
-        self.set_hot_water_system(hot_water_systems.get(hot_water_sys_id))
+        if not isinstance(hot_water_systems, dict):
+            raise ValueError("Expected dict for 'hot_water_systems'. Got: {!r}.".format(hot_water_systems))
+        resolved_hw = None  # type: Optional[PhHotWaterSystem]
+        if hot_water_sys_id is not None:
+            if hot_water_sys_id not in hot_water_systems:
+                raise ValueError(
+                    "An HB Room links to Hot Water System {!r}, which is not given.".format(hot_water_sys_id)
+                )
+            candidate_hw = hot_water_systems[hot_water_sys_id]
+            if not isinstance(candidate_hw, PhHotWaterSystem):
+                raise ValueError(
+                    "An HB Room links to Hot Water System {!r}, which is not given.".format(hot_water_sys_id)
+                )
+            hot_water_system.check_hot_water_system(candidate_hw, "HB Room '{}'".format(self._host_name()))
+            resolved_hw = candidate_hw.as_read_only()
+
+        # -- Commit all validated updates together.
+        self.id_num = id_num
+        self._ventilation_system = resolved_vent
+        self._hot_water_system = resolved_hw
         self._set_device_stores(stores)
 
         return None
+
+    def _copy_applied_properties_from(self, other):
+        # type: (RoomPhHvacProperties) -> None
+        """Copy preflight-validated Room PH-HVAC properties from a staged RoomPhHvacProperties instance."""
+        self.id_num = other.id_num
+        self._ventilation_system = other._ventilation_system
+        self._hot_water_system = other._hot_water_system
+        for name in _DEVICE_STORES:
+            setattr(self, name, getattr(other, name))
 
     def __copy__(self, new_host=None, *args, **kwargs):
         # type: (Optional[RoomProperties], list, dict) -> RoomPhHvacProperties
@@ -675,6 +727,25 @@ class RoomPhHvacProperties(object):
         return self.__repr__()
 
 
+def _single_system_identifier(room_prop_dict, link_key, inline_key, kind):
+    # type: (Dict[str, Any], str, str, str) -> Optional[str]
+    """Return the validated identifier for a single-system category from link_key or inline_key."""
+    if link_key in room_prop_dict and inline_key in room_prop_dict:
+        raise ValueError("An HB Room has both '{}' and '{}'. Use one of them.".format(link_key, inline_key))
+    if link_key in room_prop_dict:
+        sys_id = room_prop_dict[link_key]
+    else:
+        embedded = room_prop_dict.get(inline_key)
+        if embedded is None:
+            return None
+        if not isinstance(embedded, dict):
+            raise ValueError("An HB Room's '{}' must be a dict or null. Got: {!r}.".format(inline_key, embedded))
+        sys_id = embedded.get("identifier")
+    if sys_id is not None and not is_text(sys_id):
+        raise ValueError("An HB Room's '{}' must be a {} identifier or null. Got: {!r}.".format(link_key, kind, sys_id))
+    return sys_id
+
+
 def _linked_devices(_device_class, _room_prop_dict, _mech_systems):
     # type: (type, Dict[str, Any], Dict[str, Dict[str, Any]]) -> List[Any]
     """Return the given devices of one SharedDevice class that an HB Room's 'ph_hvac' dict names, in order."""
@@ -684,15 +755,29 @@ def _linked_devices(_device_class, _room_prop_dict, _mech_systems):
             raise ValueError("An HB Room has both '{}' and '{}'. Use one of them.".format(link_key, key))
         identifiers = _room_prop_dict[link_key]
     else:  # -- Embedded (v1): equal copies of one device on an HB Room are that one device
+        raw_embedded = _room_prop_dict.get(key)
+        if raw_embedded is None:
+            raw_embedded = []
+        if not isinstance(raw_embedded, list):
+            raise ValueError("An HB Room's '{}' must be a list. Got: {!r}.".format(key, raw_embedded))
         identifiers = []
-        for device_dict in _room_prop_dict.get(key, []):
-            if device_dict.get("identifier") not in identifiers:
-                identifiers.append(device_dict.get("identifier"))
-    if not isinstance(identifiers, list) or len(set(identifiers)) != len(identifiers):
+        for device_dict in raw_embedded:
+            if not isinstance(device_dict, dict):
+                raise ValueError("An HB Room's '{}' entry must be a dict. Got: {!r}.".format(key, device_dict))
+            dev_id = device_dict.get("identifier")
+            if dev_id not in identifiers:
+                identifiers.append(dev_id)
+    if (
+        not isinstance(identifiers, list)
+        or not all(is_text(identifier) for identifier in identifiers)
+        or len(set(identifiers)) != len(identifiers)
+    ):
         raise ValueError(
             "An HB Room's '{}' must be a list naming each device once. Got: {!r}.".format(link_key, identifiers)
         )
     given = _mech_systems.get(key, {})
+    if not isinstance(given, dict):
+        raise ValueError("Expected dict for '{}'. Got: {!r}.".format(key, given))
     devices = []
     for identifier in identifiers:
         device = given.get(identifier)
