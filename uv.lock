@@ -272,7 +272,7 @@ wheels = [
 
 [[package]]
 name = "honeybee-ph"
-version = "2.0.25"
+version = "2.0.26"
 source = { editable = "." }
 dependencies = [
     { name = "honeybee-core" },
