@@ -378,7 +378,7 @@ class ModelPhProperties(object):
             aperture_pairs,
             door_pairs,
             shade_pairs,
-        ) = _collect_aligned_ph_dicts(self.host, data, allow_duplicate_ids=_is_fresh_model_load(data))
+        ) = _collect_aligned_ph_dicts(self.host, data, allow_duplicate_ids=_is_fresh_model_load(self.host, data))
 
         check_links_have_their_model_extension(
             data,
@@ -496,7 +496,7 @@ def check_links_have_their_model_extension(data, extension, link_keys):
     if (data.get("properties") or {}).get(extension) is not None:
         return
     rooms = data.get("rooms") or []
-    if not isinstance(rooms, list):
+    if not isinstance(rooms, (list, tuple)):
         return
     for rm in rooms:
         if not isinstance(rm, dict):
@@ -792,35 +792,43 @@ _ALIGNMENT_RECOVERY = (
 
 
 def _fresh_load_stack():
-    # type: () -> List[int]
-    stack = getattr(_FRESH_MODEL_LOAD, "data_ids", None)
+    # type: () -> List[List[Optional[int]]]
+    stack = getattr(_FRESH_MODEL_LOAD, "entries", None)
     if stack is None:
         stack = []
-        _FRESH_MODEL_LOAD.data_ids = stack
+        _FRESH_MODEL_LOAD.entries = stack
     return stack
 
 
 def _begin_fresh_model_load(data):
-    # type: (Any) -> int
+    # type: (Any) -> List[Optional[int]]
     """Record that Model.from_dict(data) is actively building a fresh Model on this thread."""
-    token = id(data)
-    _fresh_load_stack().append(token)
-    return token
+    entry = [id(data), None]  # type: List[Optional[int]]
+    _fresh_load_stack().append(entry)
+    return entry
 
 
-def _end_fresh_model_load(token):
-    # type: (int) -> None
+def _bind_fresh_model_host(host, data):
+    # type: (Any, Any) -> None
+    """Bind the newly constructed Model host to the active Model.from_dict(data) frame."""
+    stack = _fresh_load_stack()
+    if stack and stack[-1][0] == id(data) and stack[-1][1] is None:
+        stack[-1][1] = id(host)
+
+
+def _end_fresh_model_load(entry):
+    # type: (List[Optional[int]]) -> None
     """Clear the active Model.from_dict(data) marker for this thread."""
     stack = _fresh_load_stack()
-    if stack and stack[-1] == token:
+    if stack and stack[-1] is entry:
         stack.pop()
 
 
-def _is_fresh_model_load(data):
-    # type: (Any) -> bool
-    """True only when ModelPhProperties.apply_properties_from_dict is called inside Model.from_dict(data)."""
+def _is_fresh_model_load(host, data):
+    # type: (Any, Any) -> bool
+    """True only for the newly constructed host inside Model.from_dict(data)."""
     stack = _fresh_load_stack()
-    return bool(stack) and stack[-1] == id(data)
+    return bool(stack) and stack[-1][0] == id(data) and stack[-1][1] == id(host)
 
 
 def _alignment_error(container_label, detail):
@@ -834,8 +842,8 @@ def _align_sequence(hosts, dicts, kind, container_label, seen_ids=None):
     """Validate that a host sequence and dict list align in order, count, type, and identifiers."""
     if dicts is None:
         rec_list = []  # type: List[Any]
-    elif isinstance(dicts, list):
-        rec_list = dicts
+    elif isinstance(dicts, (list, tuple)):
+        rec_list = list(dicts)
     else:
         raise _alignment_error(
             container_label,

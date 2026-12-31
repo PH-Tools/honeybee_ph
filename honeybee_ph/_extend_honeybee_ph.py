@@ -18,7 +18,12 @@ from honeybee_ph_utils.format_version import check_model_format_version
 from .properties.aperture import AperturePhProperties
 from .properties.door import DoorPhProperties
 from .properties.face import FacePhProperties
-from .properties.model import ModelPhProperties, _begin_fresh_model_load, _end_fresh_model_load
+from .properties.model import (
+    ModelPhProperties,
+    _begin_fresh_model_load,
+    _bind_fresh_model_host,
+    _end_fresh_model_load,
+)
 from .properties.room import RoomPhProperties
 from .properties.shade import ShadePhProperties
 from .properties.space import SpacePhProperties, SpaceProperties
@@ -101,6 +106,7 @@ def _check_format_first(apply_properties):
         # type: (ModelProperties, dict) -> None
         """Apply extension properties from a Model dictionary, once its Honeybee-PH file format is known to be readable."""
         check_model_format_version(data)
+        _bind_fresh_model_host(self.host, data)
         apply_properties(self, data)
 
     return apply_properties_from_dict

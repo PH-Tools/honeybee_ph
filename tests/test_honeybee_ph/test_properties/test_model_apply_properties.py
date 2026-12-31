@@ -446,6 +446,46 @@ def test_ph_only_model_null_rooms_and_non_dict_room_diagnostics():
         box_model.properties.ph.apply_properties_from_dict(ph_only)
 
 
+def test_tuple_rooms_still_trigger_missing_extension_check():
+    """Tuple-valued rooms must not bypass check_links_have_their_model_extension."""
+    model, _ = _box_model()
+    data = model.to_dict()
+    del data["properties"]["ph"]
+    data["rooms"] = tuple(data["rooms"])
+
+    with pytest.raises(Exception, match="no 'ph' properties"):
+        Model.from_dict(data)
+
+
+def test_fresh_load_exemption_does_not_leak_to_separate_live_model(monkeypatch):
+    """A sibling extension applying the same dict to another live Model during Model.from_dict stays strict."""
+    from honeybee.properties import ModelProperties
+
+    f1 = Face("Dup_Face", _rect(1.0))
+    f2 = Face("Dup_Face", _rect(2.0))
+    f1.properties.ph.opaque_shading_factor = 0.2
+    f2.properties.ph.opaque_shading_factor = 0.8
+    live_model = Model("Live_Dup", orphaned_faces=[f1, f2])
+
+    swapped = live_model.to_dict()
+    swapped["orphaned_faces"][0], swapped["orphaned_faces"][1] = (
+        swapped["orphaned_faces"][1],
+        swapped["orphaned_faces"][0],
+    )
+    swapped["properties"]["aa_probe"] = {"type": "Probe"}
+
+    class _SiblingProbe(object):
+        def apply_properties_from_dict(self, incoming):
+            with pytest.raises(ValueError, match=r"duplicate.*Dup_Face"):
+                live_model.properties.ph.apply_properties_from_dict(incoming)
+
+    monkeypatch.setattr(ModelProperties, "aa_probe", property(lambda self: _SiblingProbe()), raising=False)
+
+    fresh = Model.from_dict(swapped)
+    assert [f.properties.ph.opaque_shading_factor for f in fresh.orphaned_faces] == [0.8, 0.2]
+    assert [f.properties.ph.opaque_shading_factor for f in live_model.orphaned_faces] == [0.2, 0.8]
+
+
 def test_count_mismatch_missing_or_extra_face_rejected_before_mutation():
     model, room = _box_model()
     room.faces[0].properties.ph.id_num = 5
