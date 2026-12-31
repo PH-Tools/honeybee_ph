@@ -17,6 +17,7 @@ nav:
     - File format versions: file-format.md
   - Packages:
     - Overview: packages.md
+    - Face properties: face-properties.md
   - API Reference:
     - _base: api/_base.md
     - space: api/space.md
