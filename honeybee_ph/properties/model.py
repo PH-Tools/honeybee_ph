@@ -169,7 +169,8 @@ class ModelPhProperties(object):
 
         new_prop = cls(host)
         new_prop.id_num = _dict.get("id_num", 0)
-        new_prop.team = ProjectTeam.from_dict(_dict.get("team", {}))
+        team_dict = _dict.get("team", None)
+        new_prop.team = ProjectTeam.from_dict(team_dict) if team_dict is not None else ProjectTeam()
 
         return new_prop
 

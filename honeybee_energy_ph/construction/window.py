@@ -10,6 +10,11 @@ except ImportError:
 
 from honeybee_energy_ph.construction import _base
 
+try:
+    from honeybee_ph_utils.validation import require_dict, require_finite_float, require_int, require_text
+except ImportError as e:
+    raise ImportError("\nFailed to import honeybee_ph_utils:\n\t{}".format(e))
+
 
 class PhWindowFrameElement(_base._Base):
     """One side of a PH window frame (top, right, bottom, or left).
@@ -256,12 +261,34 @@ class PhApertureInstallType(_base._Base):
         # type: (dict) -> PhApertureInstallType
         # -- An Aperture outside an HB Room was not read before 2.0.8, so its dict may be incomplete (#255).
         # -- Fill in the defaults here: the base class loader is shared, and stays strict for the other constructions.
-        new_obj = cls(_input_dict.get("identifier", "_unnamed_install_type_"))
-        base_attrs = new_obj.to_dict()
-        base_attrs.update(_input_dict)
-        new_obj.set_base_attrs_from_dict(base_attrs)
-        new_obj.psi_install = _input_dict.get("psi_install", new_obj.psi_install)
-        new_obj.source = _input_dict.get("source", new_obj.source)
+        require_dict(_input_dict, "PhApertureInstallType")
+        identifier = (
+            require_text(_input_dict["identifier"], "identifier")
+            if "identifier" in _input_dict
+            else "_unnamed_install_type_"
+        )
+        id_num = require_int(_input_dict["id_num"], "id_num") if "id_num" in _input_dict else 0
+        display_name = (
+            require_text(_input_dict["display_name"], "display_name", allow_none=True)
+            if "display_name" in _input_dict
+            else None
+        )
+        if "user_data" in _input_dict and _input_dict["user_data"] is not None:
+            user_data = dict(require_dict(_input_dict["user_data"], "user_data"))
+        else:
+            user_data = {}
+        psi_install = (
+            require_finite_float(_input_dict["psi_install"], "psi_install") if "psi_install" in _input_dict else 0.0
+        )
+        source = require_text(_input_dict["source"], "source") if "source" in _input_dict else ""
+
+        new_obj = cls(identifier)
+        new_obj.id_num = id_num
+        new_obj.identifier = identifier
+        new_obj.display_name = identifier if display_name is None else display_name
+        new_obj.user_data = user_data
+        new_obj.psi_install = psi_install
+        new_obj.source = source
         return new_obj
 
     def duplicate(self):

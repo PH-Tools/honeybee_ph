@@ -821,3 +821,139 @@ def test_invalid_top_level_or_container_inputs_raise_value_error():
     bad_props["rooms"][0]["faces"][0]["properties"] = "not-a-dict"
     with pytest.raises(ValueError, match="properties"):
         model.properties.ph.apply_properties_from_dict(bad_props)
+
+
+# -----------------------------------------------------------------------------
+# -- Typed Deserialization Preflight Validation (Issue #301)
+
+
+@pytest.mark.parametrize(
+    "patch, match",
+    [
+        ({"is_exterior_door": "false"}, "is_exterior_door"),
+        ({"is_exterior_door": 0}, "is_exterior_door"),
+        ({"id_num": "7"}, "id_num"),
+        ({"id_num": True}, "id_num"),
+    ],
+)
+def test_preflight_rejects_malformed_door_without_mutating_live_model(patch, match):
+    model, room = _box_model()
+    d0 = Door("Door_0", _vertical_rect(1.0, 0.0, 0.0))
+    d1 = Door("Door_1", _vertical_rect(3.0, 0.0, 0.0))
+    room.faces[1].add_doors([d0, d1])
+    d0.properties.ph.is_exterior_door = True
+    d1.properties.ph.is_exterior_door = False
+    room.faces[1].properties.ph.opaque_shading_factor = 0.2
+    model.properties.ph.team.designer.name = "Original Designer"
+
+    data = model.to_dict()
+    data["properties"]["ph"]["team"]["designer"]["name"] = "Updated Designer"
+    data["rooms"][0]["faces"][1]["properties"]["ph"]["opaque_shading_factor"] = 0.8
+    data["rooms"][0]["faces"][1]["doors"][0]["properties"]["ph"]["is_exterior_door"] = False
+    data["rooms"][0]["faces"][1]["doors"][1]["properties"]["ph"].update(patch)
+
+    with pytest.raises(ValueError, match=match):
+        model.properties.ph.apply_properties_from_dict(data)
+
+    assert model.properties.ph.team.designer.name == "Original Designer"
+    assert room.faces[1].properties.ph.opaque_shading_factor == 0.2
+    assert d0.properties.ph.is_exterior_door is True
+    assert d1.properties.ph.is_exterior_door is False
+
+
+@pytest.mark.parametrize(
+    "patch, match",
+    [
+        ({"winter_shading_factor": [0.5]}, "winter_shading_factor"),
+        ({"summer_shading_factor": "0.5"}, "summer_shading_factor"),
+        ({"install_depth": [0.1]}, "install_depth"),
+        ({"install_depth": 10**400}, "install_depth"),
+        ({"default_monthly_shading_correction_factor": True}, "default_monthly_shading_correction_factor"),
+        ({"variant_type": 42}, "variant_type"),
+        ({"shading_dims": []}, "shading_dims"),
+        ({"shading_dims": {"d_over": "bad"}}, "d_over"),
+        ({"install_types": []}, "install_types"),
+        ({"install_types": {"top": {"psi_install": "bad"}}}, "psi_install"),
+    ],
+)
+def test_preflight_rejects_malformed_aperture_without_mutating_live_model(patch, match):
+    model, room = _box_model()
+    room.faces[1].apertures_by_ratio(0.25)
+    room.faces[2].apertures_by_ratio(0.25)
+    ap_0 = room.faces[1].apertures[0]
+    ap_1 = room.faces[2].apertures[0]
+    ap_0.properties.ph.winter_shading_factor = 0.5
+    ap_1.properties.ph.install_depth = 0.15
+    model.properties.ph.team.designer.name = "Original Designer"
+
+    data = model.to_dict()
+    data["properties"]["ph"]["team"]["designer"]["name"] = "Updated Designer"
+    data["rooms"][0]["faces"][1]["apertures"][0]["properties"]["ph"]["winter_shading_factor"] = 0.9
+    data["rooms"][0]["faces"][2]["apertures"][0]["properties"]["ph"].update(patch)
+
+    with pytest.raises(ValueError, match=match):
+        model.properties.ph.apply_properties_from_dict(data)
+
+    assert model.properties.ph.team.designer.name == "Original Designer"
+    assert ap_0.properties.ph.winter_shading_factor == 0.5
+    assert ap_1.properties.ph.install_depth == 0.15
+
+
+@pytest.mark.parametrize(
+    "team_override, match",
+    [
+        ("not-a-dict", "ProjectTeam"),
+        ({"owner_is_client": "false"}, "owner_is_client"),
+        ({"year_constructed": "2020"}, "year_constructed"),
+        ({"year_constructed": -5}, "year_constructed"),
+        ({"project_name": 999}, "project_name"),
+        ({"customer": "not-a-dict"}, "customer"),
+        ({"designer": {"name": ["Bad"]}}, "name"),
+    ],
+)
+def test_preflight_rejects_malformed_project_team_without_mutating_live_model(team_override, match):
+    model, room = _box_model()
+    room.faces[1].properties.ph.opaque_shading_factor = 0.25
+    model.properties.ph.team.project_name = "Original Project"
+    model.properties.ph.team.owner_is_client = False
+
+    data = model.to_dict()
+    data["rooms"][0]["faces"][1]["properties"]["ph"]["opaque_shading_factor"] = 0.75
+    if isinstance(team_override, dict):
+        data["properties"]["ph"]["team"].update(team_override)
+    else:
+        data["properties"]["ph"]["team"] = team_override
+
+    with pytest.raises(ValueError, match=match):
+        model.properties.ph.apply_properties_from_dict(data)
+
+    assert model.properties.ph.team.project_name == "Original Project"
+    assert model.properties.ph.team.owner_is_client is False
+    assert room.faces[1].properties.ph.opaque_shading_factor == 0.25
+
+
+def test_model_from_dict_preserves_none_seasonal_shading_factors():
+    model, room = _box_model()
+    room.faces[1].apertures_by_ratio(0.25)
+    ap = room.faces[1].apertures[0]
+    ap.properties.ph.winter_shading_factor = None
+    ap.properties.ph.summer_shading_factor = None
+    ap.properties.ph.shading_dimensions = ShadingDimensions()
+    ap.properties.ph.shading_dimensions.d_over = 0.6
+
+    loaded = Model.from_dict(model.to_dict())
+    loaded_ap = loaded.rooms[0].faces[1].apertures[0]
+    assert loaded_ap.properties.ph.winter_shading_factor is None
+    assert loaded_ap.properties.ph.summer_shading_factor is None
+    assert loaded_ap.properties.ph.shading_dimensions.d_over == 0.6
+
+
+def test_model_ph_properties_from_dict_handles_null_and_rejects_malformed_team():
+    from honeybee_ph.properties.model import ModelPhProperties
+
+    restored = ModelPhProperties.from_dict({"type": "ModelPhProperties", "team": None}, None)
+    assert restored.team is not None
+    assert restored.team.identifier
+
+    with pytest.raises(ValueError, match="ProjectTeam"):
+        ModelPhProperties.from_dict({"type": "ModelPhProperties", "team": "not-a-dict"}, None)

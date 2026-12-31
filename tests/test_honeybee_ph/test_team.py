@@ -1,3 +1,5 @@
+import pytest
+
 from honeybee_ph.team import ProjectTeam, ProjectTeamMember
 
 
@@ -221,3 +223,82 @@ def test_ProjectTeamMember_from_dict_missing_or_none_identifier_keeps_generated_
     assert restored_team.user_data == {"k": "v"}
     team_dict["user_data"] = None
     assert ProjectTeam.from_dict(team_dict).user_data == {}
+
+
+@pytest.mark.parametrize("bad_dict", [None, "not-a-dict", [], 123])
+def test_ProjectTeam_and_Member_reject_non_dict_input(bad_dict):
+    with pytest.raises(ValueError):
+        ProjectTeam.from_dict(bad_dict)
+    with pytest.raises(ValueError):
+        ProjectTeamMember.from_dict(bad_dict)
+
+
+@pytest.mark.parametrize("role", ["customer", "building", "owner", "designer"])
+@pytest.mark.parametrize("bad_member", [None, "John Doe", [], 123, True])
+def test_ProjectTeam_rejects_non_dict_member_entry(role, bad_member):
+    d = ProjectTeam().to_dict()
+    d[role] = bad_member
+    with pytest.raises(ValueError, match=role):
+        ProjectTeam.from_dict(d)
+
+
+@pytest.mark.parametrize(
+    "field, bad_value",
+    [
+        ("project_name", 123),
+        ("project_name", ["Name"]),
+        ("project_name", True),
+        ("owner_is_client", "false"),
+        ("owner_is_client", 0),
+        ("owner_is_client", 1),
+        ("owner_is_client", None),
+        ("owner_is_client", []),
+        ("year_constructed", True),
+        ("year_constructed", False),
+        ("year_constructed", 2020.5),
+        ("year_constructed", "2020"),
+        ("year_constructed", -1),
+        ("year_constructed", None),
+        ("year_constructed", [2020]),
+        ("identifier", 123),
+        ("identifier", ["id"]),
+        ("display_name", 123),
+        ("display_name", ["name"]),
+        ("user_data", ["not-a-dict"]),
+    ],
+)
+def test_ProjectTeam_rejects_malformed_scalar_fields(field, bad_value):
+    d = ProjectTeam().to_dict()
+    d[field] = bad_value
+    with pytest.raises(ValueError, match=field):
+        ProjectTeam.from_dict(d)
+
+
+@pytest.mark.parametrize(
+    "field",
+    ["name", "street", "city", "post_code", "telephone", "email", "license_number", "identifier", "display_name"],
+)
+@pytest.mark.parametrize("bad_value", [123, True, ["x"], {"x": 1}])
+def test_ProjectTeamMember_rejects_non_text_fields(field, bad_value):
+    d = ProjectTeamMember().to_dict()
+    d[field] = bad_value
+    with pytest.raises(ValueError, match=field):
+        ProjectTeamMember.from_dict(d)
+
+
+def test_ProjectTeamMember_from_dict_missing_optional_fields_default_to_none():
+    member = ProjectTeamMember.from_dict({"name": "Jane Doe"})
+    assert member.name == "Jane Doe"
+    assert member.street is None
+    assert member.city is None
+    assert member.post_code is None
+    assert member.telephone is None
+    assert member.email is None
+    assert member.license_number is None
+
+
+def test_ProjectTeam_rejects_malformed_nested_member_field():
+    d = ProjectTeam().to_dict()
+    d["designer"]["email"] = ["a@example.com"]
+    with pytest.raises(ValueError, match="email"):
+        ProjectTeam.from_dict(d)
