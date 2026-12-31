@@ -111,3 +111,57 @@ def test_old_model_with_doors_and_no_ph_key_loads():
 
     # -- The Door with no 'ph' takes the default and does not shift the next Door's values.
     assert _flags(Model.from_dict(d1)) == {"Old": True, "Sleeve": False}
+
+
+@pytest.mark.parametrize("bad_flag", ["false", "true", 0, 1, None, [], {}])
+def test_door_rejects_non_bool_is_exterior_door(bad_flag):
+    with pytest.raises(ValueError, match="is_exterior_door"):
+        DoorPhProperties.from_dict({"type": "DoorPhProperties", "is_exterior_door": bad_flag}, None)
+
+    prop = DoorPhProperties(_host=None)
+    prop.id_num = 5
+    prop.is_exterior_door = False
+    with pytest.raises(ValueError, match="is_exterior_door"):
+        prop.apply_properties_from_dict({"id_num": 99, "is_exterior_door": bad_flag})
+
+    # -- Direct apply must not partially mutate id_num before failing on is_exterior_door.
+    assert prop.id_num == 5
+    assert prop.is_exterior_door is False
+
+
+@pytest.mark.parametrize("bad_id", [True, False, 1.5, "2", None, [], {}])
+def test_door_rejects_non_int_id_num(bad_id):
+    with pytest.raises(ValueError, match="id_num"):
+        DoorPhProperties.from_dict({"type": "DoorPhProperties", "id_num": bad_id}, None)
+
+    prop = DoorPhProperties(_host=None)
+    prop.id_num = 5
+    prop.is_exterior_door = False
+    with pytest.raises(ValueError, match="id_num"):
+        prop.apply_properties_from_dict({"id_num": bad_id, "is_exterior_door": True})
+
+    assert prop.id_num == 5
+    assert prop.is_exterior_door is False
+
+
+@pytest.mark.parametrize("bad_dict", [None, "not-a-dict", [], 123])
+def test_door_rejects_non_dict_input(bad_dict):
+    with pytest.raises(ValueError):
+        DoorPhProperties.from_dict(bad_dict, None)
+    with pytest.raises(ValueError):
+        DoorPhProperties(_host=None).apply_properties_from_dict(bad_dict)
+
+
+def test_door_apply_rejects_wrong_type_and_accepts_missing_type():
+    prop = DoorPhProperties(_host=None)
+    prop.id_num = 3
+    prop.is_exterior_door = False
+    with pytest.raises(ValueError, match="DoorPhProperties"):
+        prop.apply_properties_from_dict({"type": "AperturePhPropertiesAbridged", "is_exterior_door": True})
+    assert prop.id_num == 3
+    assert prop.is_exterior_door is False
+
+    # -- Missing keys keep backward-compatible defaults.
+    prop.apply_properties_from_dict({})
+    assert prop.id_num == 0
+    assert prop.is_exterior_door is True

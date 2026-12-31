@@ -10,6 +10,11 @@ except ImportError:
 
 from honeybee_ph import _base
 
+try:
+    from honeybee_ph_utils.validation import require_bool, require_dict, require_int, require_text
+except ImportError as e:
+    raise ImportError("\nFailed to import honeybee_ph_utils:\n\t{}".format(e))
+
 
 class ProjectTeamMember(_base._Base):
     """A single member of the project team (client, owner, designer, etc.).
@@ -76,14 +81,20 @@ class ProjectTeamMember(_base._Base):
     @classmethod
     def from_dict(cls, _input_dict):
         # type: (Dict[str, Any]) -> ProjectTeamMember
+        require_dict(_input_dict, "ProjectTeamMember")
+        if "identifier" in _input_dict:
+            require_text(_input_dict["identifier"], "identifier", allow_none=True)
+        if "display_name" in _input_dict:
+            require_text(_input_dict["display_name"], "display_name", allow_none=True)
+
         new_obj = cls(
-            _input_dict["name"],
-            _input_dict["street"],
-            _input_dict["city"],
-            _input_dict["post_code"],
-            _input_dict["telephone"],
-            _input_dict["email"],
-            _input_dict["license_number"],
+            require_text(_input_dict.get("name", None), "name", allow_none=True),
+            require_text(_input_dict.get("street", None), "street", allow_none=True),
+            require_text(_input_dict.get("city", None), "city", allow_none=True),
+            require_text(_input_dict.get("post_code", None), "post_code", allow_none=True),
+            require_text(_input_dict.get("telephone", None), "telephone", allow_none=True),
+            require_text(_input_dict.get("email", None), "email", allow_none=True),
+            require_text(_input_dict.get("license_number", None), "license_number", allow_none=True),
         )
         new_obj.set_base_attrs_from_dict(_input_dict)
         return new_obj
@@ -162,13 +173,33 @@ class ProjectTeam(_base._Base):
     @classmethod
     def from_dict(cls, _input_dict):
         # type: (Dict[str, Any]) -> ProjectTeam
+        require_dict(_input_dict, "ProjectTeam")
+        if "identifier" in _input_dict:
+            require_text(_input_dict["identifier"], "identifier", allow_none=True)
+        if "display_name" in _input_dict:
+            require_text(_input_dict["display_name"], "display_name", allow_none=True)
+
         new_obj = cls()
         new_obj.set_base_attrs_from_dict(_input_dict)
-        new_obj.customer = ProjectTeamMember.from_dict(_input_dict.get("customer", ProjectTeamMember().to_dict()))
-        new_obj.building = ProjectTeamMember.from_dict(_input_dict.get("building", ProjectTeamMember().to_dict()))
-        new_obj.owner = ProjectTeamMember.from_dict(_input_dict.get("owner", ProjectTeamMember().to_dict()))
-        new_obj.designer = ProjectTeamMember.from_dict(_input_dict.get("designer", ProjectTeamMember().to_dict()))
-        new_obj.project_name = _input_dict.get("project_name", None)
-        new_obj.owner_is_client = _input_dict.get("owner_is_client", False)
-        new_obj.year_constructed = _input_dict.get("year_constructed", 0)
+        for role in ("customer", "building", "owner", "designer"):
+            if role in _input_dict:
+                role_dict = require_dict(_input_dict[role], "ProjectTeam.{}".format(role))
+                setattr(new_obj, role, ProjectTeamMember.from_dict(role_dict))
+
+        new_obj.project_name = (
+            require_text(_input_dict["project_name"], "project_name", allow_none=True)
+            if "project_name" in _input_dict
+            else None
+        )
+        new_obj.owner_is_client = (
+            require_bool(_input_dict["owner_is_client"], "owner_is_client")
+            if "owner_is_client" in _input_dict
+            else False
+        )
+        year_constructed = (
+            require_int(_input_dict["year_constructed"], "year_constructed") if "year_constructed" in _input_dict else 0
+        )
+        if year_constructed < 0:
+            raise ValueError("Expected non-negative int for 'year_constructed'. Got: {!r}.".format(year_constructed))
+        new_obj.year_constructed = year_constructed
         return new_obj

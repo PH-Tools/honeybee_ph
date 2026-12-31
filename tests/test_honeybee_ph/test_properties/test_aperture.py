@@ -301,3 +301,171 @@ def test_model_loads_apertures_with_an_incomplete_nested_ph_dict(group, key, def
     # -- Only the missing value takes its default, and the Aperture can still be duplicated.
     assert [ap.properties.ph.to_dict()["ph"] for ap in apertures] == expected
     assert [ap.duplicate().properties.ph.to_dict()["ph"] for ap in apertures] == expected
+
+
+# -----------------------------------------------------------------------------
+# -- Typed Deserialization Validation
+
+
+def test_aperture_none_seasonal_shading_factors_round_trip():
+    """Grasshopper's shading-dimensions solver writes None for seasonal shading factors."""
+    a1 = aperture.AperturePhProperties(_host=None)
+    a1.winter_shading_factor = None
+    a1.summer_shading_factor = None
+    a1.shading_dimensions = aperture.ShadingDimensions()
+    a1.shading_dimensions.d_over = 0.5
+
+    d1 = a1.to_dict()["ph"]
+    a2 = aperture.AperturePhProperties.from_dict(d1, None)
+    assert a2.winter_shading_factor is None
+    assert a2.summer_shading_factor is None
+
+    a3 = aperture.AperturePhProperties(_host=None)
+    a3.apply_properties_from_dict(d1)
+    assert a3.winter_shading_factor is None
+    assert a3.summer_shading_factor is None
+
+
+@pytest.mark.parametrize(
+    "field, bad_value",
+    [
+        ("id_num", True),
+        ("id_num", 1.5),
+        ("id_num", "3"),
+        ("id_num", None),
+        ("winter_shading_factor", [0.75]),
+        ("winter_shading_factor", "0.75"),
+        ("winter_shading_factor", True),
+        ("winter_shading_factor", float("nan")),
+        ("winter_shading_factor", float("inf")),
+        ("summer_shading_factor", [0.75]),
+        ("summer_shading_factor", "0.75"),
+        ("summer_shading_factor", False),
+        ("summer_shading_factor", float("-inf")),
+        ("install_depth", [0.1]),
+        ("install_depth", "0.1"),
+        ("install_depth", True),
+        ("install_depth", None),
+        ("install_depth", float("nan")),
+        ("default_monthly_shading_correction_factor", [1.0]),
+        ("default_monthly_shading_correction_factor", "1.0"),
+        ("default_monthly_shading_correction_factor", False),
+        ("default_monthly_shading_correction_factor", None),
+        ("default_monthly_shading_correction_factor", float("inf")),
+        ("variant_type", 123),
+        ("variant_type", None),
+        ("variant_type", ["Type A"]),
+        ("shading_dims", []),
+        ("shading_dims", ""),
+        ("shading_dims", 0),
+        ("shading_dims", False),
+        ("shading_dims", "not-a-dict"),
+        ("install_types", []),
+        ("install_types", ""),
+        ("install_types", 0),
+        ("install_types", False),
+        ("install_types", "not-a-dict"),
+    ],
+)
+def test_aperture_rejects_malformed_fields_without_mutating_host(field, bad_value):
+    base_dict = aperture.AperturePhProperties(_host=None).to_dict()["ph"]
+    bad_dict = dict(base_dict)
+    bad_dict[field] = bad_value
+
+    with pytest.raises(ValueError, match=field):
+        aperture.AperturePhProperties.from_dict(bad_dict, None)
+
+    prop = aperture.AperturePhProperties(_host=None)
+    prop.id_num = 11
+    prop.winter_shading_factor = 0.4
+    prop.summer_shading_factor = 0.6
+    prop.install_depth = 0.2
+    prop.variant_type = "Original"
+    prop.default_monthly_shading_correction_factor = 0.85
+
+    bad_apply = dict(base_dict)
+    bad_apply["id_num"] = 99
+    bad_apply["variant_type"] = "Mutated"
+    bad_apply[field] = bad_value
+    with pytest.raises(ValueError, match=field):
+        prop.apply_properties_from_dict(bad_apply)
+
+    assert prop.id_num == 11
+    assert prop.winter_shading_factor == 0.4
+    assert prop.summer_shading_factor == 0.6
+    assert prop.install_depth == 0.2
+    assert prop.variant_type == "Original"
+    assert prop.default_monthly_shading_correction_factor == 0.85
+
+
+@pytest.mark.parametrize("bad_dict", [None, "bad", [], 123])
+def test_aperture_and_helpers_reject_non_dict_inputs(bad_dict):
+    with pytest.raises(ValueError):
+        aperture.AperturePhProperties.from_dict(bad_dict, None)
+    with pytest.raises(ValueError):
+        aperture.AperturePhProperties(_host=None).apply_properties_from_dict(bad_dict)
+    with pytest.raises(ValueError):
+        aperture.ShadingDimensions.from_dict(bad_dict)
+    with pytest.raises(ValueError):
+        aperture.AperturePsiInstalls.from_dict(bad_dict)
+    with pytest.raises(ValueError):
+        PhApertureInstallType.from_dict(bad_dict)
+
+
+def test_aperture_rejects_wrong_type():
+    with pytest.raises(ValueError, match="AperturePhProperties"):
+        aperture.AperturePhProperties.from_dict({"type": "DoorPhProperties"}, None)
+
+    prop = aperture.AperturePhProperties(_host=None)
+    prop.id_num = 4
+    with pytest.raises(ValueError, match="AperturePhProperties"):
+        prop.apply_properties_from_dict({"type": "DoorPhPropertiesAbridged", "id_num": 99})
+    assert prop.id_num == 4
+
+
+@pytest.mark.parametrize("key", _SHADING_KEYS)
+@pytest.mark.parametrize("bad_val", ["0.5", [0.5], True, float("nan"), float("inf")])
+def test_shading_dimensions_rejects_non_numeric_values(key, bad_val):
+    with pytest.raises(ValueError, match=key):
+        aperture.ShadingDimensions.from_dict({key: bad_val})
+
+
+@pytest.mark.parametrize("bad_side_val", ["not-a-dict", [], "", 0, False, 123])
+def test_aperture_psi_installs_rejects_non_dict_side_value(bad_side_val):
+    with pytest.raises(ValueError, match="top"):
+        aperture.AperturePsiInstalls.from_dict({"top": bad_side_val})
+
+
+def test_aperture_psi_installs_rejects_unknown_side_key_and_accepts_none():
+    with pytest.raises(ValueError, match="middle"):
+        aperture.AperturePsiInstalls.from_dict({"middle": _install_type("Head", 0.04).to_dict()})
+
+    parsed = aperture.AperturePsiInstalls.from_dict({"top": None, "bottom": _install_type("Sill", 0.05).to_dict()})
+    assert parsed.top is None
+    assert parsed.bottom is not None
+    assert parsed.bottom.psi_install == 0.05
+
+
+@pytest.mark.parametrize(
+    "field, bad_val",
+    [
+        ("id_num", True),
+        ("id_num", "1"),
+        ("identifier", 123),
+        ("identifier", ["id"]),
+        ("display_name", 123),
+        ("user_data", ["not-a-dict"]),
+        ("psi_install", "0.04"),
+        ("psi_install", True),
+        ("psi_install", [0.04]),
+        ("psi_install", None),
+        ("psi_install", float("nan")),
+        ("source", 123),
+        ("source", None),
+    ],
+)
+def test_install_type_from_dict_rejects_malformed_fields(field, bad_val):
+    d = _install_type("Head", 0.04).to_dict()
+    d[field] = bad_val
+    with pytest.raises(ValueError, match=field):
+        PhApertureInstallType.from_dict(d)

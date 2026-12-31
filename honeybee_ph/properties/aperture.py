@@ -13,6 +13,13 @@ try:
 except ImportError as e:
     raise ImportError("\nFailed to import honeybee_energy_ph:\n\t{}".format(e))
 
+try:
+    from honeybee_ph_utils.validation import require_dict, require_finite_float, require_int, require_text
+except ImportError as e:
+    raise ImportError("\nFailed to import honeybee_ph_utils:\n\t{}".format(e))
+
+_VALID_APERTURE_PROP_TYPES = ("AperturePhProperties", "AperturePhPropertiesAbridged")
+
 
 class AperturePsiInstalls(object):
     """Per-edge Psi-Install 'Install Type' assignments for a single Aperture.
@@ -55,10 +62,18 @@ class AperturePsiInstalls(object):
     @classmethod
     def from_dict(cls, _input_dict):
         # type: (Dict[str, Any]) -> AperturePsiInstalls
+        require_dict(_input_dict, "install_types")
+        unknown_sides = sorted(k for k in _input_dict if k not in cls.SIDES)
+        if unknown_sides:
+            raise ValueError(
+                "Unknown install_types side(s): {}. Expected keys from {}.".format(unknown_sides, cls.SIDES)
+            )
+
         new_obj = cls()
         for side in cls.SIDES:
             install_type_dict = _input_dict.get(side, None)
-            if install_type_dict:
+            if install_type_dict is not None:
+                require_dict(install_type_dict, "install_types.{}".format(side))
                 setattr(new_obj, side, PhApertureInstallType.from_dict(install_type_dict))
         return new_obj
 
@@ -138,15 +153,16 @@ class ShadingDimensions(object):
     @classmethod
     def from_dict(cls, _input_dict):
         # type: (Dict) -> ShadingDimensions
+        require_dict(_input_dict, "ShadingDimensions")
         new_obj = cls()
 
         # -- Use get: an Aperture outside an HB Room was not read before 2.0.8, so its dict may be incomplete (#255).
-        new_obj.d_hori = _input_dict.get("d_hori", None)
-        new_obj.h_hori = _input_dict.get("h_hori", None)
-        new_obj.d_reveal = _input_dict.get("d_reveal", None)
-        new_obj.o_reveal = _input_dict.get("o_reveal", None)
-        new_obj.d_over = _input_dict.get("d_over", None)
-        new_obj.o_over = _input_dict.get("o_over", None)
+        new_obj.d_hori = require_finite_float(_input_dict.get("d_hori", None), "d_hori", allow_none=True)
+        new_obj.h_hori = require_finite_float(_input_dict.get("h_hori", None), "h_hori", allow_none=True)
+        new_obj.d_reveal = require_finite_float(_input_dict.get("d_reveal", None), "d_reveal", allow_none=True)
+        new_obj.o_reveal = require_finite_float(_input_dict.get("o_reveal", None), "o_reveal", allow_none=True)
+        new_obj.d_over = require_finite_float(_input_dict.get("d_over", None), "d_over", allow_none=True)
+        new_obj.o_over = require_finite_float(_input_dict.get("o_over", None), "o_over", allow_none=True)
 
         return new_obj
 
@@ -210,32 +226,17 @@ class AperturePhProperties(object):
     @classmethod
     def from_dict(cls, _input_dict, host):
         # type: (Dict[str, Any], Any) -> AperturePhProperties
-        assert _input_dict["type"] == "AperturePhProperties", "Expected AperturePhProperties. Got {}.".format(
-            _input_dict["type"]
-        )
+        require_dict(_input_dict, "AperturePhProperties")
+        obj_type = _input_dict.get("type")
+        if obj_type != "AperturePhProperties":
+            raise ValueError("Expected AperturePhProperties. Got {!r}.".format(obj_type))
+
+        for required_key in ("id_num", "winter_shading_factor", "summer_shading_factor", "variant_type"):
+            if required_key not in _input_dict:
+                raise KeyError(required_key)
 
         new_prop = cls(host)
-        new_prop.id_num = _input_dict["id_num"]
-        new_prop.winter_shading_factor = _input_dict["winter_shading_factor"]
-        new_prop.summer_shading_factor = _input_dict["summer_shading_factor"]
-        new_prop.variant_type = _input_dict["variant_type"]
-
-        # Use get to ensure backwards compatibility for now
-        new_prop.install_depth = _input_dict.get("install_depth", new_prop.install_depth)
-
-        shading_dim_dict = _input_dict.get("shading_dims", None)
-        if shading_dim_dict:
-            new_prop.shading_dimensions = ShadingDimensions.from_dict(shading_dim_dict)
-
-        new_prop.default_monthly_shading_correction_factor = _input_dict.get(
-            "default_monthly_shading_correction_factor", 1.0
-        )
-
-        # Use get to ensure backwards compatibility: older HBJSON has no install_types
-        install_types_dict = _input_dict.get("install_types", None)
-        if install_types_dict:
-            new_prop.install_types = AperturePsiInstalls.from_dict(install_types_dict)
-
+        new_prop.apply_properties_from_dict(_input_dict)
         return new_prop
 
     def apply_properties_from_dict(self, _aperture_prop_dict):
@@ -246,33 +247,71 @@ class AperturePhProperties(object):
         ----------
             * _aperture_prop_dict (dict): The Aperture's 'ph' dictionary from an HB Model.
         """
+        require_dict(_aperture_prop_dict, "AperturePhProperties")
+        if "type" in _aperture_prop_dict and _aperture_prop_dict["type"] not in _VALID_APERTURE_PROP_TYPES:
+            raise ValueError(
+                "Expected one of {}. Got {!r}.".format(_VALID_APERTURE_PROP_TYPES, _aperture_prop_dict["type"])
+            )
 
-        self.id_num = _aperture_prop_dict.get("id_num", 0)
+        id_num = require_int(_aperture_prop_dict["id_num"], "id_num") if "id_num" in _aperture_prop_dict else 0
         # -- Use get: an Aperture outside an HB Room was not read before 2.0.8, so its dict may be incomplete (#255).
-        self.winter_shading_factor = _aperture_prop_dict.get("winter_shading_factor", 0.75)
-        self.summer_shading_factor = _aperture_prop_dict.get("summer_shading_factor", 0.75)
-        self.variant_type = _aperture_prop_dict.get("variant_type", "_unnamed_type_")
+        # -- Seasonal shading factors allow None because Grasshopper's shading-dimensions solver writes None.
+        winter_shading_factor = (
+            require_finite_float(_aperture_prop_dict["winter_shading_factor"], "winter_shading_factor", allow_none=True)
+            if "winter_shading_factor" in _aperture_prop_dict
+            else 0.75
+        )
+        summer_shading_factor = (
+            require_finite_float(_aperture_prop_dict["summer_shading_factor"], "summer_shading_factor", allow_none=True)
+            if "summer_shading_factor" in _aperture_prop_dict
+            else 0.75
+        )
+        variant_type = (
+            require_text(_aperture_prop_dict["variant_type"], "variant_type")
+            if "variant_type" in _aperture_prop_dict
+            else "_unnamed_type_"
+        )
 
         # Use get to ensure backwards compatibility for now
-        self.install_depth = _aperture_prop_dict.get("install_depth", 0.1016)  # default = 4in.
+        install_depth = (
+            require_finite_float(_aperture_prop_dict["install_depth"], "install_depth")
+            if "install_depth" in _aperture_prop_dict
+            else 0.1016
+        )  # default = 4in.
 
         # -- to_dict() leaves out 'shading_dims' and 'install_types' when they are not set, so a missing key clears them.
         shading_dim_dict = _aperture_prop_dict.get("shading_dims", None)
-        if shading_dim_dict:
-            self.shading_dimensions = ShadingDimensions.from_dict(shading_dim_dict)
+        if shading_dim_dict is None:
+            shading_dimensions = None
         else:
-            self.shading_dimensions = None
+            require_dict(shading_dim_dict, "shading_dims")
+            shading_dimensions = ShadingDimensions.from_dict(shading_dim_dict) if shading_dim_dict else None
 
-        self.default_monthly_shading_correction_factor = _aperture_prop_dict.get(
-            "default_monthly_shading_correction_factor", 1.0
+        default_monthly_shading_correction_factor = (
+            require_finite_float(
+                _aperture_prop_dict["default_monthly_shading_correction_factor"],
+                "default_monthly_shading_correction_factor",
+            )
+            if "default_monthly_shading_correction_factor" in _aperture_prop_dict
+            else 1.0
         )
 
         # Use get to ensure backwards compatibility: older HBJSON has no install_types
         install_types_dict = _aperture_prop_dict.get("install_types", None)
-        if install_types_dict:
-            self.install_types = AperturePsiInstalls.from_dict(install_types_dict)
+        if install_types_dict is None:
+            install_types = AperturePsiInstalls()
         else:
-            self.install_types = AperturePsiInstalls()
+            require_dict(install_types_dict, "install_types")
+            install_types = AperturePsiInstalls.from_dict(install_types_dict)
+
+        self.id_num = id_num
+        self.winter_shading_factor = winter_shading_factor
+        self.summer_shading_factor = summer_shading_factor
+        self.variant_type = variant_type
+        self.install_depth = install_depth
+        self.shading_dimensions = shading_dimensions
+        self.default_monthly_shading_correction_factor = default_monthly_shading_correction_factor
+        self.install_types = install_types
 
         return None
 

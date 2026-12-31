@@ -8,6 +8,13 @@ try:
 except ImportError:
     pass  # Python 2.7
 
+try:
+    from honeybee_ph_utils.validation import require_bool, require_dict, require_int
+except ImportError as e:
+    raise ImportError("\nFailed to import honeybee_ph_utils:\n\t{}".format(e))
+
+_VALID_DOOR_PROP_TYPES = ("DoorPhProperties", "DoorPhPropertiesAbridged")
+
 
 class DoorPhProperties(object):
     """Passive House properties of a Honeybee Door.
@@ -65,9 +72,10 @@ class DoorPhProperties(object):
     def from_dict(cls, _input_dict, host):
         # type: (Dict[str, Any], Any) -> DoorPhProperties
         """Return new DoorPhProperties from a DoorPhProperties (or Abridged) dictionary."""
-        valid_types = ("DoorPhProperties", "DoorPhPropertiesAbridged")
-        if _input_dict["type"] not in valid_types:
-            raise ValueError("Expected one of {}. Got {}.".format(valid_types, _input_dict["type"]))
+        require_dict(_input_dict, "DoorPhProperties")
+        obj_type = _input_dict.get("type")
+        if obj_type not in _VALID_DOOR_PROP_TYPES:
+            raise ValueError("Expected one of {}. Got {!r}.".format(_VALID_DOOR_PROP_TYPES, obj_type))
 
         new_prop = cls(host)
         new_prop.apply_properties_from_dict(_input_dict)
@@ -87,8 +95,19 @@ class DoorPhProperties(object):
         --------
             * None
         """
-        self.id_num = _door_prop_dict.get("id_num", 0)
-        self.is_exterior_door = _door_prop_dict.get("is_exterior_door", True)
+        require_dict(_door_prop_dict, "DoorPhProperties")
+        if "type" in _door_prop_dict and _door_prop_dict["type"] not in _VALID_DOOR_PROP_TYPES:
+            raise ValueError("Expected one of {}. Got {!r}.".format(_VALID_DOOR_PROP_TYPES, _door_prop_dict["type"]))
+
+        id_num = require_int(_door_prop_dict["id_num"], "id_num") if "id_num" in _door_prop_dict else 0
+        is_exterior_door = (
+            require_bool(_door_prop_dict["is_exterior_door"], "is_exterior_door")
+            if "is_exterior_door" in _door_prop_dict
+            else True
+        )
+
+        self.id_num = id_num
+        self.is_exterior_door = is_exterior_door
 
         return None
 
