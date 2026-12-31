@@ -80,6 +80,7 @@ from how the modeler chose to split Rooms. See [decision 0002](decisions/0002-dw
 | Term | Definition | Aliases to avoid |
 | ---- | ---------- | ---------------- |
 | **Construction** | The Honeybee-Energy layered build-up that a PH property set decorates. | assembly, build-up, detail |
+| **Opaque Shading Factor** | The fraction of incident solar radiation retained on the opaque part of one Face (`face.properties.ph.opaque_shading_factor`). Zero means fully shaded, one means no reduction, and `None` leaves the export default in effect. | solar absorptance, window shading factor |
 | **Assembly** | Reference (library) construction data shipped in `honeybee_ph_standards`. | construction (when referring to library data), template |
 | **Division Grid** | The in-plane subdivision of one Construction layer into cells (columns are widths, rows are heights), which makes that layer a hybrid of several materials. Every cell is a parallel path; nothing in a grid is in series. | mixed material, framing grid, layer segments |
 | **Upper Limit** | The ISO 6946 6.7 parallel-path R-value of a Construction: each path runs through every layer, and the paths are combined in parallel by area. | parallel path (as a noun for the value) |

@@ -1,8 +1,11 @@
 # -*- coding: utf-8 -*-
 # -*- Python Version: 3.10 -*-
 
-"""Tests for blank Shade/Face ph and ph_hvac properties (#247)."""
+"""Tests for Shade and Face properties in standalone and Model HBJSON."""
 
+import json
+
+import pytest
 from honeybee.face import Face
 from honeybee.model import Model
 from honeybee.room import Room
@@ -118,3 +121,80 @@ def test_applying_blank_properties_resets_an_existing_id_num():
 
     assert model.shades[0].properties.ph.id_num == 0
     assert model.faces[0].properties.ph.id_num == 0
+
+
+def test_opaque_shading_stays_with_each_face_sharing_a_construction():
+    model, room, _shade = _build_model()
+    walls = room.walls
+    construction = walls[0].properties.energy.construction
+    assert all(wall.properties.energy.construction is construction for wall in walls)
+    expected = {}
+    for wall, (id_num, factor) in zip(walls, [(0, None), (0, 0.0), (3, 0.4), (4, 1.0)]):
+        ph = wall.properties.ph
+        assert ph.opaque_shading_factor is None
+        ph.id_num = id_num
+        if factor is not None:
+            ph.opaque_shading_factor = factor
+        expected[wall.identifier] = (id_num, factor)
+
+    def _values(faces):
+        return {f.identifier: (f.properties.ph.id_num, f.properties.ph.opaque_shading_factor) for f in faces}
+
+    standalone = json.loads(json.dumps([wall.to_dict() for wall in walls]))
+    assert _values(Face.from_dict(data) for data in standalone) == expected
+    saved = json.loads(json.dumps(model.to_dict()))
+    assert _values(Model.from_dict(saved).rooms[0].walls) == expected
+
+    abridged = {f["identifier"]: f["properties"] for f in saved["rooms"][0]["faces"]}
+    for record in standalone:
+        identifier = record["identifier"]
+        id_num, factor = expected[identifier]
+        fields = {"id_num": id_num}
+        if factor is None:
+            assert "ph" not in abridged[identifier]
+        else:
+            fields["opaque_shading_factor"] = factor
+            assert abridged[identifier]["ph"] == {"type": "FacePhPropertiesAbridged", **fields}
+        assert record["properties"]["ph"] == {"type": "FacePhProperties", **fields}
+
+
+def test_opaque_shading_copy_and_clear():
+    face = Room.from_box("Test").walls[0]
+    ph = face.properties.ph
+    ph.id_num = 7
+    ph.opaque_shading_factor = 0
+    copied = face.duplicate()
+    assert copied.properties.ph.host is copied
+    assert copied.properties.ph.id_num == 7
+    assert copied.properties.ph.opaque_shading_factor == 0.0
+    ph.opaque_shading_factor = None
+    assert copied.properties.ph.opaque_shading_factor == 0.0
+    assert ph.to_dict(abridged=True)["ph"] == {"type": "FacePhPropertiesAbridged", "id_num": 7}
+    assert ph.to_dict()["ph"] == {"type": "FacePhProperties", "id_num": 7}
+
+
+@pytest.mark.parametrize("legacy", [None, {"type": "FacePhPropertiesAbridged", "id_num": 9}])
+def test_legacy_face_properties_clear_opaque_shading(legacy):
+    model, room, _shade = _build_model()
+    data = model.to_dict()
+    if legacy is not None:
+        data["rooms"][0]["faces"][0]["properties"]["ph"] = legacy
+    ph = room.faces[0].properties.ph
+    ph.opaque_shading_factor = 0.4
+    model.properties.ph.apply_properties_from_dict(data)
+    assert ph.opaque_shading_factor is None
+    assert ph.id_num == (9 if legacy else 0)
+
+
+@pytest.mark.parametrize("value", [True, False, "0.4", float("nan"), float("inf"), -float("inf"), -0.01, 1.01, 10**400])
+def test_invalid_opaque_shading_is_rejected(value):
+    face = Room.from_box("Test").walls[0]
+    ph = face.properties.ph
+    ph.opaque_shading_factor = 0.4
+    with pytest.raises(ValueError, match="opaque_shading_factor"):
+        ph.opaque_shading_factor = value
+    assert ph.opaque_shading_factor == 0.4
+    with pytest.raises(ValueError, match="opaque_shading_factor"):
+        ph.from_dict({"type": "FacePhProperties", "opaque_shading_factor": value}, face)
+    with pytest.raises(ValueError, match="opaque_shading_factor"):
+        ph.apply_properties_from_dict({"type": "FacePhPropertiesAbridged", "opaque_shading_factor": value})
