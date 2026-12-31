@@ -4,7 +4,7 @@
 """HB-PH-HVAC Model Properties."""
 
 try:
-    from typing import Any, Callable, Dict, List, Optional
+    from typing import Any, Callable, Dict, List, Optional, Tuple
 except ImportError:
     pass  # Python 2.7
 
@@ -14,7 +14,7 @@ except ImportError:
     pass  # Python3
 
 try:
-    from honeybee import extensionutil, model
+    from honeybee import model
 except ImportError as e:
     raise ImportError("\nFailed to import honeybee:\n\t{}".format(e))
 
@@ -26,6 +26,11 @@ try:
         distinct_hot_water_systems,
         merge_v1_hot_water_copies,
     )
+    from honeybee_phhvac.properties.aperture import AperturePhHvacProperties
+    from honeybee_phhvac.properties.door import DoorPhHvacProperties
+    from honeybee_phhvac.properties.face import FacePhHvacProperties
+    from honeybee_phhvac.properties.room import RoomPhHvacProperties
+    from honeybee_phhvac.properties.shade import ShadePhHvacProperties
     from honeybee_phhvac.renewable_devices import (
         PhRenewableEnergyDevice,
         PhRenewableEnergyDeviceBuilder,
@@ -43,7 +48,11 @@ except ImportError as e:
     raise ImportError("\nFailed to import honeybee_phhvac:\n\t{}".format(e))
 
 try:
-    from honeybee_ph.properties.model import check_links_have_their_model_extension
+    from honeybee_ph.properties.model import (
+        _collect_aligned_extension_dicts,
+        _is_fresh_model_load,
+        check_links_have_their_model_extension,
+    )
 except ImportError as e:
     raise ImportError("\nFailed to import honeybee_ph:\n\t{}".format(e))
 
@@ -368,16 +377,23 @@ class ModelPhHvacProperties(object):
         """Apply the ".ph_hvac" properties of a dictionary to the host Model of this object.
 
         This method is called when the HB-Model is de-serialized from a dict back into
-        a Python object. In an 'Abridged' HBJSON file, all the property information
-        is stored at the model level, not at the sub-model object level. In that case,
-        this method is used to apply the right property data back onto all the sub-model
-        objects (faces, rooms, apertures, etc).
+        a Python object. It expects ``data`` to match the host Model's geometry hierarchy,
+        record types, object counts, and order across Rooms, Faces, Apertures, Doors,
+        and Shades. Direct in-place calls also require unique identifiers per host kind
+        across the Model; fresh ``Model.from_dict(data)`` loads continue to accept
+        legacy files whose geometry repeats an identifier.
+
+        All alignment checks and property validations run before any attribute on the
+        host Model is changed, so rejected input leaves the live Model unchanged. When
+        geometry, containment, duplicate identifiers, or object order in ``data`` differ
+        from the host Model, load a fresh Model with ``Model.from_dict(data)`` instead
+        of applying in place.
 
         Arguments:
         ----------
             * data (dict[str, Any]): A dictionary representation of an entire honeybee-core
                 Model. Note that this dictionary must have ModelPhHvacProperties
-                in order for this method to successfully apply the .ph properties.
+                in order for this method to successfully apply the .ph_hvac properties.
 
                 Note: data is an HB-Model dict and .keys() will include:
                 [
@@ -390,78 +406,122 @@ class ModelPhHvacProperties(object):
         --------
             * None
         """
+        if self.host is None:
+            raise ValueError("ModelPhHvacProperties has no host Model.")
+        if not isinstance(data, dict) or data.get("type") != "Model":
+            raise ValueError(
+                "Expected a Honeybee Model dictionary. Got: {!r}.".format(
+                    data.get("type") if isinstance(data, dict) else type(data).__name__
+                )
+            )
+        model_props = data.get("properties")
+        if (
+            not isinstance(model_props, dict)
+            or "ph_hvac" not in model_props
+            or not isinstance(model_props["ph_hvac"], dict)
+        ):
+            raise ValueError("Dictionary possesses no ModelPhHvacProperties.")
 
-        if not self.host:
-            return None
+        # -- 1) Verify geometry alignment and collect (host, ph_hvac_dict) pairs in one pass.
+        (
+            room_pairs,
+            face_pairs,
+            aperture_pairs,
+            door_pairs,
+            shade_pairs,
+        ) = _collect_aligned_extension_dicts(
+            self.host,
+            data,
+            "ph_hvac",
+            extension_label="PH-HVAC",
+            allow_duplicate_ids=_is_fresh_model_load(self.host, data),
+        )
 
-        assert "ph_hvac" in data["properties"], "Error: Dictionary possesses no ModelPhHvacProperties?"
         check_links_have_their_model_extension(
             data, "ph", ("ph_bldg_segment_id", "ph_foundation_ids", "thermal_bridge_collection_id")
         )
 
-        # -------------------------------------------------------------------------------
-        # -- 1) Re-build all of the 'ModelPhHvac' objects from the HB-Model dict as python objects
+        # -- 2) Preflight-load all model-level and room-shared HVAC objects off the live host.
         _ = self.load_properties_from_dict(data)
-
-        # -------------------------------------------------------------------------------
-        # -- 2) Collect lists of .ph_hvac property dictionaries at the sub-model level (room, face, etc)
-        (
-            room_ph_dicts,
-            face_ph_dicts,
-            shd_ph_dicts,
-            ap_ph_dicts,
-            dr_ph_dicts,
-        ) = extensionutil.model_extension_dicts(data, "ph_hvac", [], [], [], [], [])
-
-        # -------------------------------------------------------------------------------
-        # -- 3) Re-Build all of the mechanical HVAC objects from the HB-Model dict as python objects
-        hvac_dict = data["properties"]["ph_hvac"]
+        room_hvac_dicts = [room_dict for _, room_dict in room_pairs]
+        hvac_dict = model_props["ph_hvac"]
         rm_systems = {}  # type: Dict[str, List[Any]] # -- Per category, what serves each HB Room
         mechanical_systems = {}  # type: Dict[str, Dict[str, Any]] # -- Per category, by identifier
         for category in SHARED_SYSTEM_CATEGORIES:
             key = category.registry_key
-            rm_systems[key] = self.load_room_systems_from_dict(category, hvac_dict, room_ph_dicts)
+            rm_systems[key] = self.load_room_systems_from_dict(category, hvac_dict, room_hvac_dicts)
             if category.many:
                 mechanical_systems[key] = dict((s.identifier, s) for systems in rm_systems[key] for s in systems)
             else:
-                mechanical_systems[key] = _systems_by_room_key(category, room_ph_dicts, rm_systems[key])
+                mechanical_systems[key] = _systems_by_room_key(category, room_hvac_dicts, rm_systems[key])
 
-        # -------------------------------------------------------------------------------
-        # -- Pass the Mechanical Devices to the Rooms
-        for room, room_dict, vent_system, hw_system in zip(
-            self.host.rooms,
-            room_ph_dicts,
+        # -- 3) Preflight-validate all sub-model property dicts off the live host.
+        staged_rooms = []  # type: List[Optional[RoomPhHvacProperties]]
+        for (room, room_dict), vent_system, hw_system in zip(
+            room_pairs,
             rm_systems[VENTILATION_SYSTEMS.registry_key],
             rm_systems[HOT_WATER_SYSTEMS.registry_key],
         ):
-            if not room_dict:
+            if room_dict is None:
+                staged_rooms.append(None)
                 continue
-            ph_hvac = room.properties.ph_hvac
+            staged_room = RoomPhHvacProperties(room)
             # -- A v1 HB Room's own embedded copy may differ from the system it now shares, so
             # -- the shared systems are set after the per-HB Room lookup.
-            ph_hvac.apply_properties_from_dict(room_dict, mechanical_systems)
-            ph_hvac.set_ventilation_system(vent_system)  # -- Read-only, shared
-            ph_hvac.set_hot_water_system(hw_system)  # -- Read-only, shared
+            staged_room.apply_properties_from_dict(room_dict, mechanical_systems)
+            staged_room.set_ventilation_system(vent_system)  # -- Read-only, shared
+            staged_room.set_hot_water_system(hw_system)  # -- Read-only, shared
+            staged_rooms.append(staged_room)
 
-        # -- Pull out all the Apertures, Faces, Shades, and Doors from the HB-Model
-        apertures, faces, shades, doors = [], [], [], []
-        for hb_room in self.host.rooms:
-            for face in hb_room.faces:
-                faces.append(face)
-                for aperture in face.apertures:
-                    apertures.append(aperture)
+        staged_faces = []  # type: List[Tuple[Any, Dict[str, Any]]]
+        for face, face_dict in face_pairs:
+            if face_dict is None:
+                continue
+            FacePhHvacProperties(face).apply_properties_from_dict(face_dict)
+            staged_faces.append((face, face_dict))
 
-        for face, face_dict in zip(faces, face_ph_dicts):
+        staged_apertures = []  # type: List[Tuple[Any, Dict[str, Any]]]
+        for aperture, ap_dict in aperture_pairs:
+            if ap_dict is None:
+                continue
+            AperturePhHvacProperties(aperture).apply_properties_from_dict(ap_dict)
+            staged_apertures.append((aperture, ap_dict))
+
+        staged_doors = []  # type: List[Tuple[Any, Dict[str, Any]]]
+        for door, dr_dict in door_pairs:
+            if dr_dict is None:
+                continue
+            DoorPhHvacProperties(door).apply_properties_from_dict(dr_dict)
+            staged_doors.append((door, dr_dict))
+
+        staged_shades = []  # type: List[Tuple[Any, Dict[str, Any]]]
+        for shade, shd_dict in shade_pairs:
+            if shd_dict is None:
+                continue
+            ShadePhHvacProperties(shade).apply_properties_from_dict(shd_dict)
+            staged_shades.append((shade, shd_dict))
+
+        # -- 4) Commit all validated updates in place (cannot fail from invalid input).
+        for (room, _), staged_room in zip(room_pairs, staged_rooms):
+            if staged_room is None:
+                existing_room_hvac = getattr(room.properties, "_ph_hvac", None)
+                if existing_room_hvac is not None:
+                    existing_room_hvac.clear_systems()
+                    existing_room_hvac.id_num = 0
+            else:
+                room.properties.ph_hvac._copy_applied_properties_from(staged_room)
+
+        for face, face_dict in staged_faces:
             face.properties.ph_hvac.apply_properties_from_dict(face_dict)
 
-        for aperture, ap_dict in zip(apertures, ap_ph_dicts):
+        for aperture, ap_dict in staged_apertures:
             aperture.properties.ph_hvac.apply_properties_from_dict(ap_dict)
 
-        for shade, ap_dict in zip(shades, shd_ph_dicts):
-            shade.properties.ph_hvac.apply_properties_from_dict(ap_dict)
+        for door, dr_dict in staged_doors:
+            door.properties.ph_hvac.apply_properties_from_dict(dr_dict)
 
-        for door, ap_dict in zip(doors, dr_ph_dicts):
-            door.properties.ph_hvac.apply_properties_from_dict(ap_dict)
+        for shade, shd_dict in staged_shades:
+            shade.properties.ph_hvac.apply_properties_from_dict(shd_dict)
 
 
 def _systems_by_room_key(category, room_hvac_dicts, rm_systems):

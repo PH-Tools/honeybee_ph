@@ -47,7 +47,8 @@ message. Save an HB Model to share work between versions.
 To load an edited, reordered, or duplicate-identifier HBJSON dictionary, construct a fresh
 Model with `Model.from_dict(data)` and keep the original Model until loading succeeds.
 
-Direct calls to `model.properties.ph.apply_properties_from_dict(data)` are supported only
+Direct calls to `model.properties.ph.apply_properties_from_dict(data)` and
+`model.properties.ph_hvac.apply_properties_from_dict(data)` are supported only
 when `data` matches the host Model's geometry hierarchy, record types, counts, order, and
 Model-wide unique identifiers per host kind across Rooms, Faces, Apertures, Doors, and
 Shades. Mismatched geometry order, missing or duplicate identifiers, wrong record types, or
