@@ -50,6 +50,11 @@ try:
 except ImportError as e:
     raise ImportError("Failed to import PhEquipment types: {}".format(e))
 
+try:
+    _TEXT = basestring  # type: ignore
+except NameError:
+    _TEXT = str
+
 
 # -----------------------------------------------------------------------------
 # - Appliance Base
@@ -233,7 +238,7 @@ class PhEquipment(_base._Base):
 
         return self
 
-    def _appliance_count(self):
+    def _quantity_as_int(self):
         # type: () -> int
         """Read legacy Grasshopper text counts without changing the stored quantity."""
         if self.quantity is None or str(self.quantity).strip().lower() in ("", "none"):
@@ -246,8 +251,18 @@ class PhEquipment(_base._Base):
             raise ValueError(
                 "{} quantity must be a non-negative integer. Got {!r}.".format(self.equipment_type, self.quantity)
             )
+        return int(count)
+
+    def _appliance_count(self):
+        # type: () -> int
         # Older files used zero as the default for an installed appliance.
-        return int(count) or 1
+        return self._quantity_as_int() or 1
+
+    def _custom_annual_kWh(self):
+        # type: () -> float
+        # Custom loads keep numeric multipliers as entered, including zero and fractions.
+        quantity = self._quantity_as_int() if isinstance(self.quantity, _TEXT) else self.quantity
+        return self.energy_demand * quantity
 
     def annual_energy_kWh(self, *args, **kwargs):
         # type: (*Any, *Any) -> float
@@ -868,7 +883,7 @@ class PhCustomAnnualElectric(PhEquipment):
     def annual_energy_kWh(self, *args, **kwargs):
         # type: (*Any, **Any) -> float
         """Multiply the annual kWh per electric load by quantity, including zero."""
-        return self.energy_demand * self.quantity
+        return self._custom_annual_kWh()
 
 
 class PhCustomAnnualLighting(PhEquipment):
@@ -899,7 +914,7 @@ class PhCustomAnnualLighting(PhEquipment):
     def annual_energy_kWh(self, *args, **kwargs):
         # type: (*Any, **Any) -> float
         """Multiply the annual kWh per lighting load by quantity, including zero."""
-        return self.energy_demand * self.quantity
+        return self._custom_annual_kWh()
 
 
 class PhCustomAnnualMEL(PhEquipment):
@@ -930,7 +945,7 @@ class PhCustomAnnualMEL(PhEquipment):
     def annual_energy_kWh(self, *args, **kwargs):
         # type: (*Any, **Any) -> float
         """Multiply the annual kWh per MEL by quantity, including zero."""
-        return self.energy_demand * self.quantity
+        return self._custom_annual_kWh()
 
 
 # -- Elevator classes

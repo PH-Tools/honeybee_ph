@@ -712,6 +712,18 @@ def test_custom_annual_loads_count_quantity_once(cls, quantity):
     _assert_energy_and_scheduled_watts(equipment, 100 * quantity)
 
 
+@mark.parametrize(
+    "cls", [ph_equipment.PhCustomAnnualElectric, ph_equipment.PhCustomAnnualLighting, ph_equipment.PhCustomAnnualMEL]
+)
+@mark.parametrize("quantity, annual_kwh", [("2", 200), ("2.0", 200), ("0", 0), (0.5, 50)])
+def test_custom_annual_loads_preserve_stored_quantity(cls, quantity, annual_kwh):
+    data = cls().to_dict()
+    data.update(energy_demand=100.0, quantity=quantity)
+    equipment = ph_equipment.PhEquipmentBuilder.from_dict(data)
+    _assert_energy_and_scheduled_watts(equipment, annual_kwh)
+    assert equipment.to_dict() == data
+
+
 def test_custom_annual_energy_is_per_unit_times_quantity():
     """'energy_demand' is per unit: 400 kWh/a at quantity 2 is 800 kWh/a."""
     for cls in (
