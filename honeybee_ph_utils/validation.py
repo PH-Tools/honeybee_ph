@@ -20,7 +20,13 @@ except NameError:
 def is_finite_real(value):
     # type: (Any) -> bool
     """Return True for finite real numbers, excluding booleans."""
-    return not isinstance(value, bool) and isinstance(value, Real) and not math.isnan(value) and not math.isinf(value)
+    if isinstance(value, bool) or not isinstance(value, Real):
+        return False
+    try:
+        float_val = float(value)
+    except OverflowError:
+        return False
+    return not math.isnan(float_val) and not math.isinf(float_val)
 
 
 def is_int(value):

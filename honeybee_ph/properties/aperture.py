@@ -74,7 +74,8 @@ class AperturePsiInstalls(object):
             install_type_dict = _input_dict.get(side, None)
             if install_type_dict is not None:
                 require_dict(install_type_dict, "install_types.{}".format(side))
-                setattr(new_obj, side, PhApertureInstallType.from_dict(install_type_dict))
+                if install_type_dict:
+                    setattr(new_obj, side, PhApertureInstallType.from_dict(install_type_dict))
         return new_obj
 
     def duplicate(self):
@@ -230,10 +231,6 @@ class AperturePhProperties(object):
         obj_type = _input_dict.get("type")
         if obj_type != "AperturePhProperties":
             raise ValueError("Expected AperturePhProperties. Got {!r}.".format(obj_type))
-
-        for required_key in ("id_num", "winter_shading_factor", "summer_shading_factor", "variant_type"):
-            if required_key not in _input_dict:
-                raise KeyError(required_key)
 
         new_prop = cls(host)
         new_prop.apply_properties_from_dict(_input_dict)

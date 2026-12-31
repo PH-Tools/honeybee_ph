@@ -22,7 +22,9 @@ def test_is_finite_real_accepts_finite_numbers(value):
     assert is_finite_real(value) is True
 
 
-@pytest.mark.parametrize("value", [True, False, None, "1.0", [1.0], {}, float("nan"), float("inf"), float("-inf")])
+@pytest.mark.parametrize(
+    "value", [True, False, None, "1.0", [1.0], {}, float("nan"), float("inf"), float("-inf"), 10**400, -(10**400)]
+)
 def test_is_finite_real_rejects_invalid_values(value):
     assert is_finite_real(value) is False
 

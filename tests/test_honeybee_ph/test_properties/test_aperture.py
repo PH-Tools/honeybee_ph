@@ -469,3 +469,56 @@ def test_install_type_from_dict_rejects_malformed_fields(field, bad_val):
     d[field] = bad_val
     with pytest.raises(ValueError, match=field):
         PhApertureInstallType.from_dict(d)
+
+
+def test_empty_install_type_edge_dict_preserves_frame_inheritance():
+    from honeybee_energy.construction.window import WindowConstruction
+    from honeybee_energy.material.glazing import EnergyWindowMaterialSimpleGlazSys
+
+    from honeybee_energy_ph.construction.window import PhWindowFrame, PhWindowFrameElement
+    from honeybee_ph_utils.aperture_psi_install import resolve_psi_install_values
+
+    frame = PhWindowFrame("TestFrame")
+    frame.top = PhWindowFrameElement("Top")
+    frame.top.psi_install = 0.075
+    wc = WindowConstruction("WinConst", [EnergyWindowMaterialSimpleGlazSys("Glaz", 0.8, 0.5)])
+    wc.properties.ph.ph_frame = frame
+
+    hb_ap = Aperture(
+        "TestAp",
+        Face3D([Point3D(0, 0, 0), Point3D(1, 0, 0), Point3D(1, 0, 1), Point3D(0, 0, 1)]),
+    )
+    hb_ap.properties.energy.construction = wc
+    ap_dict = hb_ap.to_dict()
+    ap_dict["properties"]["ph"]["install_types"] = {"top": {}}
+
+    restored = Aperture.from_dict(ap_dict)
+    assert restored.properties.ph.install_types.top is None
+    assert resolve_psi_install_values(restored)["top"] == pytest.approx(0.075)
+
+
+def test_standalone_aperture_from_dict_without_variant_type_preserves_shading_factors():
+    hb_ap = Aperture(
+        "LegacyAp",
+        Face3D([Point3D(0, 0, 0), Point3D(1, 0, 0), Point3D(1, 0, 1), Point3D(0, 0, 1)]),
+    )
+    hb_ap.properties.ph.winter_shading_factor = 0.42
+    hb_ap.properties.ph.summer_shading_factor = 0.35
+    ap_dict = hb_ap.to_dict()
+    del ap_dict["properties"]["ph"]["variant_type"]
+
+    restored = Aperture.from_dict(ap_dict)
+    assert restored.properties.ph.winter_shading_factor == pytest.approx(0.42)
+    assert restored.properties.ph.summer_shading_factor == pytest.approx(0.35)
+    assert restored.properties.ph.variant_type == "_unnamed_type_"
+
+
+def test_install_type_from_dict_keeps_raw_identifier_as_display_name_and_handles_null_user_data():
+    parsed = PhApertureInstallType.from_dict({"identifier": "Mid;Wall", "user_data": None})
+    assert parsed.identifier == "MidWall"
+    assert parsed.display_name == "Mid;Wall"
+    assert parsed.user_data == {}
+
+    dup = parsed.duplicate()
+    assert dup.display_name == "Mid;Wall"
+    assert dup.user_data == {}

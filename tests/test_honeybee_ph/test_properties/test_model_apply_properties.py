@@ -867,6 +867,7 @@ def test_preflight_rejects_malformed_door_without_mutating_live_model(patch, mat
         ({"winter_shading_factor": [0.5]}, "winter_shading_factor"),
         ({"summer_shading_factor": "0.5"}, "summer_shading_factor"),
         ({"install_depth": [0.1]}, "install_depth"),
+        ({"install_depth": 10**400}, "install_depth"),
         ({"default_monthly_shading_correction_factor": True}, "default_monthly_shading_correction_factor"),
         ({"variant_type": 42}, "variant_type"),
         ({"shading_dims": []}, "shading_dims"),
@@ -945,3 +946,14 @@ def test_model_from_dict_preserves_none_seasonal_shading_factors():
     assert loaded_ap.properties.ph.winter_shading_factor is None
     assert loaded_ap.properties.ph.summer_shading_factor is None
     assert loaded_ap.properties.ph.shading_dimensions.d_over == 0.6
+
+
+def test_model_ph_properties_from_dict_handles_null_and_rejects_malformed_team():
+    from honeybee_ph.properties.model import ModelPhProperties
+
+    restored = ModelPhProperties.from_dict({"type": "ModelPhProperties", "team": None}, None)
+    assert restored.team is not None
+    assert restored.team.identifier
+
+    with pytest.raises(ValueError, match="ProjectTeam"):
+        ModelPhProperties.from_dict({"type": "ModelPhProperties", "team": "not-a-dict"}, None)

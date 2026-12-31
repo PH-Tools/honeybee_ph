@@ -273,9 +273,8 @@ class PhApertureInstallType(_base._Base):
             if "display_name" in _input_dict
             else None
         )
-        if "user_data" in _input_dict:
-            raw_user_data = _input_dict["user_data"]
-            user_data = None if raw_user_data is None else dict(require_dict(raw_user_data, "user_data"))
+        if "user_data" in _input_dict and _input_dict["user_data"] is not None:
+            user_data = dict(require_dict(_input_dict["user_data"], "user_data"))
         else:
             user_data = {}
         psi_install = (
@@ -286,8 +285,7 @@ class PhApertureInstallType(_base._Base):
         new_obj = cls(identifier)
         new_obj.id_num = id_num
         new_obj.identifier = identifier
-        if display_name is not None:
-            new_obj.display_name = display_name
+        new_obj.display_name = identifier if display_name is None else display_name
         new_obj.user_data = user_data
         new_obj.psi_install = psi_install
         new_obj.source = source
