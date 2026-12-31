@@ -178,6 +178,9 @@ SHARED_SYSTEM_CATEGORIES = (
 )
 
 
+_VALID_MODEL_HVAC_PROP_TYPES = ("ModelPhHvacProperties", "ModelPhHvacPropertiesAbridged")
+
+
 class ModelPhHvacProperties(object):
     def __init__(self, _host):
         # type: (Optional[model.Model]) -> None
@@ -298,7 +301,7 @@ class ModelPhHvacProperties(object):
     @classmethod
     def from_dict(cls, _dict, host):
         # type: (dict[str, Any], Any) -> ModelPhHvacProperties
-        if _dict["type"] not in ("ModelPhHvacProperties", "ModelPhHvacPropertiesAbridged"):
+        if _dict["type"] not in _VALID_MODEL_HVAC_PROP_TYPES:
             raise ValueError(
                 "Expected ModelPhHvacProperties or ModelPhHvacPropertiesAbridged. Got {}.".format(_dict["type"])
             )
@@ -421,6 +424,9 @@ class ModelPhHvacProperties(object):
             or not isinstance(model_props["ph_hvac"], dict)
         ):
             raise ValueError("Dictionary possesses no ModelPhHvacProperties.")
+        hvac_dict = model_props["ph_hvac"]
+        if "type" in hvac_dict and hvac_dict["type"] not in _VALID_MODEL_HVAC_PROP_TYPES:
+            raise ValueError("Expected one of {}. Got {!r}.".format(_VALID_MODEL_HVAC_PROP_TYPES, hvac_dict["type"]))
 
         # -- 1) Verify geometry alignment and collect (host, ph_hvac_dict) pairs in one pass.
         (

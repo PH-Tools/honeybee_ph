@@ -394,7 +394,7 @@ class RoomPhHvacProperties(object):
             raise RoomPhHvacProperties_FromDictError(valid_types, _input_dict["type"])
 
         new_prop = cls(host)
-        new_prop.id_num = _input_dict.get("id_num", 0)
+        new_prop.id_num = require_int(_input_dict["id_num"], "id_num") if "id_num" in _input_dict else 0
 
         for link, kind in (
             ("ventilation_system_id", "Ventilation System"),

@@ -348,6 +348,24 @@ def test_missing_or_non_text_identifier_rejected_before_mutation(target, bad_id)
 
     assert room.properties.ph_hvac.id_num == 42
 
+    # -- Fresh Model.from_dict on a ph_hvac-only payload also rejects missing/invalid identifiers
+    hvac_only = model.to_dict(included_prop=["ph_hvac"])
+    face_hvac = hvac_only["rooms"][0]["faces"][1]
+    fresh_record_map = {
+        "room": hvac_only["rooms"][0],
+        "face": face_hvac,
+        "aperture": face_hvac["apertures"][0],
+        "door": face_hvac["doors"][0],
+        "shade": face_hvac["outdoor_shades"][0],
+    }
+    fresh_rec = fresh_record_map[target]
+    if bad_id == "<DELETE>":
+        del fresh_rec["identifier"]
+    else:
+        fresh_rec["identifier"] = bad_id
+    with pytest.raises((KeyError, TypeError, ValueError)):
+        Model.from_dict(hvac_only)
+
 
 def test_duplicate_room_identifiers_load_fresh_but_rejected_in_place():
     """Fresh Model.from_dict preserves legacy duplicate-ID files; direct in-place apply rejects them."""
@@ -474,6 +492,14 @@ def test_invalid_top_level_and_container_inputs_raise_value_error():
     with pytest.raises(ValueError, match="ModelPhHvacProperties"):
         model.properties.ph_hvac.apply_properties_from_dict(no_hvac)
 
+    # -- Explicit wrong Model ph_hvac type tag rejected before mutating live Rooms
+    bad_model_type = model.to_dict()
+    bad_model_type["properties"]["ph_hvac"]["type"] = "RoomPhHvacProperties"
+    bad_model_type["rooms"][0]["properties"]["ph_hvac"]["id_num"] = 99
+    with pytest.raises(ValueError, match="RoomPhHvacProperties"):
+        model.properties.ph_hvac.apply_properties_from_dict(bad_model_type)
+    assert model.rooms[0].properties.ph_hvac.id_num == 0
+
     # -- ph_hvac-only dict with rooms=None loads cleanly
     empty_model = Model("Empty_Model")
     empty_data = empty_model.to_dict(included_prop=["ph_hvac"])
@@ -531,6 +557,11 @@ def test_direct_room_apply_properties_from_dict_is_atomic():
     assert hvac.ventilation_system is orig_vent
     assert hvac.hot_water_system is orig_hw
     assert [d.identifier for d in hvac.renewable_devices] == [orig_pv.identifier]
+
+    # -- Standalone RoomPhHvacProperties.from_dict applies the same integer id_num contract
+    for bad_id in ("bad", True, 7.0, None):
+        with pytest.raises(ValueError, match="id_num"):
+            RoomPhHvacProperties.from_dict({"type": "RoomPhHvacProperties", "id_num": bad_id}, None)
 
     # -- Bad id_num, bad type, conflicting link+inline, non-text/unhashable IDs rejected without mutation
     for bad_payload in (
