@@ -104,3 +104,9 @@ class FacePhProperties(object):
         self.opaque_shading_factor = data.get("opaque_shading_factor")
         self.id_num = data.get("id_num", 0)
         return None
+
+    def _copy_applied_properties_from(self, other):
+        # type: (FacePhProperties) -> None
+        """Copy preflight-validated Face properties from a staged FacePhProperties instance."""
+        self._opaque_shading_factor = other._opaque_shading_factor
+        self.id_num = other.id_num

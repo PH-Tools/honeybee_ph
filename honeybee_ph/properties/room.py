@@ -290,29 +290,48 @@ class RoomPhProperties(object):
         --------
             * None
         """
+        resolved_segment = None
         seg_id = room_prop_dict.get("ph_bldg_segment_id")
         if bldg_segments is not None and seg_id:
             if seg_id not in bldg_segments:
                 raise ValueError("An HB Room links to Building Segment {!r}, which is not given.".format(seg_id))
-            self.ph_bldg_segment = bldg_segments[seg_id]
+            resolved_segment = bldg_segments[seg_id]
 
-        self.specific_heat_capacity = PhSpecificHeatCapacity(
+        specific_heat_capacity = PhSpecificHeatCapacity(
             room_prop_dict.get("specific_heat_capacity", self.specific_heat_capacity.value)
         )
-        self.specific_heat_capacity_wh_m2k = room_prop_dict.get("specific_heat_capacity_wh_m2k", None)
+        specific_heat_capacity_wh_m2k = room_prop_dict.get("specific_heat_capacity_wh_m2k", None)
 
         # -- Rebuild the Spaces hosted on the room
         space_dicts = room_prop_dict.get("spaces", [])
-
-        for space_dict in space_dicts:
-            self.add_new_space(space.Space.from_dict(space_dict, self.host))
+        spaces = [space.Space.from_dict(space_dict, self.host) for space_dict in space_dicts]
 
         # -- A v1 abridged dict embeds its Foundations. The HB Model loader then replaces
         # -- them with the shared ones; this keeps them for older direct callers.
-        for f_dict in room_prop_dict.get("ph_foundations") or []:
-            self.add_foundation(PhFoundationFactory.from_dict(f_dict))
+        foundations_to_add = [
+            PhFoundationFactory.from_dict(f_dict) for f_dict in (room_prop_dict.get("ph_foundations") or [])
+        ]
+        new_foundations = None
+        if foundations_to_add:
+            combined = distinct_foundations([(self._host_label(), list(self._held_foundations()) + foundations_to_add)])
+            new_foundations = tuple(f.as_read_only() for f in combined)
+
+        if resolved_segment is not None:
+            self.ph_bldg_segment = resolved_segment
+        self.specific_heat_capacity = specific_heat_capacity
+        self.specific_heat_capacity_wh_m2k = specific_heat_capacity_wh_m2k
+        self._spaces = spaces
+        if new_foundations is not None:
+            self._ph_foundations = new_foundations
 
         return None
+
+    def _copy_applied_properties_from(self, other):
+        # type: (RoomPhProperties) -> None
+        """Copy preflight-validated Room properties from a staged RoomPhProperties instance."""
+        self.specific_heat_capacity = other.specific_heat_capacity
+        self.specific_heat_capacity_wh_m2k = other.specific_heat_capacity_wh_m2k
+        self._spaces = other._spaces
 
     def add_new_space(self, _new_space):
         # type: (space.Space) -> None

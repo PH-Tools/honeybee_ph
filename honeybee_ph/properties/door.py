@@ -91,3 +91,9 @@ class DoorPhProperties(object):
         self.is_exterior_door = _door_prop_dict.get("is_exterior_door", True)
 
         return None
+
+    def _copy_applied_properties_from(self, other):
+        # type: (DoorPhProperties) -> None
+        """Copy preflight-validated Door properties from a staged DoorPhProperties instance."""
+        self.id_num = other.id_num
+        self.is_exterior_door = other.is_exterior_door
