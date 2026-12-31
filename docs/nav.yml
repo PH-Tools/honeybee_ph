@@ -26,6 +26,7 @@ nav:
     - team: api/team.md
     - phi: api/phi.md
     - phius: api/phius.md
+    - PH Equipment: api/energy_ph/load/ph_equipment.md
     - HVAC:
       - _base: api/hvac/_base.md
       - ventilation: api/hvac/ventilation.md
