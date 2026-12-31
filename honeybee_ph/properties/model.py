@@ -3,6 +3,8 @@
 
 """HB-PH Model Properties."""
 
+import threading
+
 try:
     from typing import Any, Dict, List, Optional, Set, Tuple
 except ImportError:
@@ -329,13 +331,16 @@ class ModelPhProperties(object):
 
         This method is called when the HB-Model is de-serialized from a dict back into
         a Python object. It expects ``data`` to match the host Model's geometry hierarchy,
-        object counts, order, and per-container unique identifiers across Rooms, Faces,
-        Apertures, Doors, and Shades.
+        record types, object counts, and order across Rooms, Faces, Apertures, Doors,
+        and Shades. Direct in-place calls also require unique identifiers per host kind
+        across the Model; fresh ``Model.from_dict(data)`` loads continue to accept
+        legacy files whose geometry repeats an identifier.
 
         All alignment checks and property validations run before any attribute on the
         host Model is changed, so rejected input leaves the live Model unchanged. When
-        geometry, containment, or object order in ``data`` differs from the host Model,
-        load a fresh Model with ``Model.from_dict(data)`` instead of applying in place.
+        geometry, containment, duplicate identifiers, or object order in ``data`` differ
+        from the host Model, load a fresh Model with ``Model.from_dict(data)`` instead
+        of applying in place.
 
         Arguments:
         ----------
@@ -366,6 +371,15 @@ class ModelPhProperties(object):
         if not isinstance(model_props, dict) or "ph" not in model_props or not isinstance(model_props["ph"], dict):
             raise ValueError("Dictionary possesses no ModelPhProperties.")
 
+        # -- 1) Verify geometry alignment and collect (host, ph_dict) pairs in one pass.
+        (
+            room_pairs,
+            face_pairs,
+            aperture_pairs,
+            door_pairs,
+            shade_pairs,
+        ) = _collect_aligned_ph_dicts(self.host, data, allow_duplicate_ids=_is_fresh_model_load(data))
+
         check_links_have_their_model_extension(
             data,
             "ph_hvac",
@@ -379,15 +393,6 @@ class ModelPhProperties(object):
                 "heat_pump_system_ids",
             ),
         )
-
-        # -- 1) Verify geometry alignment and collect (host, ph_dict) pairs in one pass.
-        (
-            room_pairs,
-            face_pairs,
-            aperture_pairs,
-            door_pairs,
-            shade_pairs,
-        ) = _collect_aligned_ph_dicts(self.host, data)
 
         # -- 2) Preflight-load all model-level and room-shared objects off the live host.
         room_ph_dicts = [room_dict for _, room_dict in room_pairs]
@@ -404,7 +409,12 @@ class ModelPhProperties(object):
                 staged_rooms.append(None)
                 continue
             staged_room = RoomPhProperties(room)
-            staged_room.specific_heat_capacity = PhSpecificHeatCapacity(room.properties.ph.specific_heat_capacity.value)
+            # -- Read _ph directly so a rejected preflight does not lazily initialize room.properties.ph.
+            existing_room_ph = getattr(room.properties, "_ph", None)
+            if existing_room_ph is not None:
+                staged_room.specific_heat_capacity = PhSpecificHeatCapacity(
+                    existing_room_ph.specific_heat_capacity.value
+                )
             staged_room.apply_properties_from_dict(room_dict)
             staged_rooms.append(staged_room)
 
@@ -483,10 +493,18 @@ def check_links_have_their_model_extension(data, extension, link_keys):
     Honeybee applies only the extensions a Model dict carries, so links whose Model
     extension is missing would otherwise load as no assignment at all.
     """
-    if data.get("properties", {}).get(extension) is not None:
+    if (data.get("properties") or {}).get(extension) is not None:
         return
-    for rm in data.get("rooms", []):
-        rm_ext = (rm.get("properties") or {}).get(extension) or {}
+    rooms = data.get("rooms") or []
+    if not isinstance(rooms, list):
+        return
+    for rm in rooms:
+        if not isinstance(rm, dict):
+            continue
+        rm_props = rm.get("properties")
+        if not isinstance(rm_props, dict):
+            continue
+        rm_ext = rm_props.get(extension) or {}
         found = [k for k in link_keys if isinstance(rm_ext, dict) and k in rm_ext]
         if found:
             raise ValueError(
@@ -767,82 +785,136 @@ def _extract_extension_dict(rec_dict, extension_key, kind, host_id):
     return ext
 
 
-def _align_sequence(hosts, dicts, kind, container_label):
-    # type: (Any, Any, str, str) -> List[Tuple[Any, Dict[str, Any]]]
-    """Validate that a host sequence and dict list align in order, count, and unique identifiers within their container."""
+_FRESH_MODEL_LOAD = threading.local()
+_ALIGNMENT_RECOVERY = (
+    "Use Model.from_dict(data) when geometry, containment, duplicate identifiers, or object order differ."
+)
+
+
+def _fresh_load_stack():
+    # type: () -> List[int]
+    stack = getattr(_FRESH_MODEL_LOAD, "data_ids", None)
+    if stack is None:
+        stack = []
+        _FRESH_MODEL_LOAD.data_ids = stack
+    return stack
+
+
+def _begin_fresh_model_load(data):
+    # type: (Any) -> int
+    """Record that Model.from_dict(data) is actively building a fresh Model on this thread."""
+    token = id(data)
+    _fresh_load_stack().append(token)
+    return token
+
+
+def _end_fresh_model_load(token):
+    # type: (int) -> None
+    """Clear the active Model.from_dict(data) marker for this thread."""
+    stack = _fresh_load_stack()
+    if stack and stack[-1] == token:
+        stack.pop()
+
+
+def _is_fresh_model_load(data):
+    # type: (Any) -> bool
+    """True only when ModelPhProperties.apply_properties_from_dict is called inside Model.from_dict(data)."""
+    stack = _fresh_load_stack()
+    return bool(stack) and stack[-1] == id(data)
+
+
+def _alignment_error(container_label, detail):
+    # type: (str, str) -> ValueError
+    """Build a ValueError with consistent container context and recovery guidance."""
+    return ValueError("Cannot apply PH properties to {}: {}. {}".format(container_label, detail, _ALIGNMENT_RECOVERY))
+
+
+def _align_sequence(hosts, dicts, kind, container_label, seen_ids=None):
+    # type: (Any, Any, str, str, Optional[Set[str]]) -> List[Tuple[Any, Dict[str, Any]]]
+    """Validate that a host sequence and dict list align in order, count, type, and identifiers."""
     if dicts is None:
         rec_list = []  # type: List[Any]
     elif isinstance(dicts, list):
         rec_list = dicts
     else:
-        raise ValueError(
-            "Cannot apply PH properties to {}: expected a list of {} dictionaries, got {!r}.".format(
-                container_label, kind, type(dicts).__name__
-            )
+        raise _alignment_error(
+            container_label,
+            "expected a list of {} dictionaries, got {!r}".format(kind, type(dicts).__name__),
         )
 
-    seen_ids = set()  # type: Set[str]
     pairs = []  # type: List[Tuple[Any, Dict[str, Any]]]
     for idx, (host_obj, rec_dict) in enumerate(zip(hosts, rec_list)):
         host_id = host_obj.identifier
         if not isinstance(rec_dict, dict):
-            raise ValueError(
-                "Cannot apply PH properties to {}: expected a {} dictionary for host {!r} at index {}, got {!r}.".format(
-                    container_label, kind, host_id, idx, type(rec_dict).__name__
-                )
+            raise _alignment_error(
+                container_label,
+                "expected a {} dictionary for host {!r} at index {}, got {!r}".format(
+                    kind, host_id, idx, type(rec_dict).__name__
+                ),
+            )
+        rec_type = rec_dict.get("type")
+        if rec_type != kind:
+            raise _alignment_error(
+                container_label,
+                "expected a {} dictionary ('type': {!r}) for host {!r} at index {}, got {!r}".format(
+                    kind, kind, host_id, idx, rec_type
+                ),
             )
         rec_id = rec_dict.get("identifier")
         if not _is_nonempty_text(rec_id):
-            raise ValueError(
-                "Cannot apply PH properties to {}: {} dictionary at index {} (host {!r}) is missing a non-empty text "
-                "'identifier' (got {!r}). Use Model.from_dict(data) to load a different or edited dictionary.".format(
-                    container_label, kind, idx, host_id, rec_id
+            raise _alignment_error(
+                container_label,
+                "{} dictionary at index {} (host {!r}) is missing a non-empty text 'identifier' (got {!r})".format(
+                    kind, idx, host_id, rec_id
+                ),
+            )
+        if seen_ids is not None:
+            if host_id in seen_ids:
+                raise _alignment_error(
+                    container_label,
+                    "duplicate {} identifier {!r} on the host Model at index {}".format(kind, host_id, idx),
                 )
-            )
-        if host_id in seen_ids:
-            raise ValueError(
-                "Cannot apply PH properties to {}: duplicate {} identifier {!r} on the host Model at index {}.".format(
-                    container_label, kind, host_id, idx
+            if rec_id in seen_ids:
+                raise _alignment_error(
+                    container_label,
+                    "duplicate {} identifier {!r} in the dictionary at index {} (host {!r})".format(
+                        kind, rec_id, idx, host_id
+                    ),
                 )
-            )
-        if rec_id in seen_ids:
-            raise ValueError(
-                "Cannot apply PH properties to {}: duplicate {} identifier {!r} in the dictionary at index {} "
-                "(host {!r}).".format(container_label, kind, rec_id, idx, host_id)
-            )
         if rec_id != host_id:
-            raise ValueError(
-                "Cannot apply PH properties to {}: {} at index {} is {!r} on the host Model, "
-                "but {!r} in the dictionary. Use Model.from_dict(data) when geometry or object order differs.".format(
-                    container_label, kind, idx, host_id, rec_id
-                )
+            raise _alignment_error(
+                container_label,
+                "{} at index {} is {!r} on the host Model, but {!r} in the dictionary".format(
+                    kind, idx, host_id, rec_id
+                ),
             )
-        seen_ids.add(host_id)
+        if seen_ids is not None:
+            seen_ids.add(host_id)
         pairs.append((host_obj, rec_dict))
 
     if len(hosts) > len(rec_list):
         missing_id = hosts[len(rec_list)].identifier
-        raise ValueError(
-            "Cannot apply PH properties to {}: host Model has {} {}(s) (missing {!r} in dictionary), "
-            "but the dictionary has {}. Use Model.from_dict(data) when geometry differs.".format(
-                container_label, len(hosts), kind, missing_id, len(rec_list)
-            )
+        raise _alignment_error(
+            container_label,
+            "host Model has {} {}(s) (missing {!r} in dictionary), but the dictionary has {}".format(
+                len(hosts), kind, missing_id, len(rec_list)
+            ),
         )
     if len(rec_list) > len(hosts):
         extra = rec_list[len(hosts)]
         extra_id = extra.get("identifier") if isinstance(extra, dict) else None
-        raise ValueError(
-            "Cannot apply PH properties to {}: dictionary has {} {}(s) (extra {!r}), "
-            "but the host Model has {}. Use Model.from_dict(data) when geometry differs.".format(
-                container_label, len(rec_list), kind, extra_id, len(hosts)
-            )
+        raise _alignment_error(
+            container_label,
+            "dictionary has {} {}(s) (extra {!r}), but the host Model has {}".format(
+                len(rec_list), kind, extra_id, len(hosts)
+            ),
         )
 
     return pairs
 
 
-def _collect_aligned_ph_dicts(host_model, data):
-    # type: (Any, Dict[str, Any]) -> Tuple[List[Tuple[Any, Optional[Dict[str, Any]]]], List[Tuple[Any, Optional[Dict[str, Any]]]], List[Tuple[Any, Optional[Dict[str, Any]]]], List[Tuple[Any, Optional[Dict[str, Any]]]], List[Tuple[Any, Optional[Dict[str, Any]]]]]
+def _collect_aligned_ph_dicts(host_model, data, allow_duplicate_ids=False):
+    # type: (Any, Dict[str, Any], bool) -> Tuple[List[Tuple[Any, Optional[Dict[str, Any]]]], List[Tuple[Any, Optional[Dict[str, Any]]]], List[Tuple[Any, Optional[Dict[str, Any]]]], List[Tuple[Any, Optional[Dict[str, Any]]]], List[Tuple[Any, Optional[Dict[str, Any]]]]]
     """Walk host_model and data in lockstep, validating alignment and collecting (host, ph_dict) pairs."""
     room_pairs = []  # type: List[Tuple[Any, Optional[Dict[str, Any]]]]
     face_pairs = []  # type: List[Tuple[Any, Optional[Dict[str, Any]]]]
@@ -850,16 +922,22 @@ def _collect_aligned_ph_dicts(host_model, data):
     door_pairs = []  # type: List[Tuple[Any, Optional[Dict[str, Any]]]]
     shade_pairs = []  # type: List[Tuple[Any, Optional[Dict[str, Any]]]]
 
+    seen_rooms = None if allow_duplicate_ids else set()  # type: Optional[Set[str]]
+    seen_faces = None if allow_duplicate_ids else set()  # type: Optional[Set[str]]
+    seen_apertures = None if allow_duplicate_ids else set()  # type: Optional[Set[str]]
+    seen_doors = None if allow_duplicate_ids else set()  # type: Optional[Set[str]]
+    seen_shades = None if allow_duplicate_ids else set()  # type: Optional[Set[str]]
+
     model_label = "Model {!r}".format(getattr(host_model, "identifier", ""))
 
     def _collect_shades(host_shades, shd_dicts, container_label):
         # type: (Any, Any, str) -> None
-        for shd, shd_dict in _align_sequence(host_shades, shd_dicts, "Shade", container_label):
+        for shd, shd_dict in _align_sequence(host_shades, shd_dicts, "Shade", container_label, seen_shades):
             shade_pairs.append((shd, _extract_extension_dict(shd_dict, "ph", "Shade", shd.identifier)))
 
     def _collect_apertures(host_aps, ap_dicts, container_label):
         # type: (Any, Any, str) -> None
-        for ap, ap_dict in _align_sequence(host_aps, ap_dicts, "Aperture", container_label):
+        for ap, ap_dict in _align_sequence(host_aps, ap_dicts, "Aperture", container_label, seen_apertures):
             aperture_pairs.append((ap, _extract_extension_dict(ap_dict, "ph", "Aperture", ap.identifier)))
             ap_label = "Aperture {!r}".format(ap.identifier)
             _collect_shades(ap.outdoor_shades, ap_dict.get("outdoor_shades"), ap_label + " outdoor_shades")
@@ -867,7 +945,7 @@ def _collect_aligned_ph_dicts(host_model, data):
 
     def _collect_doors(host_drs, dr_dicts, container_label):
         # type: (Any, Any, str) -> None
-        for dr, dr_dict in _align_sequence(host_drs, dr_dicts, "Door", container_label):
+        for dr, dr_dict in _align_sequence(host_drs, dr_dicts, "Door", container_label, seen_doors):
             door_pairs.append((dr, _extract_extension_dict(dr_dict, "ph", "Door", dr.identifier)))
             dr_label = "Door {!r}".format(dr.identifier)
             _collect_shades(dr.outdoor_shades, dr_dict.get("outdoor_shades"), dr_label + " outdoor_shades")
@@ -875,7 +953,7 @@ def _collect_aligned_ph_dicts(host_model, data):
 
     def _collect_faces(host_faces, face_dicts, container_label):
         # type: (Any, Any, str) -> None
-        for face, face_dict in _align_sequence(host_faces, face_dicts, "Face", container_label):
+        for face, face_dict in _align_sequence(host_faces, face_dicts, "Face", container_label, seen_faces):
             face_pairs.append((face, _extract_extension_dict(face_dict, "ph", "Face", face.identifier)))
             face_label = "Face {!r}".format(face.identifier)
             _collect_shades(face.outdoor_shades, face_dict.get("outdoor_shades"), face_label + " outdoor_shades")
@@ -883,7 +961,7 @@ def _collect_aligned_ph_dicts(host_model, data):
             _collect_apertures(face.apertures, face_dict.get("apertures"), face_label)
             _collect_doors(face.doors, face_dict.get("doors"), face_label)
 
-    for room, room_dict in _align_sequence(host_model.rooms, data.get("rooms"), "Room", model_label):
+    for room, room_dict in _align_sequence(host_model.rooms, data.get("rooms"), "Room", model_label, seen_rooms):
         room_pairs.append((room, _extract_extension_dict(room_dict, "ph", "Room", room.identifier)))
         room_label = "Room {!r}".format(room.identifier)
         _collect_shades(room.outdoor_shades, room_dict.get("outdoor_shades"), room_label + " outdoor_shades")

@@ -329,25 +329,47 @@ def test_duplicate_identifier_in_dict_rejected_before_mutation():
     assert room.faces[1].properties.ph.id_num == 7
 
 
-def test_duplicate_identifier_on_host_and_dict_rejected_before_mutation():
+def test_duplicate_identifier_on_host_and_dict_rejected_in_place_but_loads_fresh():
+    """Fresh Model.from_dict preserves legacy duplicate-ID files; direct in-place apply rejects them."""
     f1 = Face("Dup_Face", _rect(1.0))
     f2 = Face("Dup_Face", _rect(2.0))
-    f1.properties.ph.opaque_shading_factor = 0.1
-    f2.properties.ph.opaque_shading_factor = 0.9
+    f1.properties.ph.opaque_shading_factor = 0.2
+    f2.properties.ph.opaque_shading_factor = 0.8
     model = Model("Dup_Model", orphaned_faces=[f1, f2])
 
     data = model.to_dict()
-    data["orphaned_faces"][0], data["orphaned_faces"][1] = data["orphaned_faces"][1], data["orphaned_faces"][0]
+    fresh = Model.from_dict(data)
+    assert [f.properties.ph.opaque_shading_factor for f in fresh.orphaned_faces] == [0.2, 0.8]
 
-    with pytest.raises(ValueError, match="duplicate.*Dup_Face"):
+    swapped = copy.deepcopy(data)
+    swapped["orphaned_faces"][0], swapped["orphaned_faces"][1] = (
+        swapped["orphaned_faces"][1],
+        swapped["orphaned_faces"][0],
+    )
+    with pytest.raises(ValueError, match=r"duplicate.*Dup_Face.*Model\.from_dict"):
+        model.properties.ph.apply_properties_from_dict(swapped)
+
+    assert f1.properties.ph.opaque_shading_factor == 0.2
+    assert f2.properties.ph.opaque_shading_factor == 0.8
+
+
+def test_duplicate_room_identifiers_load_fresh_but_rejected_in_place():
+    rm_1 = Room.from_box("Dup_Room", 5, 5, 3, origin=Point3D(0, 0, 0))
+    rm_2 = Room.from_box("Dup_Room", 5, 5, 3, origin=Point3D(10, 0, 0))
+    rm_1.properties.ph.specific_heat_capacity = PhSpecificHeatCapacity("2-MIXED")
+    rm_2.properties.ph.specific_heat_capacity = PhSpecificHeatCapacity("3-MASSIVE")
+    model = Model("Dup_Rooms", [rm_1, rm_2])
+
+    data = model.to_dict()
+    fresh = Model.from_dict(data)
+    assert [r.properties.ph.specific_heat_capacity.value for r in fresh.rooms] == ["2-MIXED", "3-MASSIVE"]
+
+    with pytest.raises(ValueError, match=r"duplicate.*Dup_Room.*Model\.from_dict"):
         model.properties.ph.apply_properties_from_dict(data)
 
-    assert f1.properties.ph.opaque_shading_factor == 0.1
-    assert f2.properties.ph.opaque_shading_factor == 0.9
 
-
-def test_distinct_rooms_with_same_child_face_identifiers_load_and_align():
-    """Two distinct Rooms whose child Faces share local identifiers still align unambiguously via parent Room."""
+def test_same_id_faces_across_rooms_load_fresh_but_rejected_in_place():
+    """Two distinct Rooms sharing local Face IDs load via Model.from_dict, but cannot swap in place."""
     rm_a = Room.from_box("A", 5, 5, 3)
     rm_b = Room.from_dict(rm_a.to_dict())
     rm_b.identifier = "B"
@@ -360,11 +382,68 @@ def test_distinct_rooms_with_same_child_face_identifiers_load_and_align():
     assert restored.rooms[0].faces[1].properties.ph.opaque_shading_factor == 0.2
     assert restored.rooms[1].faces[1].properties.ph.opaque_shading_factor == 0.8
 
-    # -- Aligned in-place re-apply preserves each Room's own Face value
-    restored.rooms[0].faces[1].properties.ph.opaque_shading_factor = 0.0
-    restored.properties.ph.apply_properties_from_dict(data)
-    assert restored.rooms[0].faces[1].properties.ph.opaque_shading_factor == 0.2
-    assert restored.rooms[1].faces[1].properties.ph.opaque_shading_factor == 0.8
+    # -- Swapping the same-ID Face records between Rooms is rejected before mutating either live Face
+    swapped = copy.deepcopy(data)
+    swapped["rooms"][0]["faces"][1], swapped["rooms"][1]["faces"][1] = (
+        swapped["rooms"][1]["faces"][1],
+        swapped["rooms"][0]["faces"][1],
+    )
+    with pytest.raises(ValueError, match=r"duplicate.*Model\.from_dict"):
+        model.properties.ph.apply_properties_from_dict(swapped)
+    assert rm_a.faces[1].properties.ph.opaque_shading_factor == 0.2
+    assert rm_b.faces[1].properties.ph.opaque_shading_factor == 0.8
+
+
+def test_wrong_record_type_with_matching_identifier_rejected_before_mutation():
+    """Substituting a Shade dict with the same identifier for an orphaned Face must be rejected."""
+    orph_face = Face("Shared_ID", _rect(5.0))
+    orph_face.properties.ph.opaque_shading_factor = 0.3
+    model = Model("Type_Check_Model", orphaned_faces=[orph_face])
+
+    shade = Shade("Shared_ID", _rect(5.0))
+    shade.properties.ph.id_num = 99
+    data = model.to_dict()
+    data["orphaned_faces"][0] = shade.to_dict(abridged=True)
+
+    with pytest.raises(ValueError, match=r"Face.*Shade.*Model\.from_dict"):
+        model.properties.ph.apply_properties_from_dict(data)
+
+    assert orph_face.properties.ph.opaque_shading_factor == 0.3
+    assert orph_face.properties.ph.id_num == 0
+
+
+def test_rejected_preflight_does_not_lazily_initialize_room_ph_properties():
+    """A rejected apply must not attach _ph to an untouched live Room."""
+    rm_live = Room.from_box("Fresh_Room", 5, 5, 3)
+    live_model = Model("Live_Model", [rm_live])
+    assert rm_live.properties._ph is None
+
+    source_room = Room.from_box("Fresh_Room", 5, 5, 3)
+    source_model = Model("Live_Model", [source_room])
+    data = source_model.to_dict()
+    data["rooms"][0]["faces"][1]["properties"]["ph"] = {
+        "type": "FacePhPropertiesAbridged",
+        "opaque_shading_factor": -1.0,
+    }
+
+    with pytest.raises(ValueError, match="opaque_shading_factor"):
+        live_model.properties.ph.apply_properties_from_dict(data)
+
+    assert rm_live.properties._ph is None
+
+
+def test_ph_only_model_null_rooms_and_non_dict_room_diagnostics():
+    """PH-only dict with rooms=None loads cleanly; non-dict room raises alignment ValueError, not AttributeError."""
+    empty_model = Model("Empty_Model")
+    empty_data = empty_model.to_dict(included_prop=["ph"])
+    empty_data["rooms"] = None
+    empty_model.properties.ph.apply_properties_from_dict(empty_data)
+
+    box_model, _ = _box_model()
+    ph_only = box_model.to_dict(included_prop=["ph"])
+    ph_only["rooms"] = ["not-a-dict"]
+    with pytest.raises(ValueError, match=r"Room dictionary.*Model\.from_dict"):
+        box_model.properties.ph.apply_properties_from_dict(ph_only)
 
 
 def test_count_mismatch_missing_or_extra_face_rejected_before_mutation():
@@ -533,24 +612,55 @@ def test_aligned_in_place_apply_replaces_spaces_preserves_shared_links_and_reset
 
 
 def test_direct_room_apply_properties_from_dict_is_atomic_and_replaces_spaces():
+    orig_seg = BldgSegment()
+    orig_seg.display_name = "Original_Seg"
+    orig_seg = orig_seg.as_read_only()
+    new_seg = BldgSegment()
+    new_seg.display_name = "Replacement_Seg"
+    new_seg = new_seg.as_read_only()
+
     room = Room.from_box("Direct_Room", 5, 5, 3)
+    room.properties.ph.ph_bldg_segment = orig_seg
     room.properties.ph.add_new_space(_make_space("Old_Space", host=room))
     room.properties.ph.specific_heat_capacity = PhSpecificHeatCapacity("2-MIXED")
 
-    # -- Invalid dict leaves existing spaces and specific_heat_capacity untouched
+    # -- Failure on missing Building Segment leaves existing properties untouched
     with pytest.raises(ValueError, match="missing"):
         room.properties.ph.apply_properties_from_dict(
             {"ph_bldg_segment_id": "missing", "specific_heat_capacity": "3-MASSIVE", "spaces": []},
             bldg_segments={},
         )
+    assert room.properties.ph.ph_bldg_segment is orig_seg
     assert room.properties.ph.specific_heat_capacity.value == "2-MIXED"
     assert [sp.name for sp in room.properties.ph.spaces] == ["Old_Space"]
 
-    # -- Valid dict replaces spaces cleanly
+    # -- Failure while parsing a second PH Space leaves original segment, heat capacity, and Spaces untouched
+    valid_space = _make_space("Valid_New_Space", host=room).to_dict()
+    malformed_space = {"name": "Broken_Space"}  # missing required Space keys
+    with pytest.raises(KeyError):
+        room.properties.ph.apply_properties_from_dict(
+            {
+                "ph_bldg_segment_id": new_seg.identifier,
+                "specific_heat_capacity": "3-MASSIVE",
+                "spaces": [valid_space, malformed_space],
+            },
+            bldg_segments={new_seg.identifier: new_seg},
+        )
+    assert room.properties.ph.ph_bldg_segment is orig_seg
+    assert room.properties.ph.specific_heat_capacity.value == "2-MIXED"
+    assert [sp.name for sp in room.properties.ph.spaces] == ["Old_Space"]
+
+    # -- Valid dict replaces segment, heat capacity, and spaces cleanly
     new_space = _make_space("New_Space", host=room)
     room.properties.ph.apply_properties_from_dict(
-        {"specific_heat_capacity": "3-MASSIVE", "spaces": [new_space.to_dict()]}
+        {
+            "ph_bldg_segment_id": new_seg.identifier,
+            "specific_heat_capacity": "3-MASSIVE",
+            "spaces": [new_space.to_dict()],
+        },
+        bldg_segments={new_seg.identifier: new_seg},
     )
+    assert room.properties.ph.ph_bldg_segment is new_seg
     assert room.properties.ph.specific_heat_capacity.value == "3-MASSIVE"
     assert [sp.name for sp in room.properties.ph.spaces] == ["New_Space"]
 
@@ -659,12 +769,12 @@ def test_invalid_top_level_or_container_inputs_raise_value_error():
 
     bad_faces = model.to_dict()
     bad_faces["rooms"][0]["faces"] = "not-a-list"
-    with pytest.raises(ValueError, match="list of Face dictionaries"):
+    with pytest.raises(ValueError, match=r"list of Face dictionaries.*Model\.from_dict"):
         model.properties.ph.apply_properties_from_dict(bad_faces)
 
     bad_face_elem = model.to_dict()
     bad_face_elem["rooms"][0]["faces"][0] = "not-a-dict"
-    with pytest.raises(ValueError, match="Face dictionary"):
+    with pytest.raises(ValueError, match=r"Face dictionary.*Model\.from_dict"):
         model.properties.ph.apply_properties_from_dict(bad_face_elem)
 
     bad_props = model.to_dict()

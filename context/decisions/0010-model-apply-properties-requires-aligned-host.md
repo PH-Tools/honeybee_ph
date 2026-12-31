@@ -35,11 +35,14 @@ sequence:
    each Face's outdoor/indoor shades, `apertures` and their shades, `doors` and their shades,
    plus `orphaned_faces`, `orphaned_apertures`, `orphaned_doors`, and `orphaned_shades`;
    `shade_meshes` are excluded because `ShadeMesh` has no `.ph` properties). Every record must
-   carry a non-empty text `identifier` matching its host object at that position, with unique
-   identifiers within each container (Model rooms and orphaned collections, and each parent's
-   child faces, apertures, doors, and outdoor/indoor shades) and matching counts.
-   Any mismatch raises `ValueError` naming the mismatched host and directing callers to
-   `Model.from_dict(data)`.
+   carry the expected Honeybee `type` and a non-empty text `identifier` matching its host
+   object at that position, with matching counts. Direct in-place calls also require
+   Model-wide unique identifiers per host kind (`Room`, `Face`, `Aperture`, `Door`, `Shade`)
+   so same-ID objects cannot silently exchange properties across containers; fresh
+   `Model.from_dict(data)` loads (tracked via a thread-local wrapper on `Model.from_dict`)
+   continue to load legacy files with duplicate geometry identifiers in positional order.
+   Every alignment error raises `ValueError` naming the mismatched host and directing callers
+   to `Model.from_dict(data)`.
 2. **Preflight-validate and stage all updates before committing.**
    Model-level definitions (`load_properties_from_dict`, Building Segments, Thermal Bridges,
    Foundations) and all sub-object `.ph` payloads (Rooms, Faces, Apertures, Doors, Shades) are
